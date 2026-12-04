@@ -79,7 +79,7 @@ import { LEGAL_DOCS, LEGAL_TAB_LABELS, LEGAL_TAB_ORDER, type LegalTabKey } from 
 import { 
   Folder, Trash2, Upload, RefreshCw, 
   ChevronLeft, ChevronRight, Search,
-  Menu, Sun, Moon, Monitor, ChevronDown,
+  Menu, Sun, Moon, Monitor, ChevronDown, Languages, MousePointer2, MousePointerClick, History,
   Edit2, TextCursorInput,
   LogOut, ShieldCheck, Eye, EyeOff,
   Download, Link2, Copy, ArrowRightLeft, FolderOpen, X,
@@ -94,6 +94,8 @@ import {
 } from "lucide-react";
 
 type ThemeMode = "system" | "light" | "dark";
+type FileOpenMode = "double" | "single";
+type InterfaceLanguage = "zh-CN";
 const SYSTEM_SETTINGS_TABS = [
   { id: "general", label: "常规设置" },
   { id: "preview", label: "预览源配置" },
@@ -103,6 +105,8 @@ type SystemSettingsTab = (typeof SYSTEM_SETTINGS_TABS)[number]["id"];
 const THEME_STORE_KEY = "r2_admin_theme_v1";
 const FILE_VIEW_STORE_KEY = "r2_admin_file_view_v1";
 const STARTUP_LOCATION_STORE_KEY = "r2_admin_startup_location_v1";
+const FILE_OPEN_MODE_STORE_KEY = "r2_admin_file_open_mode_v1";
+const INTERFACE_LANGUAGE_STORE_KEY = "r2_admin_interface_language_v1";
 const lastFileLocationKey = (userId: string) => `r2_admin_last_file_location_v1:${userId}`;
 type StartupLocation = "root" | "last";
 type FileLocation = { bucketId: string; path: string[] };
@@ -294,6 +298,7 @@ const ToastVariantIcon = ({ kind }: { kind: ToastKind }) => {
 type PreviewSourceOption<T extends string> = {
   value: T;
   label: string;
+  icon?: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
 };
 
 const PreviewSourceDropdown = <T extends string>({
@@ -318,6 +323,7 @@ const PreviewSourceDropdown = <T extends string>({
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const selectedOption = options.find((option) => option.value === value) ?? options[0];
+  const SelectedIcon = selectedOption?.icon;
 
   useEffect(() => {
     if (!open) return;
@@ -345,7 +351,10 @@ const PreviewSourceDropdown = <T extends string>({
         onClick={() => setOpen((current) => !current)}
         className={`flex h-10 w-full items-center justify-between gap-3 rounded-lg border border-gray-200 bg-white px-3 text-left text-sm text-gray-800 outline-none transition hover:border-blue-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-100 dark:hover:border-blue-800 ${buttonClassName ?? ""}`}
       >
-        <span className="min-w-0 flex-1 truncate">{selectedOption?.label ?? "请选择"}</span>
+        <span className="flex min-w-0 flex-1 items-center gap-2 truncate">
+          {SelectedIcon ? <SelectedIcon className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-300" aria-hidden={true} /> : null}
+          <span className="truncate">{selectedOption?.label ?? "请选择"}</span>
+        </span>
         <ChevronDown className={`h-4 w-4 shrink-0 text-gray-400 transition-transform dark:text-gray-500 ${open ? "rotate-180" : ""}`} />
       </button>
 
@@ -353,6 +362,7 @@ const PreviewSourceDropdown = <T extends string>({
         <div className={`absolute left-0 right-0 top-[calc(100%+0.5rem)] z-50 overflow-hidden rounded-lg border border-gray-200 bg-white p-1.5 shadow-xl dark:border-slate-700/80 dark:bg-slate-900 dark:shadow-black/35 dark:ring-1 dark:ring-white/5 ${menuClassName ?? ""}`} role="listbox" aria-label={ariaLabel}>
           {options.map((option) => {
             const selected = option.value === value;
+            const OptionIcon = option.icon;
             return (
               <button
                 key={option.value}
@@ -365,7 +375,10 @@ const PreviewSourceDropdown = <T extends string>({
                 }}
                 className={`flex w-full items-center justify-between gap-3 rounded-md px-2.5 py-2 text-left text-sm transition-colors ${selected ? "bg-blue-50 font-medium text-blue-700 dark:bg-blue-950/40 dark:text-blue-200" : "text-gray-700 hover:bg-gray-50 dark:text-slate-200 dark:hover:bg-slate-800/80"}`}
               >
-                <span className="min-w-0 flex-1 truncate whitespace-nowrap">{option.label}</span>
+                <span className="flex min-w-0 flex-1 items-center gap-2 truncate whitespace-nowrap">
+                  {OptionIcon ? <OptionIcon className="h-4 w-4 shrink-0" aria-hidden={true} /> : null}
+                  <span className="truncate">{option.label}</span>
+                </span>
                 {selected ? <Check className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-300" /> : null}
               </button>
             );
@@ -2451,6 +2464,8 @@ export default function R2Admin() {
   const [fileSortDirection, setFileSortDirection] = useState<FileSortDirection>("asc");
   const [fileViewMode, setFileViewMode] = useState<FileViewMode>("list");
   const [startupLocation, setStartupLocation] = useState<StartupLocation>("root");
+  const [fileOpenMode, setFileOpenMode] = useState<FileOpenMode>("double");
+  const [interfaceLanguage, setInterfaceLanguage] = useState<InterfaceLanguage>("zh-CN");
   const [fileListColumnWidths, setFileListColumnWidths] = useState<FileListColumnWidths>(FILE_LIST_COLUMN_DEFAULT_WIDTHS);
   const [resizingFileListColumn, setResizingFileListColumn] = useState<FileListColumnKey | null>(null);
   const fileListScrollRef = useRef<HTMLDivElement>(null);
@@ -3721,6 +3736,8 @@ export default function R2Admin() {
       const savedView = localStorage.getItem(FILE_VIEW_STORE_KEY);
       if (savedView === "list" || savedView === "grid") setFileViewMode(savedView);
       if (localStorage.getItem(STARTUP_LOCATION_STORE_KEY) === "last") setStartupLocation("last");
+      if (localStorage.getItem(FILE_OPEN_MODE_STORE_KEY) === "single") setFileOpenMode("single");
+      if (localStorage.getItem(INTERFACE_LANGUAGE_STORE_KEY) === "zh-CN") setInterfaceLanguage("zh-CN");
     } catch {
       // ignore
     }
@@ -3757,6 +3774,24 @@ export default function R2Admin() {
     try {
       localStorage.setItem(STARTUP_LOCATION_STORE_KEY, next);
       if (next === "root" && auth?.userId) localStorage.removeItem(lastFileLocationKey(auth.userId));
+    } catch {
+      // Keep the setting for this session if storage is unavailable.
+    }
+  };
+
+  const changeFileOpenMode = (next: FileOpenMode) => {
+    setFileOpenMode(next);
+    try {
+      localStorage.setItem(FILE_OPEN_MODE_STORE_KEY, next);
+    } catch {
+      // Keep the setting for this session if storage is unavailable.
+    }
+  };
+
+  const changeInterfaceLanguage = (next: InterfaceLanguage) => {
+    setInterfaceLanguage(next);
+    try {
+      localStorage.setItem(INTERFACE_LANGUAGE_STORE_KEY, next);
     } catch {
       // Keep the setting for this session if storage is unavailable.
     }
@@ -12922,22 +12957,21 @@ export default function R2Admin() {
   const renderGeneralSetting = <T extends string,>(
     name: string,
     label: string,
+    description: string,
     value: T,
-    options: readonly (readonly [T, string])[],
+    options: readonly { value: T; label: string; icon?: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }> }[],
     onChange: (next: T) => void,
   ) => (
-    <fieldset aria-label={label} className={`${workspaceStyles.generalSetting} flex min-w-0 flex-col gap-2.5 px-4 py-4 sm:flex-row sm:items-center sm:justify-between`}>
-      <span className="text-sm font-medium text-gray-900 dark:text-gray-100">{label}</span>
-      <SlidingTabList
-        activeKey={value}
-        className={`${workspaceStyles.generalChoices} inline-flex w-full min-w-0 gap-1 rounded-lg border p-1 sm:w-auto`}
-        indicatorClassName="bg-[var(--workspace-accent-fill)]"
-      >
-        {options.map(([option, optionLabel]) => (
+    <fieldset aria-label={label} className={`${workspaceStyles.generalSetting} flex min-w-0 flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5`}>
+      <span className="min-w-0">
+        <span className="block text-sm font-medium text-gray-900 dark:text-gray-100">{label}</span>
+        <span className={`${workspaceStyles.generalSettingDescription} mt-1 block text-xs`}>{description}</span>
+      </span>
+      <div className={`${workspaceStyles.generalChoices} inline-flex w-full min-w-0 shrink-0 sm:w-auto`}>
+        {options.map(({ value: option, label: optionLabel, icon: Icon }) => (
           <label
             key={option}
-            data-sliding-active={value === option ? "true" : undefined}
-            className={`${workspaceStyles.generalChoice} relative z-[1] flex min-h-9 flex-1 cursor-pointer items-center justify-center whitespace-nowrap rounded-md px-2 text-center text-sm sm:flex-none sm:px-3`}
+            className={`${workspaceStyles.generalChoice} relative flex min-h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap px-3 text-center text-sm sm:flex-none`}
           >
             <input
               type="radio"
@@ -12947,22 +12981,67 @@ export default function R2Admin() {
               checked={value === option}
               onChange={() => onChange(option)}
             />
+            {Icon ? <Icon className="h-4 w-4 shrink-0" aria-hidden={true} /> : null}
             <span>{optionLabel}</span>
           </label>
         ))}
-      </SlidingTabList>
+      </div>
     </fieldset>
   );
 
   const renderGeneralSettings = () => (
-    <>
-      <div className={`${workspaceStyles.generalSettings} rounded-xl border`}>
-        {renderGeneralSetting("appearance", "外观主题", themeMode, [["system", "跟随系统"], ["light", "浅色"], ["dark", "深色"]], setThemeMode)}
-        {renderGeneralSetting("file-view", "默认文件视图", fileViewMode, [["list", "列表"], ["grid", "图标"]], changeFileViewMode)}
-        {renderGeneralSetting("startup-location", "启动位置", startupLocation, [["root", "默认存储空间根目录"], ["last", "上次浏览位置"]], changeStartupLocation)}
-      </div>
-      <p className={`${workspaceStyles.generalSettingsNote} mt-3 px-1 text-xs`}>更改自动保存到当前浏览器</p>
-    </>
+    <div className="space-y-5">
+      <section aria-labelledby="display-language-settings-heading">
+        <div className={`${workspaceStyles.generalSettingsGroupHeading} mb-2 flex items-center gap-2 px-1`}>
+          <Monitor className="h-4 w-4" aria-hidden="true" />
+          <h2 id="display-language-settings-heading" className="text-sm font-semibold text-gray-900 dark:text-gray-100">显示与语言</h2>
+        </div>
+        <div className={`${workspaceStyles.generalSettings} rounded-xl border`}>
+          {renderGeneralSetting("appearance", "外观主题", "设置系统界面的显示模式", themeMode, [
+            { value: "system", label: "跟随系统", icon: Monitor },
+            { value: "light", label: "浅色", icon: Sun },
+            { value: "dark", label: "深色", icon: Moon },
+          ], setThemeMode)}
+          <fieldset aria-label="系统语言" className={`${workspaceStyles.generalSetting} flex min-w-0 flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5`}>
+            <span className="min-w-0">
+              <span className="block text-sm font-medium text-gray-900 dark:text-gray-100">系统语言</span>
+              <span className={`${workspaceStyles.generalSettingDescription} mt-1 block text-xs`}>设置系统界面的显示语言</span>
+            </span>
+            <PreviewSourceDropdown
+              value={interfaceLanguage}
+              options={[{ value: "zh-CN", label: "简体中文", icon: Languages }]}
+              onChange={changeInterfaceLanguage}
+              rootClassName="relative w-full shrink-0 sm:w-64"
+              buttonClassName="!h-9"
+              ariaLabel="选择系统语言"
+            />
+          </fieldset>
+        </div>
+      </section>
+
+      <section aria-labelledby="operation-habit-settings-heading">
+        <div className={`${workspaceStyles.generalSettingsGroupHeading} mb-2 flex items-center gap-2 px-1`}>
+          <MousePointerClick className="h-4 w-4" aria-hidden="true" />
+          <h2 id="operation-habit-settings-heading" className="text-sm font-semibold text-gray-900 dark:text-gray-100">操作习惯</h2>
+        </div>
+        <div className={`${workspaceStyles.generalSettings} rounded-xl border`}>
+          {renderGeneralSetting("file-view", "默认文件视图", "设置文件列表默认使用的排列方式", fileViewMode, [
+            { value: "list", label: "列表", icon: ListIcon },
+            { value: "grid", label: "图标", icon: LayoutGrid },
+          ], changeFileViewMode)}
+          {renderGeneralSetting("file-open-mode", "文件打开方式", "设置桌面端文件与文件夹的打开方式，移动端始终使用单击", fileOpenMode, [
+            { value: "double", label: "双击打开", icon: MousePointerClick },
+            { value: "single", label: "单击打开", icon: MousePointer2 },
+          ], changeFileOpenMode)}
+          {renderGeneralSetting("startup-location", "启动位置", "设置进入系统后默认打开的位置", startupLocation, [
+            { value: "root", label: "存储空间根目录", icon: HardDrive },
+            { value: "last", label: "上次浏览位置", icon: History },
+          ], changeStartupLocation)}
+        </div>
+      </section>
+
+      <p className={`${workspaceStyles.generalSettingsNote} px-1 text-xs`}>更改会自动保存到当前浏览器</p>
+    </div>
   );
 
   const visibleSettingsTabs = canConfigurePreviewSource ? SYSTEM_SETTINGS_TABS : SYSTEM_SETTINGS_TABS.slice(0, 1);
@@ -15086,7 +15165,7 @@ export default function R2Admin() {
                             data-mobile-selection-item
                             onClick={(e) => {
                               e.stopPropagation();
-                              if (isMobile) {
+                              if (isMobile || fileOpenMode === "single") {
                                 if (mobileLongPressHandledRef.current) {
                                   mobileLongPressHandledRef.current = false;
                                   return;
@@ -15103,7 +15182,7 @@ export default function R2Admin() {
                             }}
 	                            onDoubleClick={(e) => {
 	                              e.stopPropagation();
-	                              if (isMobile) return;
+	                              if (isMobile || fileOpenMode === "single") return;
 	                              if (file.type === "folder") attemptEnterFolder(file);
 	                              else previewItem(file);
 	                            }}
@@ -15139,7 +15218,7 @@ export default function R2Admin() {
                                 ) : (
                                   <div className="min-w-0 flex items-center gap-2">
                                     <div
-                                      className="truncate font-medium transition-[color,font-weight] duration-200 ease-out group-hover:font-bold group-hover:text-blue-600 group-data-[selected=true]:font-bold dark:group-hover:text-blue-300"
+                                      className="truncate font-medium transition-colors duration-200 ease-out group-hover:text-blue-600 group-data-[selected=true]:font-bold dark:group-hover:text-blue-300"
                                       title={file.name}
                                     >
                                       {file.name}
@@ -15220,7 +15299,7 @@ export default function R2Admin() {
                               data-mobile-selection-item
                               onClick={(e) => {
                                 e.stopPropagation();
-                                if (isMobile) {
+                                if (isMobile || fileOpenMode === "single") {
                                   if (file.type === "folder") attemptEnterFolder(file);
                                   else previewItem(file);
                                   return;
@@ -15233,7 +15312,7 @@ export default function R2Admin() {
                               }}
 	                              onDoubleClick={(e) => {
 	                                e.stopPropagation();
-	                                if (isMobile) return;
+	                                if (isMobile || fileOpenMode === "single") return;
 	                                if (file.type === "folder") attemptEnterFolder(file);
 	                                else previewItem(file);
 	                              }}

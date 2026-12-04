@@ -31,10 +31,10 @@ export default function SlidingTabList({
 
     const rootRect = root.getBoundingClientRect();
     const activeRect = active.getBoundingClientRect();
-    const left = activeRect.left - rootRect.left + root.scrollLeft;
+    const left = activeRect.left - rootRect.left - root.clientLeft + root.scrollLeft;
     const top = variant === "underline"
-      ? activeRect.bottom - rootRect.top - 2
-      : activeRect.top - rootRect.top + root.scrollTop;
+      ? activeRect.bottom - rootRect.top - root.clientTop - 2
+      : activeRect.top - rootRect.top - root.clientTop + root.scrollTop;
 
     indicator.style.width = `${activeRect.width}px`;
     indicator.style.height = variant === "underline" ? "2px" : `${activeRect.height}px`;

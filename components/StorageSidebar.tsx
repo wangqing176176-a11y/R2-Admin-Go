@@ -51,10 +51,10 @@ type StorageSidebarProps = {
 };
 
 const connectionLabels: Record<ConnectionStatus, string> = {
-  connected: "连接状态正常",
-  checking: "连接中...",
-  unbound: "未绑定存储平台",
-  error: "连接状态异常",
+  connected: "连接正常",
+  checking: "正在连接",
+  unbound: "尚未连接",
+  error: "连接异常",
 };
 
 const connectionFallbackDetails: Record<Exclude<ConnectionStatus, "connected">, string> = {
@@ -199,7 +199,7 @@ export default function StorageSidebar({
           {connectionStatus === "connected" && transfer ? (
             <div className={styles.transferRow}>
               <span className={styles.transferLabel} title={`当前传输通道：${transfer.description}`}>
-                当前传输通道：{transfer.label}
+                传输方式：{transfer.label}
               </span>
               <div ref={transferMenu} className={styles.menuAnchor}>
                 <button
@@ -212,7 +212,8 @@ export default function StorageSidebar({
                   title="选择传输通道"
                   onClick={() => setOpenMenu((menu) => menu === "transfer" ? null : "transfer")}
                 >
-                  切换
+                  <span>切换</span>
+                  <ChevronsUpDown size={12} aria-hidden="true" />
                 </button>
                 {openMenu === "transfer" ? (
                   <div id={transferMenuId} className={`${styles.popover} ${styles.transferPopover}`} role="group" aria-label="选择传输通道">
