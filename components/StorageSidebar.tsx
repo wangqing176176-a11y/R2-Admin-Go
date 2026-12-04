@@ -2,6 +2,8 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronsUpDown, HardDrive, Monitor, Moon, Sun, X, type LucideIcon } from "lucide-react";
+import HoverMarqueeText from "./HoverMarqueeText";
+import { useI18n } from "./I18nProvider";
 import styles from "./StorageSidebar.module.css";
 
 export type TransferModeOverride = "auto" | "presigned" | "proxy";
@@ -50,35 +52,23 @@ type StorageSidebarProps = {
   onClose?: () => void;
 };
 
-const connectionLabels: Record<ConnectionStatus, string> = {
-  connected: "连接正常",
-  checking: "正在连接",
-  unbound: "尚未连接",
-  error: "连接异常",
-};
-
-const connectionFallbackDetails: Record<Exclude<ConnectionStatus, "connected">, string> = {
-  checking: "正在检测存储连接",
-  unbound: "尚未绑定存储平台",
-  error: "暂时无法连接存储服务",
-};
-
 const transferOptions = [
-  { value: "auto", label: "自动选择" },
-  { value: "presigned", label: "直接连接" },
-  { value: "proxy", label: "代理转发" },
+  { value: "auto", labelKey: "transfer.auto" as const },
+  { value: "presigned", labelKey: "transfer.direct" as const },
+  { value: "proxy", labelKey: "transfer.proxy" as const },
 ] as const;
 
 const themeOptions = [
-  { value: "system", label: "系统", icon: Monitor },
-  { value: "light", label: "浅色", icon: Sun },
-  { value: "dark", label: "深色", icon: Moon },
+  { value: "system", labelKey: "theme.system" as const, icon: Monitor },
+  { value: "light", labelKey: "theme.light" as const, icon: Sun },
+  { value: "dark", labelKey: "theme.dark" as const, icon: Moon },
 ] as const;
 
 export default function StorageSidebar({
   brand, buckets, selectedBucketId, onSelectBucket, onManageStorage, navigation, currentPage,
   connectionStatus, connectionDetail, connectionAction, transfer, mobileTheme, onClose,
 }: StorageSidebarProps) {
+  const { t } = useI18n();
   const [openMenu, setOpenMenu] = useState<SidebarMenu | null>(null);
   const storageMenu = useRef<HTMLDivElement>(null);
   const storageTrigger = useRef<HTMLButtonElement>(null);
@@ -88,8 +78,9 @@ export default function StorageSidebar({
   const transferMenuId = useId();
   const selectedBucket = buckets.find((bucket) => bucket.id === selectedBucketId);
   const statusDetail = connectionStatus === "connected"
-    ? transfer ? null : "传输通道待就绪"
-    : connectionDetail?.trim() || connectionFallbackDetails[connectionStatus];
+    ? transfer ? null : t("connection.pending")
+    : connectionDetail?.trim() || t(connectionStatus === "checking" ? "connection.checkingDetail" : connectionStatus === "unbound" ? "connection.unboundDetail" : "connection.errorDetail");
+  const connectionLabel = t(connectionStatus === "connected" ? "connection.connected" : connectionStatus === "checking" ? "connection.checking" : connectionStatus === "unbound" ? "connection.unbound" : "connection.error");
 
   useEffect(() => {
     if (!openMenu) return;
@@ -126,11 +117,11 @@ export default function StorageSidebar({
       </header>
 
       <div className={styles.body}>
-        <section className={styles.storage} aria-label="存储空间">
+        <section className={styles.storage} aria-label={t("sidebar.storage")}>
           <div className={styles.storageHeading}>
-            <span>存储空间</span>
-            <button type="button" className={styles.manageButton} onClick={onManageStorage} aria-label="管理存储空间">
-              管理
+            <span>{t("sidebar.storage")}</span>
+            <button type="button" className={styles.manageButton} onClick={onManageStorage} aria-label={t("sidebar.manage")}>
+              {t("sidebar.manage")}
             </button>
           </div>
           <div ref={storageMenu} className={styles.menuAnchor}>
@@ -139,18 +130,18 @@ export default function StorageSidebar({
               type="button"
               className={styles.storageTrigger}
               onClick={() => setOpenMenu((menu) => menu === "storage" ? null : "storage")}
-              aria-label={selectedBucket ? `切换存储空间，当前为 ${selectedBucket.name}` : "选择存储空间"}
+              aria-label={selectedBucket ? `${t("sidebar.switchStorage")}：${selectedBucket.name}` : t("sidebar.chooseStorage")}
               aria-expanded={openMenu === "storage"}
               aria-controls={openMenu === "storage" ? storageMenuId : undefined}
               title={selectedBucket?.name}
             >
               <span className={styles.storageIcon} aria-hidden="true">{selectedBucket?.icon ?? <HardDrive size={16} />}</span>
-              <span className={styles.storageName}>{selectedBucket?.name ?? "选择存储空间"}</span>
+              <HoverMarqueeText className={styles.storageName}>{selectedBucket?.name ?? t("sidebar.chooseStorage")}</HoverMarqueeText>
               <ChevronsUpDown className={styles.chevron} size={15} aria-hidden="true" />
             </button>
             {openMenu === "storage" ? (
-              <div id={storageMenuId} className={`${styles.popover} ${styles.storagePopover}`} role="group" aria-label="切换存储空间">
-                {buckets.length === 0 ? <p className={styles.empty}>暂无存储连接</p> : buckets.map((bucket) => (
+              <div id={storageMenuId} className={`${styles.popover} ${styles.storagePopover}`} role="group" aria-label={t("sidebar.switchStorage")}>
+                {buckets.length === 0 ? <p className={styles.empty}>{t("sidebar.noConnections")}</p> : buckets.map((bucket) => (
                   <button
                     key={bucket.id}
                     type="button"
@@ -164,7 +155,7 @@ export default function StorageSidebar({
                     }}
                   >
                     <span className={styles.optionIcon} aria-hidden="true">{bucket.icon}</span>
-                    <span className={styles.optionLabel}>{bucket.name}</span>
+                    <HoverMarqueeText className={styles.optionLabel}>{bucket.name}</HoverMarqueeText>
                     {bucket.id === selectedBucketId ? <Check size={15} aria-hidden="true" /> : null}
                   </button>
                 ))}
@@ -180,7 +171,7 @@ export default function StorageSidebar({
                 <li key={id}>
                   <button type="button" onClick={onSelect} className={styles.navButton} aria-current={currentPage === id ? "page" : undefined}>
                     <Icon size={18} strokeWidth={1.8} className={styles.navIcon} aria-hidden="true" />
-                    <span className={styles.navLabel}>{label}</span>
+                    <HoverMarqueeText className={styles.navLabel}>{label}</HoverMarqueeText>
                     {unread ? <span className={styles.unread}>{unread}<span className="sr-only"> 条未读消息</span></span> : null}
                   </button>
                 </li>
@@ -194,13 +185,13 @@ export default function StorageSidebar({
         <div className={styles.connection} data-status={connectionStatus}>
           <div className={styles.connectionState} role="status">
             <span className={styles.connectionIcon} aria-hidden="true" />
-            {connectionLabels[connectionStatus]}
+            {connectionLabel}
           </div>
           {connectionStatus === "connected" && transfer ? (
             <div className={styles.transferRow}>
-              <span className={styles.transferLabel} title={`当前传输通道：${transfer.description}`}>
-                传输方式：{transfer.label}
-              </span>
+              <HoverMarqueeText className={styles.transferLabel} title={transfer.description}>
+                {t("transfer.label", { value: transfer.label })}
+              </HoverMarqueeText>
               <div ref={transferMenu} className={styles.menuAnchor}>
                 <button
                   ref={transferTrigger}
@@ -212,12 +203,12 @@ export default function StorageSidebar({
                   title="选择传输通道"
                   onClick={() => setOpenMenu((menu) => menu === "transfer" ? null : "transfer")}
                 >
-                  <span>切换</span>
+                  <span>{t("transfer.switch")}</span>
                   <ChevronsUpDown size={12} aria-hidden="true" />
                 </button>
                 {openMenu === "transfer" ? (
                   <div id={transferMenuId} className={`${styles.popover} ${styles.transferPopover}`} role="group" aria-label="选择传输通道">
-                    {transferOptions.map(({ value, label }) => (
+                    {transferOptions.map(({ value, labelKey }) => (
                       <button
                         key={value}
                         type="button"
@@ -230,7 +221,7 @@ export default function StorageSidebar({
                           transfer.onSelect(value);
                         }}
                       >
-                        <span className={styles.optionLabel}>{label}</span>
+                        <HoverMarqueeText className={styles.optionLabel}>{t(labelKey)}</HoverMarqueeText>
                         {value === transfer.mode ? <Check size={14} aria-hidden="true" /> : null}
                       </button>
                     ))}
@@ -255,7 +246,7 @@ export default function StorageSidebar({
         </div>
         {mobileTheme ? (
           <div className={styles.themeControl} role="group" aria-label="主题模式">
-            {themeOptions.map(({ value, label, icon: Icon }) => (
+            {themeOptions.map(({ value, labelKey, icon: Icon }) => (
               <button
                 key={value}
                 type="button"
@@ -263,7 +254,7 @@ export default function StorageSidebar({
                 aria-pressed={mobileTheme.value === value}
                 onClick={() => mobileTheme.onSelect(value)}
               >
-                <Icon size={15} aria-hidden="true" />{label}
+                <Icon size={15} aria-hidden="true" />{t(labelKey)}
               </button>
             ))}
           </div>

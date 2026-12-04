@@ -1,0 +1,36 @@
+.wrapper {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.track {
+  display: inline-block;
+  min-width: 100%;
+  transform: translateX(0);
+  text-overflow: ellipsis;
+  overflow: hidden;
+  vertical-align: bottom;
+}
+
+.wrapper[data-overflow="true"] .track {
+  text-overflow: clip;
+}
+
+@media (hover: hover) {
+  .wrapper[data-overflow="true"]:hover .track {
+    animation: hover-marquee var(--marquee-duration, 3s) ease-in-out infinite alternate;
+  }
+}
+
+@keyframes hover-marquee {
+  0%, 14% { transform: translateX(0); }
+  86%, 100% { transform: translateX(var(--marquee-shift, 0)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wrapper[data-overflow="true"]:hover .track {
+    animation: none;
+  }
+}

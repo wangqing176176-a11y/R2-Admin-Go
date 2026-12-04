@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { I18nProvider } from "@/components/I18nProvider";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -22,6 +23,7 @@ const themeInitScript = `
 (() => {
   try {
     const key = "r2_admin_theme_v1";
+    const languageKey = "r2_admin_interface_language_v1";
     const stored = localStorage.getItem(key);
     const mode = stored === "light" || stored === "dark" || stored === "system" ? stored : "system";
     const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
@@ -30,6 +32,10 @@ const themeInitScript = `
     const isAppleSystem = /Macintosh|iPhone|iPad|iPod/i.test(userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     document.documentElement.classList.toggle("dark", isDark);
     document.documentElement.classList.toggle("r2-apple-font", isAppleSystem);
+    const storedLanguage = localStorage.getItem(languageKey);
+    if (["zh-CN", "zh-TW", "en", "ja", "de", "ru"].includes(storedLanguage || "")) {
+      document.documentElement.lang = storedLanguage;
+    }
     const themeMeta = document.querySelector('meta[name="theme-color"]');
     if (themeMeta) themeMeta.setAttribute("content", isDark ? "#111827" : "#f9fafb");
   } catch {}
@@ -47,7 +53,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         <meta name="theme-color" content="#f9fafb" />
       </head>
-      <body className="min-h-dvh">{children}</body>
+      <body className="min-h-dvh"><I18nProvider>{children}</I18nProvider></body>
     </html>
   );
 }

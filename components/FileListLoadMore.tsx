@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type RefObject } from "react";
 import { RefreshCw } from "lucide-react";
+import { useI18n } from "@/components/I18nProvider";
 
 type FileListLoadMoreProps = {
   scrollRef: RefObject<HTMLDivElement | null>;
@@ -15,7 +16,9 @@ type FileListLoadMoreProps = {
 };
 
 export default function FileListLoadMore({ scrollRef, visibleCount, total, hasMore, loading = false, error, scopeLabel, onLoadMore }: FileListLoadMoreProps) {
+  const { t } = useI18n();
   const sentinelRef = useRef<HTMLDivElement>(null);
+  const scope = scopeLabel ?? "";
 
   useEffect(() => {
     const sentinel = sentinelRef.current;
@@ -37,7 +40,7 @@ export default function FileListLoadMore({ scrollRef, visibleCount, total, hasMo
       className="mt-auto flex min-h-12 shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 px-4 py-3 text-xs text-gray-400 dark:text-gray-500"
     >
       <span role="status" className="inline-flex items-center gap-1.5">
-        {loading ? <><RefreshCw aria-hidden="true" className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />正在加载更多{scopeLabel ?? ""}</> : error ? `加载${scopeLabel ?? "文件"}失败，已显示的文件仍可操作` : hasMore ? `已显示 ${visibleCount} 项${scopeLabel ?? ""}` : `已显示全部${scopeLabel ?? ""}，共 ${total} 项`}
+        {loading ? <><RefreshCw aria-hidden="true" className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />{t("list.loadingMore", { scope })}</> : error ? t("list.loadError", { scope: scope || t("delete.file") }) : hasMore ? t("list.visible", { count: visibleCount, scope }) : t("list.complete", { count: total, scope })}
       </span>
       {hasMore && !loading ? (
         <button
@@ -49,7 +52,7 @@ export default function FileListLoadMore({ scrollRef, visibleCount, total, hasMo
           }}
           className="rounded px-1 py-0.5 text-blue-600 transition-colors hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-blue-300 dark:hover:bg-blue-950/40"
         >
-          {error ? "重试" : `加载更多${scopeLabel ?? ""}`}
+          {error ? t("common.retry") : t("list.loadMore", { scope })}
         </button>
       ) : null}
     </div>

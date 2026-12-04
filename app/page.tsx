@@ -12,6 +12,8 @@ import FadeArc from "@/components/loading-ui/FadeArc";
 import FileSelectionCheckbox from "@/components/FileSelectionCheckbox";
 import FileListLoadMore from "@/components/FileListLoadMore";
 import BrandLogo from "@/components/BrandLogo";
+import HoverMarqueeText from "@/components/HoverMarqueeText";
+import { APP_LOCALE_OPTIONS, useI18n } from "@/components/I18nProvider";
 import StorageSidebar, { type TransferModeOverride } from "@/components/StorageSidebar";
 import SlidingTabList from "@/components/SlidingTabList";
 import useFileListWindow from "@/components/useFileListWindow";
@@ -79,7 +81,7 @@ import { LEGAL_DOCS, LEGAL_TAB_LABELS, LEGAL_TAB_ORDER, type LegalTabKey } from 
 import { 
   Folder, Trash2, Upload, RefreshCw, 
   ChevronLeft, ChevronRight, Search,
-  Menu, Sun, Moon, Monitor, ChevronDown, Languages, MousePointer2, MousePointerClick, History,
+  Menu, Sun, Moon, Monitor, ChevronDown, MousePointer2, MousePointerClick, History,
   Edit2, TextCursorInput,
   LogOut, ShieldCheck, Eye, EyeOff,
   Download, Link2, Copy, ArrowRightLeft, FolderOpen, X,
@@ -95,7 +97,6 @@ import {
 
 type ThemeMode = "system" | "light" | "dark";
 type FileOpenMode = "double" | "single";
-type InterfaceLanguage = "zh-CN";
 const SYSTEM_SETTINGS_TABS = [
   { id: "general", label: "常规设置" },
   { id: "preview", label: "预览源配置" },
@@ -106,7 +107,6 @@ const THEME_STORE_KEY = "r2_admin_theme_v1";
 const FILE_VIEW_STORE_KEY = "r2_admin_file_view_v1";
 const STARTUP_LOCATION_STORE_KEY = "r2_admin_startup_location_v1";
 const FILE_OPEN_MODE_STORE_KEY = "r2_admin_file_open_mode_v1";
-const INTERFACE_LANGUAGE_STORE_KEY = "r2_admin_interface_language_v1";
 const lastFileLocationKey = (userId: string) => `r2_admin_last_file_location_v1:${userId}`;
 type StartupLocation = "root" | "last";
 type FileLocation = { bucketId: string; path: string[] };
@@ -299,6 +299,7 @@ type PreviewSourceOption<T extends string> = {
   value: T;
   label: string;
   icon?: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
+  flag?: string;
 };
 
 const PreviewSourceDropdown = <T extends string>({
@@ -352,8 +353,8 @@ const PreviewSourceDropdown = <T extends string>({
         className={`flex h-10 w-full items-center justify-between gap-3 rounded-lg border border-gray-200 bg-white px-3 text-left text-sm text-gray-800 outline-none transition hover:border-blue-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-100 dark:hover:border-blue-800 ${buttonClassName ?? ""}`}
       >
         <span className="flex min-w-0 flex-1 items-center gap-2 truncate">
-          {SelectedIcon ? <SelectedIcon className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-300" aria-hidden={true} /> : null}
-          <span className="truncate">{selectedOption?.label ?? "请选择"}</span>
+          {selectedOption?.flag ? <span className="shrink-0 text-[17px] leading-none" aria-hidden="true">{selectedOption.flag}</span> : SelectedIcon ? <SelectedIcon className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-300" aria-hidden={true} /> : null}
+          <HoverMarqueeText className="flex-1">{selectedOption?.label ?? "请选择"}</HoverMarqueeText>
         </span>
         <ChevronDown className={`h-4 w-4 shrink-0 text-gray-400 transition-transform dark:text-gray-500 ${open ? "rotate-180" : ""}`} />
       </button>
@@ -376,8 +377,8 @@ const PreviewSourceDropdown = <T extends string>({
                 className={`flex w-full items-center justify-between gap-3 rounded-md px-2.5 py-2 text-left text-sm transition-colors ${selected ? "bg-blue-50 font-medium text-blue-700 dark:bg-blue-950/40 dark:text-blue-200" : "text-gray-700 hover:bg-gray-50 dark:text-slate-200 dark:hover:bg-slate-800/80"}`}
               >
                 <span className="flex min-w-0 flex-1 items-center gap-2 truncate whitespace-nowrap">
-                  {OptionIcon ? <OptionIcon className="h-4 w-4 shrink-0" aria-hidden={true} /> : null}
-                  <span className="truncate">{option.label}</span>
+                  {option.flag ? <span className="shrink-0 text-[17px] leading-none" aria-hidden="true">{option.flag}</span> : OptionIcon ? <OptionIcon className="h-4 w-4 shrink-0" aria-hidden={true} /> : null}
+                  <HoverMarqueeText className="flex-1">{option.label}</HoverMarqueeText>
                 </span>
                 {selected ? <Check className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-300" /> : null}
               </button>
@@ -2141,6 +2142,7 @@ const ViewModeToggle = ({
   onChange: (next: FileViewMode) => void;
   compact?: boolean;
 }) => {
+  const { t } = useI18n();
   const buttonClass = `relative z-[1] inline-flex h-7 items-center justify-center rounded-md transition-colors ${compact ? "w-7" : "gap-1 px-2 text-[11px]"}`;
 
   return (
@@ -2149,13 +2151,13 @@ const ViewModeToggle = ({
       className={`${workspaceStyles.viewToggle} inline-flex items-center rounded-lg border p-0.5`}
       indicatorClassName="bg-[var(--workspace-accent-fill)]"
       role="tablist"
-      aria-label="文件视图模式"
+      aria-label={t("settings.fileView.title")}
     >
       <button
         type="button"
         role="tab"
         aria-selected={value === "list"}
-        title="列表视图"
+        title={t("settings.fileView.list")}
         className={buttonClass}
         onPointerDown={(e) => e.stopPropagation()}
         onClick={(e) => {
@@ -2164,13 +2166,13 @@ const ViewModeToggle = ({
         }}
       >
         <ListIcon className="h-3.5 w-3.5" />
-        {compact ? null : <span>列表</span>}
+        {compact ? null : <span>{t("settings.fileView.list")}</span>}
       </button>
       <button
         type="button"
         role="tab"
         aria-selected={value === "grid"}
-        title="图标视图"
+        title={t("settings.fileView.grid")}
         className={buttonClass}
         onPointerDown={(e) => e.stopPropagation()}
         onClick={(e) => {
@@ -2179,7 +2181,7 @@ const ViewModeToggle = ({
         }}
       >
         <LayoutGrid className="h-3.5 w-3.5" />
-        {compact ? null : <span>图标</span>}
+        {compact ? null : <span>{t("settings.fileView.grid")}</span>}
       </button>
     </SlidingTabList>
   );
@@ -2202,6 +2204,7 @@ const MoveDirectoryTree = ({
   onRetry: (nextPath: string[]) => void;
   onUnlockRequest: (nextPath: string[], item?: FileItem) => void;
 }) => {
+  const { t } = useI18n();
   const selectedKey = getMoveTreeKey(selectedPath);
 
   const renderStatusRow = (depth: number, kind: "loading" | "empty" | "error", message: string, retryPath?: string[]) => (
@@ -2226,7 +2229,7 @@ const MoveDirectoryTree = ({
           onClick={() => onRetry(retryPath)}
           className="shrink-0 rounded-md px-2 py-1 font-medium text-blue-600 hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-blue-950/30"
         >
-          重试
+          {t("common.retry")}
         </button>
       ) : null}
     </div>
@@ -2313,7 +2316,7 @@ const MoveDirectoryTree = ({
 
         {expanded ? (
           loading || !state ? (
-            renderStatusRow(depth + 1, "loading", "正在读取目录...")
+            renderStatusRow(depth + 1, "loading", t("move.loading"))
           ) : state?.error ? (
             renderStatusRow(depth + 1, "error", state.error, state.error.includes("加密") ? undefined : nodePath)
           ) : folders.length === 0 ? (
@@ -2331,7 +2334,7 @@ const MoveDirectoryTree = ({
   return (
     <div className="h-full overflow-y-auto px-1 py-3">
       <div className="w-full space-y-px">
-        {renderNode([], "全部文件", 0, true)}
+        {renderNode([], t("nav.files"), 0, true)}
       </div>
     </div>
   );
@@ -2384,6 +2387,7 @@ const ScreenWatermark = ({
 
 export default function R2Admin() {
   // --- 状态管理 ---
+  const { locale, setLocale, t } = useI18n();
   const loadingTestMode = useLoadingTestMode();
   const [auth, setAuth] = useState<AppSession | null>(null);
   const authRef = useRef<AppSession | null>(null);
@@ -2465,7 +2469,6 @@ export default function R2Admin() {
   const [fileViewMode, setFileViewMode] = useState<FileViewMode>("list");
   const [startupLocation, setStartupLocation] = useState<StartupLocation>("root");
   const [fileOpenMode, setFileOpenMode] = useState<FileOpenMode>("double");
-  const [interfaceLanguage, setInterfaceLanguage] = useState<InterfaceLanguage>("zh-CN");
   const [fileListColumnWidths, setFileListColumnWidths] = useState<FileListColumnWidths>(FILE_LIST_COLUMN_DEFAULT_WIDTHS);
   const [resizingFileListColumn, setResizingFileListColumn] = useState<FileListColumnKey | null>(null);
   const fileListScrollRef = useRef<HTMLDivElement>(null);
@@ -2629,10 +2632,10 @@ export default function R2Admin() {
   const [shareStoppingId, setShareStoppingId] = useState<string | null>(null);
   const [shareStatusFilter, setShareStatusFilter] = useState<ShareStatusFilter>("active");
   const shareEmptyLabel = shareStatusFilter === "expired"
-    ? "暂无已过期的分享记录"
+    ? t("sharePage.emptyExpired")
     : shareStatusFilter === "stopped"
-      ? "暂无已停止的分享记录"
-      : "暂无生效中的分享记录";
+      ? t("sharePage.emptyStopped")
+      : t("sharePage.emptyActive");
   const [sharePage, setSharePage] = useState(1);
   const [sharePageSize, setSharePageSize] = useState(20);
   const [shareCleanupLoading, setShareCleanupLoading] = useState(false);
@@ -3737,7 +3740,6 @@ export default function R2Admin() {
       if (savedView === "list" || savedView === "grid") setFileViewMode(savedView);
       if (localStorage.getItem(STARTUP_LOCATION_STORE_KEY) === "last") setStartupLocation("last");
       if (localStorage.getItem(FILE_OPEN_MODE_STORE_KEY) === "single") setFileOpenMode("single");
-      if (localStorage.getItem(INTERFACE_LANGUAGE_STORE_KEY) === "zh-CN") setInterfaceLanguage("zh-CN");
     } catch {
       // ignore
     }
@@ -3783,15 +3785,6 @@ export default function R2Admin() {
     setFileOpenMode(next);
     try {
       localStorage.setItem(FILE_OPEN_MODE_STORE_KEY, next);
-    } catch {
-      // Keep the setting for this session if storage is unavailable.
-    }
-  };
-
-  const changeInterfaceLanguage = (next: InterfaceLanguage) => {
-    setInterfaceLanguage(next);
-    try {
-      localStorage.setItem(INTERFACE_LANGUAGE_STORE_KEY, next);
     } catch {
       // Keep the setting for this session if storage is unavailable.
     }
@@ -3972,7 +3965,13 @@ export default function R2Admin() {
   const permissionSet = useMemo(() => new Set<PermissionKey>(meInfo?.permissions ?? []), [meInfo?.permissions]);
   const hasPermission = (key: PermissionKey) => permissionSet.has(key);
   const canManageFolderLocks = meInfo?.profile.role === "admin" || meInfo?.profile.role === "super_admin";
-  const roleLabel = meInfo?.profile.roleLabel ?? "身份加载中";
+  const roleLabel = meInfo?.profile.role === "super_admin"
+    ? t("role.superAdmin")
+    : meInfo?.profile.role === "admin"
+      ? t("role.admin")
+      : meInfo?.profile.role === "member"
+        ? t("role.member")
+        : t("role.loading");
   const displayName = meInfo?.profile.displayName || auth?.email?.split("@")[0] || "未命名成员";
   const canAddBucket = hasPermission("bucket.add");
   const canEditBucket = hasPermission("bucket.edit");
@@ -10376,12 +10375,12 @@ export default function R2Admin() {
     ? transferMotionPreview === "download" || transferMotionPreview === "both"
     : activeDownloadTasks.some((task) => task.status === "preparing" || task.status === "downloading" || task.status === "packing");
   const transferButtonLabel = transferIconUploading && transferIconDownloading
-    ? "正在传输"
+    ? t("transferCenter.transferring")
     : transferIconUploading
-      ? "正在上传"
+      ? t("transferCenter.uploading")
       : transferIconDownloading
-        ? "正在下载"
-        : "传输中心";
+        ? t("transferCenter.downloading")
+        : t("transferCenter.title");
   const showTransferCenterPreview = (mode: TransferCenterPreview) => {
     setTransferCenterPreview(mode);
     setTransferMotionPreview("off");
@@ -11132,7 +11131,7 @@ export default function R2Admin() {
         if (!objectPropertiesTarget) return "-";
         const normalized = objectPropertiesTarget.key.replace(/\/$/, "");
         const parts = normalized.split("/").filter(Boolean);
-        const root = fileSpace === "favorites" ? "我的收藏" : fileSpace === "trash" ? "我的回收" : "全部文件";
+        const root = fileSpace === "favorites" ? t("nav.favorites") : fileSpace === "trash" ? t("nav.trash") : t("nav.files");
         if (!parts.length) return root;
         return [root, ...parts].join(" / ");
       })();
@@ -11230,9 +11229,9 @@ export default function R2Admin() {
             { key: "file", label: "文件详情" },
             { key: "activity", label: "操作记录" },
           ];
-      const moveDialogActionLabel = moveMode === "move" ? "移动" : "复制";
-      const fileSpaceRootLabel = fileSpace === "favorites" ? "我的收藏" : fileSpace === "trash" ? "我的回收" : "全部文件";
-      const breadcrumbRootLabel = fileSpaceRootLabel === "全部文件" ? "根目录" : fileSpaceRootLabel;
+      const moveDialogActionLabel = moveMode === "move" ? t("action.move") : t("context.copy");
+      const fileSpaceRootLabel = fileSpace === "favorites" ? t("nav.favorites") : fileSpace === "trash" ? t("nav.trash") : t("nav.files");
+      const breadcrumbRootLabel = fileSpace === "files" ? t("file.root") : fileSpaceRootLabel;
       const recycleScopeHint = trashCanPermanentDelete
         ? "提示：当前页面显示所有人移入回收站的文件。"
         : "提示：当前页面仅显示由你移入回收站的文件。";
@@ -11656,8 +11655,8 @@ export default function R2Admin() {
       const directAvailable = mode === "presigned" ||
         (mode === "presigned_needs_bucket_name" && Boolean(s3BucketName) && (!s3Check || s3Check.ok));
       const direct = selectedMode !== "proxy" && directAvailable;
-      const channel = direct ? "直接连接" : "代理转发";
-      const label = selectedMode === "auto" ? (direct ? "自动直连" : "自动代理") : channel;
+      const channel = direct ? t("transfer.direct") : t("transfer.proxy");
+      const label = selectedMode === "auto" ? `${t("transfer.auto")} · ${channel}` : channel;
       let detail: string | undefined;
 
       if (mode === "presigned" && s3BucketName && s3Check && !s3Check.ok) {
@@ -11678,21 +11677,21 @@ export default function R2Admin() {
         detail,
         onSelect: (value: TransferModeOverride) => {
           setTransferModeOverride(selectedBucket, value);
-          const name = value === "auto" ? "自动选择" : value === "presigned" ? "直接连接" : "代理转发";
+          const name = value === "auto" ? t("transfer.auto") : value === "presigned" ? t("transfer.direct") : t("transfer.proxy");
           setToast(`已切换传输模式（${name}）`);
         },
       };
     })() : visibleConnectionStatus === "connected" && connectionPreviewActive ? {
       mode: "auto" as const,
-      label: "自动直连",
-      description: "自动选择 · 直接连接",
+      label: `${t("transfer.auto")} · ${t("transfer.direct")}`,
+      description: `${t("transfer.auto")} · ${t("transfer.direct")}`,
       canSelectDirect: true,
       onSelect: () => setToast({ kind: "info", message: "当前为连接状态界面测试" }),
     } : undefined;
 
     const connectionAction = visibleConnectionStatus === "unbound"
       ? {
-          label: canAddBucket ? "去绑定" : "查看",
+          label: canAddBucket ? t("common.bind") : t("common.view"),
           onSelect: () => {
             setAccountCenterOpen(true);
             onClose?.();
@@ -11700,7 +11699,7 @@ export default function R2Admin() {
         }
       : visibleConnectionStatus === "error"
         ? {
-            label: "重试",
+            label: t("common.retry"),
             onSelect: () => {
               if (connectionPreviewActive) setConnectionStatusPreview("off");
               if (fileListError && selectedBucket) {
@@ -11728,16 +11727,16 @@ export default function R2Admin() {
         }}
         navigation={[
           [
-            { id: "files", label: "全部文件", icon: Folder, onSelect: () => switchFileSpace("files") },
-            { id: "favorites", label: "我的收藏", icon: Star, onSelect: () => switchFileSpace("favorites") },
-            ...(canManageShare ? [{ id: "shares", label: "分享管理", icon: Share2, onSelect: openShareManageDialog }] : []),
-            { id: "trash", label: "我的回收", icon: Trash2, onSelect: () => switchFileSpace("trash") },
+            { id: "files", label: t("nav.files"), icon: Folder, onSelect: () => switchFileSpace("files") },
+            { id: "favorites", label: t("nav.favorites"), icon: Star, onSelect: () => switchFileSpace("favorites") },
+            ...(canManageShare ? [{ id: "shares", label: t("nav.shares"), icon: Share2, onSelect: openShareManageDialog }] : []),
+            { id: "trash", label: t("nav.trash"), icon: Trash2, onSelect: () => switchFileSpace("trash") },
           ],
           [
-            { id: "messages", label: "我的消息", icon: MessageSquare, onSelect: openMessagesPage, unread: unreadMessageCount ? unreadMessageLabel : undefined },
+            { id: "messages", label: t("nav.messages"), icon: MessageSquare, onSelect: openMessagesPage, unread: unreadMessageCount ? unreadMessageLabel : undefined },
             ...(canViewAuditLog ? [{
               id: "audit",
-              label: "操作记录",
+              label: t("nav.audit"),
               icon: ClipboardList,
               onSelect: () => {
                 setSystemSettingsTab(null);
@@ -11752,7 +11751,7 @@ export default function R2Admin() {
             }] : []),
             {
               id: "settings",
-              label: "系统设置",
+              label: t("nav.settings"),
               icon: Settings,
               onSelect: () => openSystemSettings(),
             },
@@ -11844,7 +11843,7 @@ export default function R2Admin() {
         className={menuItemClass(disabled, danger)}
       >
         <span className="inline-flex h-5 w-9 shrink-0 items-center justify-start [&_svg]:h-5 [&_svg]:w-5">{icon}</span>
-        <span className="min-w-0 flex-1 truncate">{label}</span>
+        <HoverMarqueeText className="min-w-0 flex-1">{label}</HoverMarqueeText>
       </button>
     );
     const separator = <div className="my-1 border-t border-gray-100 dark:border-gray-800" />;
@@ -11956,7 +11955,7 @@ export default function R2Admin() {
           <>
             <MenuButton
               icon={isFolder ? <FolderOpen className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              label={isFolder ? (item.access === "password_required" ? "解锁并打开" : "打开") : "预览"}
+              label={t("context.open")}
               disabled={!isFolder && !canReadObject}
               onClick={() => {
                 if (isFolder) attemptEnterFolder(item);
@@ -11965,7 +11964,7 @@ export default function R2Admin() {
             />
             <MenuButton
               icon={<Download className="h-4 w-4" />}
-              label={isFolder ? "下载文件夹" : "下载"}
+              label={isFolder ? t("context.downloadFolder") : t("action.download")}
               disabled={!hasPermission("object.download")}
               onClick={() => void downloadItem(item)}
             />
@@ -11973,19 +11972,19 @@ export default function R2Admin() {
               <>
                 <MenuButton
                   icon={<TextCursorInput className="h-4 w-4" />}
-                  label="重命名"
+                  label={t("context.rename")}
                   disabled={!canRenameObject}
                   onClick={() => openRenameFor(item)}
                 />
                 <MenuButton
                   icon={<ArrowRightLeft className="h-4 w-4" />}
-                  label="移动"
+                  label={t("context.move")}
                   disabled={!canMoveCopyObject}
                   onClick={() => openMoveFor(item, "move")}
                 />
                 <MenuButton
                   icon={<Copy className="h-4 w-4" />}
-                  label="复制"
+                  label={t("context.copy")}
                   disabled={!canMoveCopyObject}
                   onClick={() => openMoveFor(item, "copy")}
                 />
@@ -11993,14 +11992,14 @@ export default function R2Admin() {
             ) : null}
             <MenuButton
               icon={<Share2 className="h-4 w-4" />}
-              label="分享"
+              label={t("context.share")}
               disabled={!canManageShare || shareBlocked}
               title={shareBlocked ? "加密目录内不可分享" : "分享"}
               onClick={() => openShareCreateDialogForItem(item)}
             />
             <MenuButton
               icon={(fileSpace === "favorites" && path.length === 0) || item.isFavorite ? <StarOff className="h-4 w-4" /> : <Star className="h-4 w-4" />}
-              label={(fileSpace === "favorites" && path.length === 0) || item.isFavorite ? "取消收藏" : "添加收藏"}
+              label={(fileSpace === "favorites" && path.length === 0) || item.isFavorite ? t("context.removeFavorite") : t("context.addFavorite")}
               onClick={() => void toggleFavoriteForItem(item, fileSpace === "favorites" && path.length === 0 ? "remove" : undefined)}
             />
 
@@ -12009,7 +12008,7 @@ export default function R2Admin() {
                 {separator}
                 <MenuButton
                   icon={<Lock className="h-4 w-4" />}
-                  label="访问保护"
+                  label={t("context.protect")}
                   disabled={!canManageFolderLocks}
                   onClick={() => void openFolderLockManageDialog(item)}
                 />
@@ -12021,13 +12020,13 @@ export default function R2Admin() {
         {separator}
         <MenuButton
           icon={<BadgeInfo className="h-4 w-4" />}
-          label={fileSpace === "trash" ? "查看详情" : "属性"}
+          label={t("context.properties")}
           onClick={() => openObjectProperties(item)}
         />
         {fileSpace !== "trash" ? (
           <MenuButton
             icon={<Trash2 className="h-4 w-4" />}
-            label="删除"
+            label={t("context.delete")}
             disabled={!canDeleteObject}
             danger
             onClick={() => openDeleteForItem(item)}
@@ -12057,8 +12056,8 @@ export default function R2Admin() {
         aria-haspopup="menu"
         aria-expanded={accountMenuOpen}
         className="group flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-xl px-2 text-left transition-colors hover:bg-blue-50/70 active:scale-[0.99] dark:hover:bg-blue-950/30"
-        title="账号中心"
-        aria-label="账号中心"
+        title={t("account.center")}
+        aria-label={t("account.center")}
       >
         <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-600 text-sm font-semibold text-white shadow-sm shadow-blue-600/20">
           {accountInitial}
@@ -12115,7 +12114,7 @@ export default function R2Admin() {
               className="mt-1 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
             >
               <UserCircle2 className="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500" />
-              账号中心
+              <HoverMarqueeText className="flex-1">{t("account.center")}</HoverMarqueeText>
             </button>
             {canViewTeamConsole && meInfo?.profile.role !== "member" ? (
               <button
@@ -12128,7 +12127,7 @@ export default function R2Admin() {
                 className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
               >
                 <Users className="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500" />
-                团队管理
+                <HoverMarqueeText className="flex-1">{t("account.team")}</HoverMarqueeText>
               </button>
             ) : canReadTeamMembers ? (
               <button
@@ -12141,7 +12140,7 @@ export default function R2Admin() {
                 className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
               >
                 <Users className="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500" />
-                我的团队
+                <HoverMarqueeText className="flex-1">{t("account.team")}</HoverMarqueeText>
               </button>
             ) : null}
             {(canAddBucket || canEditBucket) ? (
@@ -12155,7 +12154,7 @@ export default function R2Admin() {
                 className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
               >
                 <HardDrive className="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500" />
-                存储配置
+                <HoverMarqueeText className="flex-1">{t("account.storage")}</HoverMarqueeText>
               </button>
             ) : null}
             {canReviewPermissionRequest ? (
@@ -12169,7 +12168,7 @@ export default function R2Admin() {
                 className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
               >
                 <ShieldCheck className="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500" />
-                <span className="min-w-0 flex-1">权限审批</span>
+                <HoverMarqueeText className="min-w-0 flex-1">{t("account.permission")}</HoverMarqueeText>
                 {pendingReviewRequestCount > 0 ? (
                   <span className="rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] leading-none text-white">
                     {pendingReviewRequestLabel}
@@ -12187,7 +12186,7 @@ export default function R2Admin() {
                 className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
               >
                 <ShieldCheck className="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500" />
-                我的权限
+                <HoverMarqueeText className="flex-1">{t("account.permission")}</HoverMarqueeText>
               </button>
             ) : canCreatePermissionRequest ? (
               <button
@@ -12200,7 +12199,7 @@ export default function R2Admin() {
                 className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
               >
                 <ShieldCheck className="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500" />
-                权限申请
+                <HoverMarqueeText className="flex-1">{t("account.permission")}</HoverMarqueeText>
               </button>
             ) : null}
             {canConfigurePreviewSource ? (
@@ -12211,7 +12210,7 @@ export default function R2Admin() {
                 className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
               >
                 <Settings2 className="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500" />
-                预览源配置
+                <HoverMarqueeText className="flex-1">{t("account.preview")}</HoverMarqueeText>
               </button>
             ) : null}
             <div className="my-1 border-t border-gray-100 dark:border-gray-800" />
@@ -12225,7 +12224,7 @@ export default function R2Admin() {
               className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50 dark:text-red-200 dark:hover:bg-red-950/30"
             >
               <LogOut className="h-4 w-4 shrink-0" />
-              退出登录
+              <HoverMarqueeText className="flex-1">{t("account.logout")}</HoverMarqueeText>
             </button>
           </div>
         </div>
@@ -12329,7 +12328,7 @@ export default function R2Admin() {
           ? `${auditLogDateFrom} 之后`
           : auditLogDateTo
             ? `${auditLogDateTo} 之前`
-            : "日期范围";
+            : t("audit.dateRange");
     const hasAuditLogDateRange = Boolean(auditLogDateFrom || auditLogDateTo);
     return (
       <div className="flex min-h-0 flex-1 flex-col bg-gray-50/30 dark:bg-transparent">
@@ -12346,7 +12345,7 @@ export default function R2Admin() {
             <div className="flex min-w-0 flex-1 items-center gap-3 md:px-6">
               <div className="flex min-w-0 items-center gap-2.5 text-xl font-semibold text-gray-900 dark:text-gray-100">
                 <ClipboardList className="h-7 w-7 shrink-0 text-blue-600 dark:text-blue-300" />
-                <span className="truncate">操作记录</span>
+                <span className="truncate">{t("audit.title")}</span>
               </div>
               <button
                 type="button"
@@ -12355,7 +12354,7 @@ export default function R2Admin() {
                 aria-label="当前团队"
               >
                 <Users className="h-4 w-4 shrink-0" />
-                <span className="truncate">当前团队：{meInfo?.team.name || "当前团队"}</span>
+                <span className="truncate">{t("audit.currentTeam", { name: meInfo?.team.name || "-" })}</span>
                 <ChevronDown className="h-4 w-4 shrink-0" />
               </button>
             </div>
@@ -12401,18 +12400,18 @@ export default function R2Admin() {
               className="inline-flex h-9 w-fit shrink-0 items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-60 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-200 dark:hover:bg-gray-800"
             >
               {auditLogLoadingVisual ? <FadeArc aria-hidden="true" className="h-4 w-4" /> : <RefreshCw className="h-4 w-4" />}
-              刷新
+              {t("action.refresh")}
             </button>
             <CompactMultiSelect
               values={auditLogActionFilters}
               options={auditActionOptions.map(([value, label]) => ({ value, label }))}
-              allLabel="全部动作"
+              allLabel={t("audit.allActions")}
               onConfirm={setAuditLogActionFilters}
             />
             <CompactMultiSelect
               values={auditLogActorFilters}
               options={actorOptions.map((actor) => ({ value: actor.id, label: actor.label }))}
-              allLabel="全部人员"
+              allLabel={t("audit.allPeople")}
               onConfirm={setAuditLogActorFilters}
               mobileAlign="left"
             />
@@ -12483,7 +12482,7 @@ export default function R2Admin() {
               <input
                 value={auditLogKeyword}
                 onChange={(e) => setAuditLogKeyword(e.target.value)}
-                placeholder="查找文件名、路径、操作人、摘要..."
+                placeholder={t("audit.search")}
                 className="h-9 w-full rounded-lg border border-gray-200 bg-white pl-9 pr-3 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700/80 dark:bg-slate-900/75 dark:text-slate-100 dark:placeholder:text-slate-400 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]"
               />
             </div>
@@ -12494,7 +12493,7 @@ export default function R2Admin() {
               className="inline-flex h-9 w-fit items-center justify-center gap-2 justify-self-end whitespace-nowrap rounded-lg border border-red-200 bg-white px-3 text-sm font-medium text-red-600 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-red-900/70 dark:bg-slate-900/75 dark:text-red-300 dark:hover:bg-red-950/30"
             >
               {auditLogClearing ? <FadeArc aria-hidden="true" className="h-4 w-4" /> : <Trash2 className="h-4 w-4" />}
-              {auditLogClearing ? "清除中" : auditLogSelectedIds.size > 0 ? "清除已选记录" : "清除全部记录"}
+              {auditLogClearing ? t("action.processing") : t("audit.clear")}
             </button>
           </div>
         </div>
@@ -12520,12 +12519,12 @@ export default function R2Admin() {
                   className="h-4 w-4"
                 />
               </div>
-              <AuditLogHeaderCell label="时间" column="time" />
-              <AuditLogHeaderCell label="操作人" column="actor" />
-              <AuditLogHeaderCell label="动作" column="action" />
-              <AuditLogHeaderCell label="对象" column="object" />
-              <AuditLogHeaderCell label="路径 / 变更" column="path" />
-              <AuditLogHeaderCell label="结果" column="status" align="right" />
+              <AuditLogHeaderCell label={t("audit.time")} column="time" />
+              <AuditLogHeaderCell label={t("audit.operator")} column="actor" />
+              <AuditLogHeaderCell label={t("audit.action")} column="action" />
+              <AuditLogHeaderCell label={t("audit.object")} column="object" />
+              <AuditLogHeaderCell label={t("audit.path")} column="path" />
+              <AuditLogHeaderCell label={t("audit.result")} column="status" align="right" />
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto">
             {auditLogError ? (
@@ -12533,12 +12532,12 @@ export default function R2Admin() {
             ) : auditLogLoadingVisual ? (
               <div className="flex min-h-[18rem] items-center justify-center text-sm text-gray-500 dark:text-gray-400">
                 <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-                正在读取操作记录...
+                {t("audit.loading")}
               </div>
             ) : auditLogs.length === 0 ? (
               <div className="flex min-h-[18rem] flex-col items-center justify-center text-center text-sm text-gray-400 dark:text-gray-500">
                 <ClipboardList className="mb-3 h-9 w-9" />
-                暂无操作记录
+                {t("audit.empty")}
               </div>
             ) : (
               <div className="divide-y divide-gray-100 dark:divide-gray-800">
@@ -12632,12 +12631,12 @@ export default function R2Admin() {
             ) : auditLogLoadingVisual ? (
               <div className="flex min-h-[14rem] items-center justify-center rounded-2xl border border-gray-200 bg-white text-sm text-gray-500 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-400">
                 <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-                正在读取操作记录...
+                {t("audit.loading")}
               </div>
             ) : auditLogs.length === 0 ? (
               <div className="flex min-h-[14rem] flex-col items-center justify-center rounded-2xl border border-gray-200 bg-white text-center text-sm text-gray-400 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-500">
                 <ClipboardList className="mb-3 h-9 w-9" />
-                暂无操作记录
+                {t("audit.empty")}
               </div>
             ) : (
               paginatedAuditLogs.map((log) => {
@@ -12751,21 +12750,21 @@ export default function R2Admin() {
       <section>
         <div className="mb-2.5 flex items-center justify-between gap-3">
           <div>
-            <div className="text-sm font-semibold text-gray-900 dark:text-gray-100">快捷方案</div>
+            <div className="text-sm font-semibold text-gray-900 dark:text-gray-100">{t("preview.quick")}</div>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
-            <span className="text-xs text-gray-500 dark:text-gray-400">当前团队预览模式：</span>
-            <span className="text-xs text-blue-600 dark:text-blue-300">{teamPreviewPreset === "safe" ? "本地安全模式" : teamPreviewPreset === "best" ? "常规预览模式" : "自定义模式"}</span>
+            <span className="text-xs text-gray-500 dark:text-gray-400">{t("preview.currentMode")}</span>
+            <span className="text-xs text-blue-600 dark:text-blue-300">{teamPreviewPreset === "safe" ? t("preview.safe") : teamPreviewPreset === "best" ? t("preview.best") : t("preview.custom")}</span>
           </div>
         </div>
 
         <div className="grid gap-2.5 lg:grid-cols-3">
           {[
-            { id: "best", label: "常规预览模式", detail: "外部服务与本地组件结合", icon: Globe,
+            { id: "best", label: t("preview.best"), detail: t("preview.bestDetail"), icon: Globe,
               onSelect: () => void requestTeamPreviewSettingsChange({ ...BEST_PREVIEW_SETTINGS }) },
-            { id: "safe", label: "本地安全模式", detail: "文件仅在受控环境内处理", icon: Monitor,
+            { id: "safe", label: t("preview.safe"), detail: t("preview.safeDetail"), icon: Monitor,
               onSelect: () => void saveTeamPreviewSettings({ ...SAFE_PREVIEW_SETTINGS }) },
-            { id: "custom", label: "自定义模式", detail: "按文件类型选择预览源", icon: Settings2,
+            { id: "custom", label: t("preview.custom"), detail: t("preview.customDetail"), icon: Settings2,
               onSelect: () => {
                 const configuration = document.getElementById("preview-source-customization");
                 configuration?.focus({ preventScroll: true });
@@ -12805,7 +12804,7 @@ export default function R2Admin() {
           <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-300">
             <AlertTriangle className="h-4 w-4" />
           </span>
-          <span className="min-w-0 flex-1 text-sm text-gray-900 dark:text-gray-100">涉密与敏感文件安全提示</span>
+          <span className="min-w-0 flex-1 text-sm text-gray-900 dark:text-gray-100">{t("preview.security")}</span>
           <span className={`${workspaceStyles.previewSafetyBadge} inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-2 py-0.5 text-[11px] ${externalPreviewSourceCount ? "border-red-300 bg-red-100 text-red-800 motion-safe:animate-pulse dark:border-red-700 dark:bg-red-950/50 dark:text-red-200" : ""}`}>
             {!externalPreviewSourceCount ? <ShieldCheck className="h-3 w-3 text-red-700 dark:text-red-300" /> : null}
             {externalPreviewSourceCount ? `⚠️ 警告：当前启用 ${externalPreviewSourceCount} 个外部源` : "当前未启用外部源"}
@@ -12834,10 +12833,10 @@ export default function R2Admin() {
         className={`${workspaceStyles.previewSettingsSection} scroll-mt-5 overflow-visible border`}
       >
         <div className={`${workspaceStyles.previewSettingsHeading} flex items-center justify-between gap-3 border-b px-4 py-3`}>
-          <h2 id="preview-source-customization-heading" className="text-sm font-semibold text-gray-900 dark:text-gray-100">外部预览源配置</h2>
+          <h2 id="preview-source-customization-heading" className="text-sm font-semibold text-gray-900 dark:text-gray-100">{t("preview.external")}</h2>
           <div className="flex shrink-0 items-center gap-3 text-xs">
-            <button type="button" disabled={previewModeSaving} onClick={() => setAllExternalPreviewSources(true)} className="text-gray-500 transition-colors hover:text-blue-600 disabled:cursor-wait disabled:opacity-45 dark:text-gray-400 dark:hover:text-blue-300">全部启用预览</button>
-            <button type="button" disabled={previewModeSaving} onClick={() => setAllExternalPreviewSources(false)} className="text-gray-500 transition-colors hover:text-blue-600 disabled:cursor-wait disabled:opacity-45 dark:text-gray-400 dark:hover:text-blue-300">全部禁用预览</button>
+            <button type="button" disabled={previewModeSaving} onClick={() => setAllExternalPreviewSources(true)} className="text-gray-500 transition-colors hover:text-blue-600 disabled:cursor-wait disabled:opacity-45 dark:text-gray-400 dark:hover:text-blue-300">{t("preview.enableAll")}</button>
+            <button type="button" disabled={previewModeSaving} onClick={() => setAllExternalPreviewSources(false)} className="text-gray-500 transition-colors hover:text-blue-600 disabled:cursor-wait disabled:opacity-45 dark:text-gray-400 dark:hover:text-blue-300">{t("preview.disableAll")}</button>
           </div>
         </div>
 
@@ -12896,10 +12895,10 @@ export default function R2Admin() {
 
       <section aria-labelledby="local-preview-configuration-heading" className={`${workspaceStyles.previewSettingsSection} overflow-visible border`}>
         <div className={`${workspaceStyles.previewSettingsHeading} flex items-center justify-between gap-3 border-b px-4 py-3`}>
-          <h2 id="local-preview-configuration-heading" className="text-sm font-semibold text-gray-900 dark:text-gray-100">本地组件预览配置</h2>
+          <h2 id="local-preview-configuration-heading" className="text-sm font-semibold text-gray-900 dark:text-gray-100">{t("preview.local")}</h2>
           <div className="flex shrink-0 items-center gap-3 text-xs">
-            <button type="button" disabled={previewModeSaving} onClick={() => setAllLocalPreviewComponents(false)} className="text-gray-500 transition-colors hover:text-blue-600 disabled:cursor-wait disabled:opacity-45 dark:text-gray-400 dark:hover:text-blue-300">全部禁用预览</button>
-            <button type="button" disabled={previewModeSaving} onClick={() => setAllLocalPreviewComponents(true)} className="text-gray-500 transition-colors hover:text-blue-600 disabled:cursor-wait disabled:opacity-45 dark:text-gray-400 dark:hover:text-blue-300">全部使用推荐</button>
+            <button type="button" disabled={previewModeSaving} onClick={() => setAllLocalPreviewComponents(false)} className="text-gray-500 transition-colors hover:text-blue-600 disabled:cursor-wait disabled:opacity-45 dark:text-gray-400 dark:hover:text-blue-300">{t("preview.disableAll")}</button>
+            <button type="button" disabled={previewModeSaving} onClick={() => setAllLocalPreviewComponents(true)} className="text-gray-500 transition-colors hover:text-blue-600 disabled:cursor-wait disabled:opacity-45 dark:text-gray-400 dark:hover:text-blue-300">{t("preview.recommended")}</button>
           </div>
         </div>
 
@@ -12971,7 +12970,7 @@ export default function R2Admin() {
         {options.map(({ value: option, label: optionLabel, icon: Icon }) => (
           <label
             key={option}
-            className={`${workspaceStyles.generalChoice} relative flex min-h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap px-3 text-center text-sm sm:flex-none`}
+            className={`${workspaceStyles.generalChoice} relative flex min-h-9 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap px-3 text-center text-sm sm:max-w-48 sm:flex-none`}
           >
             <input
               type="radio"
@@ -12982,7 +12981,7 @@ export default function R2Admin() {
               onChange={() => onChange(option)}
             />
             {Icon ? <Icon className="h-4 w-4 shrink-0" aria-hidden={true} /> : null}
-            <span>{optionLabel}</span>
+            <HoverMarqueeText className="flex-1">{optionLabel}</HoverMarqueeText>
           </label>
         ))}
       </div>
@@ -12994,26 +12993,26 @@ export default function R2Admin() {
       <section aria-labelledby="display-language-settings-heading">
         <div className={`${workspaceStyles.generalSettingsGroupHeading} mb-2 flex items-center gap-2 px-1`}>
           <Monitor className="h-4 w-4" aria-hidden="true" />
-          <h2 id="display-language-settings-heading" className="text-sm font-semibold text-gray-900 dark:text-gray-100">显示与语言</h2>
+          <h2 id="display-language-settings-heading" className="text-sm font-semibold text-gray-900 dark:text-gray-100">{t("settings.groups.displayLanguage")}</h2>
         </div>
         <div className={`${workspaceStyles.generalSettings} rounded-xl border`}>
-          {renderGeneralSetting("appearance", "外观主题", "设置系统界面的显示模式", themeMode, [
-            { value: "system", label: "跟随系统", icon: Monitor },
-            { value: "light", label: "浅色", icon: Sun },
-            { value: "dark", label: "深色", icon: Moon },
+          {renderGeneralSetting("appearance", t("settings.appearance.title"), t("settings.appearance.description"), themeMode, [
+            { value: "system", label: t("settings.appearance.system"), icon: Monitor },
+            { value: "light", label: t("settings.appearance.light"), icon: Sun },
+            { value: "dark", label: t("settings.appearance.dark"), icon: Moon },
           ], setThemeMode)}
-          <fieldset aria-label="系统语言" className={`${workspaceStyles.generalSetting} flex min-w-0 flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5`}>
+          <fieldset aria-label={t("settings.language.title")} className={`${workspaceStyles.generalSetting} flex min-w-0 flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5`}>
             <span className="min-w-0">
-              <span className="block text-sm font-medium text-gray-900 dark:text-gray-100">系统语言</span>
-              <span className={`${workspaceStyles.generalSettingDescription} mt-1 block text-xs`}>设置系统界面的显示语言</span>
+              <span className="block text-sm font-medium text-gray-900 dark:text-gray-100">{t("settings.language.title")}</span>
+              <span className={`${workspaceStyles.generalSettingDescription} mt-1 block text-xs`}>{t("settings.language.description")}</span>
             </span>
             <PreviewSourceDropdown
-              value={interfaceLanguage}
-              options={[{ value: "zh-CN", label: "简体中文", icon: Languages }]}
-              onChange={changeInterfaceLanguage}
+              value={locale}
+              options={APP_LOCALE_OPTIONS}
+              onChange={setLocale}
               rootClassName="relative w-full shrink-0 sm:w-64"
               buttonClassName="!h-9"
-              ariaLabel="选择系统语言"
+              ariaLabel={t("settings.language.title")}
             />
           </fieldset>
         </div>
@@ -13022,32 +13021,32 @@ export default function R2Admin() {
       <section aria-labelledby="operation-habit-settings-heading">
         <div className={`${workspaceStyles.generalSettingsGroupHeading} mb-2 flex items-center gap-2 px-1`}>
           <MousePointerClick className="h-4 w-4" aria-hidden="true" />
-          <h2 id="operation-habit-settings-heading" className="text-sm font-semibold text-gray-900 dark:text-gray-100">操作习惯</h2>
+          <h2 id="operation-habit-settings-heading" className="text-sm font-semibold text-gray-900 dark:text-gray-100">{t("settings.groups.operation")}</h2>
         </div>
         <div className={`${workspaceStyles.generalSettings} rounded-xl border`}>
-          {renderGeneralSetting("file-view", "默认文件视图", "设置文件列表默认使用的排列方式", fileViewMode, [
-            { value: "list", label: "列表", icon: ListIcon },
-            { value: "grid", label: "图标", icon: LayoutGrid },
+          {renderGeneralSetting("file-view", t("settings.fileView.title"), t("settings.fileView.description"), fileViewMode, [
+            { value: "list", label: t("settings.fileView.list"), icon: ListIcon },
+            { value: "grid", label: t("settings.fileView.grid"), icon: LayoutGrid },
           ], changeFileViewMode)}
-          {renderGeneralSetting("file-open-mode", "文件打开方式", "设置桌面端文件与文件夹的打开方式，移动端始终使用单击", fileOpenMode, [
-            { value: "double", label: "双击打开", icon: MousePointerClick },
-            { value: "single", label: "单击打开", icon: MousePointer2 },
+          {renderGeneralSetting("file-open-mode", t("settings.fileOpen.title"), t("settings.fileOpen.description"), fileOpenMode, [
+            { value: "double", label: t("settings.fileOpen.double"), icon: MousePointerClick },
+            { value: "single", label: t("settings.fileOpen.single"), icon: MousePointer2 },
           ], changeFileOpenMode)}
-          {renderGeneralSetting("startup-location", "启动位置", "设置进入系统后默认打开的位置", startupLocation, [
-            { value: "root", label: "存储空间根目录", icon: HardDrive },
-            { value: "last", label: "上次浏览位置", icon: History },
+          {renderGeneralSetting("startup-location", t("settings.startup.title"), t("settings.startup.description"), startupLocation, [
+            { value: "root", label: t("settings.startup.root"), icon: HardDrive },
+            { value: "last", label: t("settings.startup.last"), icon: History },
           ], changeStartupLocation)}
         </div>
       </section>
 
-      <p className={`${workspaceStyles.generalSettingsNote} px-1 text-xs`}>更改会自动保存到当前浏览器</p>
+      <p className={`${workspaceStyles.generalSettingsNote} px-1 text-xs`}>{t("settings.saved")}</p>
     </div>
   );
 
   const visibleSettingsTabs = canConfigurePreviewSource ? SYSTEM_SETTINGS_TABS : SYSTEM_SETTINGS_TABS.slice(0, 1);
   const renderSystemSettingsPanel = (activeTab: SystemSettingsTab) => (
     <div className={`${workspaceStyles.canvas} flex min-h-0 flex-1 flex-col`}>
-      <StandalonePageHeader icon={<Settings className="h-7 w-7" />} title="系统设置" />
+      <StandalonePageHeader icon={<Settings className="h-7 w-7" />} title={t("settings.title")} />
 
       <div className={`${workspaceStyles.toolbarDivider} shrink-0 border-b`}>
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 md:px-6">
@@ -13059,7 +13058,7 @@ export default function R2Admin() {
             role="tablist"
             aria-label="系统设置选项"
           >
-            {visibleSettingsTabs.map(({ id, label }, index) => (
+            {visibleSettingsTabs.map(({ id }, index) => (
               <button
                 key={id}
                 id={`system-settings-tab-${id}`}
@@ -13084,7 +13083,7 @@ export default function R2Admin() {
                   document.getElementById(`system-settings-tab-${nextTab}`)?.focus();
                 }}
               >
-                {label}
+                {t(id === "general" ? "settings.tabs.general" : "settings.tabs.preview")}
               </button>
             ))}
           </SlidingTabList>
@@ -13138,12 +13137,12 @@ export default function R2Admin() {
     <div className="flex min-h-0 flex-1 flex-col bg-gray-50/30 dark:bg-transparent">
       <StandalonePageHeader
         icon={<Share2 className="h-7 w-7" />}
-        title="分享管理"
+        title={t("sharePage.title")}
       />
       <div className="flex shrink-0 flex-wrap items-center gap-2 bg-white px-3 py-3 dark:bg-gray-900 md:px-6">
         <button type="button" onClick={() => void fetchShareRecords()} disabled={shareListLoadingVisual} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 text-xs font-medium text-gray-700 transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600 disabled:opacity-60 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:border-blue-700 dark:hover:bg-blue-950/30 dark:hover:text-blue-300">
           {shareListLoadingVisual ? <FadeArc aria-hidden="true" className="h-3.5 w-3.5" /> : <RefreshCw className="h-3.5 w-3.5" />}
-          <span>刷新</span>
+          <span>{t("action.refresh")}</span>
         </button>
         <SlidingTabList
           activeKey={shareStatusFilter}
@@ -13153,9 +13152,9 @@ export default function R2Admin() {
           aria-label="分享状态筛选"
         >
           {([
-            ["active", "生效中"],
-            ["expired", "已过期"],
-            ["stopped", "已停止"],
+            ["active", t("sharePage.active")],
+            ["expired", t("sharePage.expired")],
+            ["stopped", t("sharePage.stopped")],
           ] as const).map(([value, label]) => {
             const active = shareStatusFilter === value;
             return (
@@ -13185,7 +13184,7 @@ export default function R2Admin() {
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-3 pt-1 md:block md:overflow-x-auto md:overflow-y-hidden md:px-6 md:pb-0 md:pt-2">
         <div className="hidden h-full min-h-0 min-w-[820px] overflow-hidden rounded-t-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900 md:flex md:flex-col">
           <div className="grid grid-cols-[minmax(260px,2fr)_120px_120px_90px_200px] gap-3 border-b border-gray-200 bg-gray-50 px-4 py-2.5 text-xs font-semibold text-gray-500 dark:border-gray-800 dark:bg-gray-950/40 dark:text-gray-400">
-            <div>文件名称</div><div>分享时间</div><div>分享人</div><div>访问次数</div><div className="text-right">分享状态 / 操作</div>
+            <div>{t("sharePage.fileName")}</div><div>{t("sharePage.time")}</div><div>{t("sharePage.sharer")}</div><div>{t("sharePage.visits")}</div><div className="text-right">{t("sharePage.statusActions")}</div>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto">
           {shareListLoadingVisual ? <div className="flex h-full min-h-56 items-center justify-center text-sm text-gray-500"><RefreshCw className="mr-2 h-4 w-4 animate-spin" />正在读取分享记录...</div> : filteredShareRecords.length === 0 ? <div className="flex h-full min-h-56 flex-col items-center justify-center text-sm text-gray-400"><Share2 className="mb-3 h-9 w-9" />{shareEmptyLabel}</div> : (
@@ -13377,12 +13376,12 @@ export default function R2Admin() {
       return <button type="button" onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); setMessageChannelContextMenu({ id, label, group, x: event.clientX, y: event.clientY }); }} title="右键管理会话" onClick={() => { if (id === selectedMessagePeerId) { closeSelectedConversation(); return; } setMessageUnreadBoundary(null); setSelectedMessagePeerId(id); setMessageReminderPeers((current) => { if (!current.has(id)) return current; const next = new Set(current); next.delete(id); return next; }); if (isMobile) { setMessageMobileConversationOpen(true); setMessageMemberSearchOpen(false); setMessageMemberSearch(""); } }} className={`relative flex w-full items-center gap-3 border-b border-gray-100 px-4 py-3.5 text-left transition-colors dark:border-gray-800 md:px-3 md:py-3 ${reminder ? "r2-message-reminder bg-blue-50/60 dark:bg-blue-950/20" : active ? "bg-blue-50/70 dark:bg-blue-950/25" : "hover:bg-gray-50 dark:hover:bg-gray-800/60"}`}><span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white shadow-sm md:h-10 md:w-10 ${group ? "bg-indigo-600 shadow-indigo-600/20" : "bg-blue-600 shadow-blue-600/20"}`}>{system ? <Bell className="h-5 w-5" /> : group ? <UsersRound className="h-5 w-5" /> : Array.from(label)[0]?.toUpperCase()}</span><span className="min-w-0 flex-1"><span className="flex items-center justify-between gap-2"><span className="flex min-w-0 items-center gap-1 truncate text-[15px] font-medium text-gray-900 dark:text-gray-100 md:text-sm">{pinned ? <Pin className="h-3 w-3 shrink-0 fill-current text-blue-500" /> : null}<span className="truncate">{label}</span>{reminder ? <Flag className="h-3 w-3 shrink-0 fill-current text-blue-500" /> : null}</span>{latest ? <span className="shrink-0 text-[11px] text-gray-400 md:text-[10px]">{formatConversationListTime(latest.createdAt, new Date(messageSyncClock))}</span> : null}</span><span className="mt-1 flex items-center gap-2"><span className="min-w-0 flex-1 truncate text-xs text-gray-400">{latestSummary || (system ? "权限申请与审批提醒" : group ? `${messageMembers.length} 位团队成员` : getRoleLabel(role))}</span>{unread > 0 ? <span className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] leading-none text-white">{unread > 99 ? "99+" : unread}</span> : null}</span></span><ChevronRight className="h-4 w-4 shrink-0 text-gray-300 md:hidden" /></button>;
     };
     return <div className="flex min-h-0 flex-1 flex-col bg-gray-50/30 dark:bg-transparent">
-      <StandalonePageHeader icon={<Megaphone className="h-7 w-7" />} title="我的消息" actions={<button type="button" onClick={() => void fetchMessages()} disabled={messagesLoadingVisual} title="立即同步消息" className="hidden h-9 shrink-0 items-center gap-1.5 rounded-lg px-2 text-[11px] text-gray-500 transition-colors hover:bg-blue-50 hover:text-blue-600 disabled:opacity-60 dark:text-gray-400 dark:hover:bg-blue-950/30 dark:hover:text-blue-300 sm:inline-flex">{messagesLoadingVisual ? <FadeArc aria-hidden="true" className="h-3.5 w-3.5" /> : <RefreshCw className="h-3.5 w-3.5" />}<span>{messagesLoadingVisual ? "正在同步" : formatMessageSyncAge(messagesLastSyncedAt, messageSyncClock)}</span></button>} />
+      <StandalonePageHeader icon={<Megaphone className="h-7 w-7" />} title={t("messages.title")} actions={<button type="button" onClick={() => void fetchMessages()} disabled={messagesLoadingVisual} title={t("action.refresh")} className="hidden h-9 shrink-0 items-center gap-1.5 rounded-lg px-2 text-[11px] text-gray-500 transition-colors hover:bg-blue-50 hover:text-blue-600 disabled:opacity-60 dark:text-gray-400 dark:hover:bg-blue-950/30 dark:hover:text-blue-300 sm:inline-flex">{messagesLoadingVisual ? <FadeArc aria-hidden="true" className="h-3.5 w-3.5" /> : <RefreshCw className="h-3.5 w-3.5" />}<span>{messagesLoadingVisual ? t("action.processing") : formatMessageSyncAge(messagesLastSyncedAt, messageSyncClock)}</span></button>} />
       <div className="flex min-h-0 flex-1 p-0 md:p-4 md:px-6 md:pb-0">
         <div className="flex min-h-0 w-full overflow-hidden border-gray-200 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900 md:rounded-t-2xl md:border">
           <aside className={`${messageMobileConversationOpen ? "hidden" : "flex r2-message-list-enter"} w-full min-w-0 flex-1 flex-col border-gray-200 dark:border-gray-800 md:flex md:w-[18rem] md:max-w-[20rem] md:flex-none md:border-r`}>
             <div ref={messageMemberSearchRef} className="flex h-14 shrink-0 items-center gap-2 border-b border-gray-200 px-3 text-xs font-normal text-gray-500 dark:border-gray-800 dark:text-gray-400">
-              {!messageMemberSearchOpen ? <span className="min-w-0 flex-1 truncate">会话（{messageMembers.length + 1}）</span> : <div className="relative min-w-0 flex-1"><Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" /><input autoFocus value={messageMemberSearch} onChange={(event) => setMessageMemberSearch(event.target.value)} placeholder="搜索姓名或邮箱" className="h-8 w-full rounded-lg border border-blue-500 bg-white pl-8 pr-8 text-xs font-normal text-gray-800 outline-none ring-2 ring-blue-500/10 dark:bg-gray-950 dark:text-gray-100" />{messageMemberSearch ? <button type="button" onClick={() => setMessageMemberSearch("")} title="清除搜索内容" aria-label="清除搜索内容" className="absolute right-1.5 top-1/2 inline-flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-md text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-gray-200"><X className="h-3.5 w-3.5" /></button> : null}</div>}
+              {!messageMemberSearchOpen ? <span className="min-w-0 flex-1 truncate">{t("messages.conversations", { count: messageMembers.length + 1 })}</span> : <div className="relative min-w-0 flex-1"><Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" /><input autoFocus value={messageMemberSearch} onChange={(event) => setMessageMemberSearch(event.target.value)} placeholder={t("messages.search")} className="h-8 w-full rounded-lg border border-blue-500 bg-white pl-8 pr-8 text-xs font-normal text-gray-800 outline-none ring-2 ring-blue-500/10 dark:bg-gray-950 dark:text-gray-100" />{messageMemberSearch ? <button type="button" onClick={() => setMessageMemberSearch("")} title={t("messages.search")} aria-label={t("messages.search")} className="absolute right-1.5 top-1/2 inline-flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-md text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-gray-200"><X className="h-3.5 w-3.5" /></button> : null}</div>}
               <button type="button" onClick={() => { setMessageMemberSearchOpen((open) => !open); if (messageMemberSearchOpen) setMessageMemberSearch(""); }} title={messageMemberSearchOpen ? "收起搜索" : "搜索用户"} aria-label={messageMemberSearchOpen ? "收起搜索" : "搜索用户"} className={`inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-lg px-2 transition-colors ${messageMemberSearchOpen ? "bg-blue-100 text-blue-600 dark:bg-blue-950/50 dark:text-blue-300" : "hover:bg-gray-100 hover:text-blue-600 dark:hover:bg-gray-800"}`}><UserRoundSearch className="h-3.5 w-3.5" /><span>{messageMemberSearchOpen ? "收起" : "搜索"}</span></button>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto">
@@ -13397,8 +13396,8 @@ export default function R2Admin() {
             {!selectedMessagePeerId ? (
               <div className="flex min-h-0 flex-1 flex-col items-center justify-center bg-gray-50/50 px-6 text-center text-sm text-gray-400 dark:bg-gray-950/40 dark:text-gray-500">
                 <MessageSquare className="mb-3 h-10 w-10 text-gray-300 dark:text-gray-700" />
-                <div className="font-medium text-gray-500 dark:text-gray-400">选择一个会话</div>
-                <div className="mt-1 text-xs">从左侧会话列表开始查看消息</div>
+                <div className="font-medium text-gray-500 dark:text-gray-400">{t("messages.select")}</div>
+                <div className="mt-1 text-xs">{t("messages.selectHint")}</div>
               </div>
             ) : (
               <>
@@ -13763,13 +13762,13 @@ export default function R2Admin() {
   const renderFileDetailsMetadata = (item: FileItem) => {
     const key = item.key.replace(/\/$/, "");
     const lastSlash = key.lastIndexOf("/");
-    const location = lastSlash > 0 ? key.slice(0, lastSlash).replaceAll("/", " / ") : "根目录";
+    const location = lastSlash > 0 ? key.slice(0, lastSlash).replaceAll("/", " / ") : t("file.root");
     const rows = [
-      ["类型", getFileTypeLabel(item)],
-      ...(item.type === "file" ? [["大小", formatSize(item.size)]] : []),
-      ["修改时间", formatStandardDateTimeMinute(item.lastModified)],
-      ["存储空间", selectedBucketDisplayName ?? "-"],
-      ["所在位置", location],
+      [t("details.type"), item.type === "folder" ? t("details.folder") : getFileTypeLabel(item)],
+      ...(item.type === "file" ? [[t("columns.size"), formatSize(item.size)]] : []),
+      [t("details.modified"), formatStandardDateTimeMinute(item.lastModified)],
+      [t("details.storage"), selectedBucketDisplayName ?? "-"],
+      [t("details.location"), location],
     ];
 
     return (
@@ -13797,7 +13796,7 @@ export default function R2Admin() {
           "px-5 flex items-center justify-between gap-3",
         ].join(" ")}
       >
-        <h2 className="font-bold text-gray-800 text-sm uppercase tracking-wide dark:text-gray-100">{compact ? "文件操作" : "详细信息"}</h2>
+        <h2 className="font-bold text-gray-800 text-sm uppercase tracking-wide dark:text-gray-100">{t("details.title")}</h2>
         {onClose ? (
           <button
             type="button"
@@ -13816,7 +13815,7 @@ export default function R2Admin() {
             title="折叠详细信息"
           >
             <ChevronRight className="h-4 w-4" />
-            <span>收起</span>
+            <HoverMarqueeText>{t("details.collapse")}</HoverMarqueeText>
           </button>
         ) : null}
       </div>
@@ -14164,7 +14163,7 @@ export default function R2Admin() {
                   className="mt-1 flex w-full items-center gap-2 rounded-lg px-3 py-3 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
                 >
                   <UserCircle2 className="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500" />
-                  账号中心
+                  {t("account.center")}
                 </button>
                 {canViewTeamConsole && meInfo?.profile.role !== "member" ? (
                   <button
@@ -14177,7 +14176,7 @@ export default function R2Admin() {
                     className="flex w-full items-center gap-2 rounded-lg px-3 py-3 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
                   >
                     <Users className="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500" />
-                    团队管理
+                    {t("account.team")}
                   </button>
                 ) : canReadTeamMembers ? (
                   <button
@@ -14190,7 +14189,7 @@ export default function R2Admin() {
                     className="flex w-full items-center gap-2 rounded-lg px-3 py-3 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
                   >
                     <Users className="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500" />
-                    我的团队
+                    {t("account.team")}
                   </button>
                 ) : null}
                 {(canAddBucket || canEditBucket) ? (
@@ -14204,7 +14203,7 @@ export default function R2Admin() {
                     className="flex w-full items-center gap-2 rounded-lg px-3 py-3 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
                   >
                     <HardDrive className="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500" />
-                    存储配置
+                    {t("account.storage")}
                   </button>
                 ) : null}
                 {canReviewPermissionRequest ? (
@@ -14218,7 +14217,7 @@ export default function R2Admin() {
                     className="flex w-full items-center gap-2 rounded-lg px-3 py-3 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
                   >
                     <ShieldCheck className="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500" />
-                    <span className="min-w-0 flex-1">权限审批</span>
+                    <HoverMarqueeText className="min-w-0 flex-1">{t("account.permission")}</HoverMarqueeText>
                     {pendingReviewRequestCount > 0 ? (
                       <span className="rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] leading-none text-white">
                         {pendingReviewRequestLabel}
@@ -14236,7 +14235,7 @@ export default function R2Admin() {
                     className="flex w-full items-center gap-2 rounded-lg px-3 py-3 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
                   >
                     <ShieldCheck className="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500" />
-                    我的权限
+                    {t("account.permission")}
                   </button>
                 ) : canCreatePermissionRequest ? (
                   <button
@@ -14249,7 +14248,7 @@ export default function R2Admin() {
                     className="flex w-full items-center gap-2 rounded-lg px-3 py-3 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
                   >
                     <ShieldCheck className="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500" />
-                    权限申请
+                    {t("account.permission")}
                   </button>
                 ) : null}
                 {canConfigurePreviewSource ? (
@@ -14260,7 +14259,7 @@ export default function R2Admin() {
                     className="flex w-full items-center gap-2 rounded-lg px-3 py-3 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
                   >
                     <Settings2 className="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500" />
-                    预览源配置
+                    {t("account.preview")}
                   </button>
                 ) : null}
                 <div className="my-1 border-t border-gray-100 dark:border-gray-800" />
@@ -14274,7 +14273,7 @@ export default function R2Admin() {
                   className="flex w-full items-center gap-2 rounded-lg px-3 py-3 text-left text-sm text-red-600 hover:bg-red-50 dark:text-red-200 dark:hover:bg-red-950/30"
                 >
                   <LogOut className="h-4 w-4 shrink-0" />
-                  退出登录
+                  {t("account.logout")}
                 </button>
               </div>
             </div>
@@ -14305,7 +14304,7 @@ export default function R2Admin() {
               <div className={`${workspaceStyles.toolbarDivider} hidden h-16 items-center border-b px-6 md:flex`}>
                 <div className="flex min-w-0 items-center gap-2.5 text-xl font-semibold text-gray-900 dark:text-gray-100">
                   <Trash2 className="h-7 w-7 shrink-0 text-blue-600 dark:text-blue-300" />
-                  <span className="truncate">我的回收</span>
+                  <span className="truncate">{t("trash.title")}</span>
                 </div>
               </div>
 
@@ -14319,7 +14318,7 @@ export default function R2Admin() {
                     aria-label="刷新"
                   >
                     <SmoothRefreshIcon className={toolbarIconClass} spinning={fileListLoadingVisual} />
-                    <span className="text-[10px] leading-none">刷新</span>
+                    <span className="text-[10px] leading-none">{t("action.refresh")}</span>
                   </button>
                   <button
                     onClick={() => void restoreSelectedRecycleItems()}
@@ -14329,7 +14328,7 @@ export default function R2Admin() {
                     aria-label="恢复"
                   >
                     {recycleActionLoadingId === "restore:selected" || allLoadingVisual ? <FadeArc aria-hidden="true" className={toolbarIconClass} /> : <ArchiveRestore className={toolbarIconClass} />}
-                    <span className="text-[10px] leading-none">{recycleActionLoadingId === "restore:selected" || allLoadingVisual ? "恢复中" : "恢复"}</span>
+                    <span className="text-[10px] leading-none">{recycleActionLoadingId === "restore:selected" || allLoadingVisual ? t("action.processing") : t("trash.restore")}</span>
                   </button>
                   <button
                     onClick={() => void permanentlyDeleteSelectedRecycleItems()}
@@ -14339,7 +14338,7 @@ export default function R2Admin() {
                     aria-label="删除"
                   >
                     {recycleActionLoadingId === "delete:selected" || allLoadingVisual ? <FadeArc aria-hidden="true" className={toolbarIconClass} /> : <Trash2 className={toolbarIconClass} />}
-                    <span className="text-[10px] leading-none">删除</span>
+                    <span className="text-[10px] leading-none">{t("action.delete")}</span>
                   </button>
                   <button
                     onClick={() => void clearRecycleBin()}
@@ -14358,7 +14357,7 @@ export default function R2Admin() {
                     <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400 dark:text-gray-500" />
                     <input
                       type="text"
-                      placeholder="桶内全局搜索..."
+                      placeholder={t("search.placeholder")}
                       value={searchTerm}
                       onChange={(e) => setSearchTerm(e.target.value)}
                       className={`${workspaceStyles.search} h-[38px] w-full rounded-lg border pl-9 pr-16 text-sm transition-colors focus:outline-none dark:text-slate-100`}
@@ -14385,11 +14384,11 @@ export default function R2Admin() {
                 onClick={() => void refreshCurrentView()}
                 disabled={!selectedBucket}
                 className={isTrashSpace ? recycleToolbarButtonClass : toolbarButtonClass}
-                title="刷新"
-                aria-label="刷新"
+                title={t("action.refresh")}
+                aria-label={t("action.refresh")}
               >
                 <SmoothRefreshIcon className={toolbarIconClass} spinning={fileListLoadingVisual} />
-                <span className="text-[10px] leading-none">刷新</span>
+                <HoverMarqueeText className="w-full text-[10px] leading-none">{t("action.refresh")}</HoverMarqueeText>
               </button>
               {isTrashSpace ? (
                 <>
@@ -14433,10 +14432,10 @@ export default function R2Admin() {
                   disabled={!selectedBucket || !isFilesSpace || !!searchTerm.trim()}
                   className={toolbarButtonClass}
                   title={searchTerm.trim() ? "搜索中无法新建文件夹" : "新建文件夹"}
-                  aria-label="新建"
+                  aria-label={t("action.new")}
                 >
                   <FolderClosed className={toolbarIconClass} />
-                  <span className="text-[10px] leading-none">新建</span>
+                  <HoverMarqueeText className="w-full text-[10px] leading-none">{t("action.new")}</HoverMarqueeText>
                 </button>
               ) : null}
               <button
@@ -14444,10 +14443,10 @@ export default function R2Admin() {
                 disabled={selectedKeys.size === 0 || Boolean(selectionActionLoading)}
                 className={isTrashSpace ? recycleToolbarButtonClass : toolbarButtonClass}
                 title="下载所选文件或文件夹"
-                aria-label="下载"
+                aria-label={t("action.download")}
               >
                 {selectionActionLoading === "download" || allLoadingVisual ? <FadeArc aria-hidden="true" className={toolbarIconClass} /> : <Download className={toolbarIconClass} />}
-                <span className="text-[10px] leading-none">{selectionActionLoading === "download" || allLoadingVisual ? "处理中" : "下载"}</span>
+                <HoverMarqueeText className="w-full text-[10px] leading-none">{selectionActionLoading === "download" || allLoadingVisual ? t("action.processing") : t("action.download")}</HoverMarqueeText>
               </button>
               {!isTrashSpace ? (
                 <>
@@ -14456,30 +14455,30 @@ export default function R2Admin() {
                     disabled={!selectedBucket || selectedKeys.size === 0 || Boolean(selectionActionLoading)}
                     className={toolbarButtonClass}
                     title="为所选文件或文件夹创建分享链接"
-                    aria-label="分享"
+                    aria-label={t("action.share")}
                   >
                     <Share2 className={toolbarIconClass} />
-                    <span className="text-[10px] leading-none">分享</span>
+                    <HoverMarqueeText className="w-full text-[10px] leading-none">{t("action.share")}</HoverMarqueeText>
                   </button>
                   <button
                     onClick={openBatchMove}
                     disabled={selectedKeys.size === 0 || !isFilesSpace}
                     className={toolbarButtonClass}
                     title="批量移动（所选项）"
-                    aria-label="移动"
+                    aria-label={t("action.move")}
                   >
                     <ArrowRightLeft className={toolbarIconClass} />
-                    <span className="text-[10px] leading-none">移动</span>
+                    <HoverMarqueeText className="w-full text-[10px] leading-none">{t("action.move")}</HoverMarqueeText>
                   </button>
                   <button
                     onClick={handleRenameFromToolbar}
                     disabled={!isFilesSpace || selectedKeys.size > 1 || (selectedKeys.size === 0 && !selectedItem)}
                     className={toolbarButtonClass}
                     title="重命名（仅支持单选）"
-                    aria-label="重命名"
+                    aria-label={t("action.rename")}
                   >
                     <TextCursorInput className={toolbarIconClass} />
-                    <span className="text-[10px] leading-none">重命名</span>
+                    <HoverMarqueeText className="w-full text-[10px] leading-none">{t("action.rename")}</HoverMarqueeText>
                   </button>
                   {showFavoriteActions ? (
                   <button
@@ -14487,10 +14486,10 @@ export default function R2Admin() {
                       disabled={!selectedBucket || Boolean(favoriteActionLoadingKey) || Boolean(selectionActionLoading) || allLoadingVisual || (selectedKeys.size === 0 && !selectedItem)}
                       className={toolbarButtonClass}
                       title={isFavoritesRoot ? "取消收藏" : "添加/取消收藏"}
-                      aria-label={isFavoritesRoot ? "取消收藏" : "收藏"}
+                      aria-label={isFavoritesRoot ? t("action.removeFavorite") : t("action.favorite")}
                     >
                       {favoriteActionLoadingKey || allLoadingVisual ? <FadeArc aria-hidden="true" className={toolbarIconClass} /> : selectedItem?.isFavorite || isFavoritesRoot ? <StarOff className={toolbarIconClass} /> : <Star className={toolbarIconClass} />}
-                      <span className="text-[10px] leading-none">{favoriteActionLoadingKey || allLoadingVisual ? "处理中" : isFavoritesRoot ? "取消" : "收藏"}</span>
+                      <HoverMarqueeText className="w-full text-[10px] leading-none">{favoriteActionLoadingKey || allLoadingVisual ? t("action.processing") : isFavoritesRoot ? t("action.removeFavorite") : t("action.favorite")}</HoverMarqueeText>
                     </button>
                   ) : null}
                   {isFilesSpace && singleSelectedFolder ? (
@@ -14503,7 +14502,7 @@ export default function R2Admin() {
                       aria-label="访问保护"
                     >
                       <Lock className={toolbarIconClass} />
-                      <span className="text-[10px] leading-none">保护</span>
+                      <HoverMarqueeText className="w-full text-[10px] leading-none">{t("action.protect")}</HoverMarqueeText>
                     </button>
                   ) : null}
                   <button
@@ -14511,10 +14510,10 @@ export default function R2Admin() {
                     disabled={!showFavoriteActions || (selectedKeys.size === 0 && !selectedItem)}
                     className={toolbarDangerButtonClass}
                     title="移入回收站（所选项）"
-                    aria-label="删除"
+                    aria-label={t("action.delete")}
                   >
                     <Trash2 className={toolbarIconClass} />
-                    <span className="text-[10px] leading-none">删除</span>
+                    <HoverMarqueeText className="w-full text-[10px] leading-none">{t("action.delete")}</HoverMarqueeText>
                   </button>
                 </>
               ) : null}
@@ -14528,7 +14527,7 @@ export default function R2Admin() {
                   }
                   className={isTrashSpace ? recycleToolbarButtonClass : toolbarButtonClass}
                   title={themeMode === "system" ? "主题：跟随系统" : themeMode === "dark" ? "主题：深色" : "主题：浅色"}
-                  aria-label="主题"
+                  aria-label={t("action.theme")}
                 >
                   {themeMode === "dark" ? (
                     <Moon className={toolbarIconClass} />
@@ -14537,7 +14536,7 @@ export default function R2Admin() {
                   ) : (
                     <Monitor className={toolbarIconClass} />
                   )}
-                  <span className="text-[10px] leading-none">主题</span>
+                  <HoverMarqueeText className="w-full text-[10px] leading-none">{t("action.theme")}</HoverMarqueeText>
                 </button>
               ) : null}
             </div>
@@ -14547,7 +14546,7 @@ export default function R2Admin() {
 	                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500" />
 	                <input
 	                  type="text"
-	                  placeholder="桶内全局搜索..."
+	                  placeholder={t("search.placeholder")}
 	                  value={searchTerm}
 	                  onChange={(e) => setSearchTerm(e.target.value)}
 	                  className={`${workspaceStyles.search} h-[38px] w-full rounded-lg border pl-9 pr-16 text-sm transition-colors focus:outline-none dark:text-slate-100`}
@@ -14566,14 +14565,14 @@ export default function R2Admin() {
                   disabled={!selectedBucket}
                   aria-haspopup="dialog"
                   aria-expanded={uploadPanelOpen}
-	                  className="flex items-center gap-2 whitespace-nowrap px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+	                  className="flex min-w-0 max-w-44 items-center gap-2 whitespace-nowrap px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <TransferMotionIcon
                     uploading={transferIconUploading}
                     downloading={transferIconDownloading}
                     className="h-[21px] w-[21px]"
                   />
-                  <span>{transferButtonLabel}</span>
+                  <HoverMarqueeText className="min-w-0 flex-1">{transferButtonLabel}</HoverMarqueeText>
                 </button>
               </div>
             </div>
@@ -14755,14 +14754,14 @@ export default function R2Admin() {
 	                  disabled={!selectedBucket}
 	                  aria-haspopup="dialog"
 	                  aria-expanded={uploadPanelOpen}
-	                  className="flex items-center justify-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg shadow-sm disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+	                  className="flex min-w-0 max-w-44 items-center justify-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg shadow-sm disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
 	                >
 	                  <TransferMotionIcon
 	                    uploading={transferIconUploading}
 	                    downloading={transferIconDownloading}
 	                    className="h-[21px] w-[21px]"
 	                  />
-	                  <span>{transferButtonLabel}</span>
+	                  <HoverMarqueeText className="min-w-0 flex-1">{transferButtonLabel}</HoverMarqueeText>
 	                </button>
 	              </div>
             </div>
@@ -15025,7 +15024,7 @@ export default function R2Admin() {
                           </React.Fragment>
                         )) : null}
                       </span>
-                      <span className="hidden md:inline">名称</span>
+                      <span className="hidden md:inline">{t("columns.name")}</span>
                       {!isTrashSpace ? (
                         <>
                           <button
@@ -15068,7 +15067,7 @@ export default function R2Admin() {
                     {useMobileLineList ? (
 	                    <div className="group relative hidden w-20 shrink-0 items-center justify-start gap-px text-left md:flex md:w-auto md:self-stretch md:pl-3">
                       {!isTrashSpace ? <FileListColumnResizeHandle column="type" label="类型" /> : null}
-                      <span>类型</span>
+                      <span>{t("columns.type")}</span>
                       {!isTrashSpace ? (
                         <button
                           type="button"
@@ -15092,7 +15091,7 @@ export default function R2Admin() {
                     {useMobileLineList ? (
                     <div className="group relative hidden w-24 shrink-0 items-center justify-start gap-px text-left md:flex md:w-auto md:self-stretch md:pl-3">
                       {!isTrashSpace ? <FileListColumnResizeHandle column="size" label="大小" /> : null}
-                      <span>大小</span>
+                      <span>{t("columns.size")}</span>
                       {!isTrashSpace ? (
                         <button
                           type="button"
@@ -15116,7 +15115,7 @@ export default function R2Admin() {
                     {useMobileLineList && !isTrashSpace ? (
                     <div className="group relative hidden w-[132px] shrink-0 items-center justify-start gap-px text-left md:flex md:w-auto md:self-stretch md:pl-3">
                       <FileListColumnResizeHandle column="time" label="修改时间" />
-                      <span>修改时间</span>
+                      <span>{t("columns.modified")}</span>
                       <button
                         type="button"
                         onClick={(e) => {
@@ -15476,7 +15475,7 @@ export default function R2Admin() {
                 className="mt-1 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
               >
                 <UserCircle2 className="h-[1.125rem] w-[1.125rem] shrink-0 text-slate-500 dark:text-slate-400" strokeWidth={1.8} />
-                账号中心
+                <HoverMarqueeText className="flex-1">{t("account.center")}</HoverMarqueeText>
               </button>
               {canViewTeamConsole && meInfo?.profile.role !== "member" ? (
                 <button
@@ -15489,7 +15488,7 @@ export default function R2Admin() {
                   className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
                 >
                   <Users className="h-[1.125rem] w-[1.125rem] shrink-0 text-slate-500 dark:text-slate-400" strokeWidth={1.8} />
-                  团队管理
+                  <HoverMarqueeText className="flex-1">{t("account.team")}</HoverMarqueeText>
                 </button>
               ) : canReadTeamMembers ? (
                 <button
@@ -15502,7 +15501,7 @@ export default function R2Admin() {
                   className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
                 >
                   <Users className="h-[1.125rem] w-[1.125rem] shrink-0 text-slate-500 dark:text-slate-400" strokeWidth={1.8} />
-                  我的团队
+                  <HoverMarqueeText className="flex-1">{t("account.team")}</HoverMarqueeText>
                 </button>
               ) : null}
               {(canAddBucket || canEditBucket) ? (
@@ -15516,7 +15515,7 @@ export default function R2Admin() {
                   className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
                 >
                   <HardDrive className="h-[1.125rem] w-[1.125rem] shrink-0 text-slate-500 dark:text-slate-400" strokeWidth={1.8} />
-                  存储配置
+                  <HoverMarqueeText className="flex-1">{t("account.storage")}</HoverMarqueeText>
                 </button>
               ) : null}
               {canReviewPermissionRequest ? (
@@ -15530,7 +15529,7 @@ export default function R2Admin() {
                   className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
                 >
                   <ShieldCheck className="h-[1.125rem] w-[1.125rem] shrink-0 text-slate-500 dark:text-slate-400" strokeWidth={1.8} />
-                  <span className="min-w-0 flex-1">权限审批</span>
+                  <HoverMarqueeText className="min-w-0 flex-1">{t("account.permission")}</HoverMarqueeText>
                   {pendingReviewRequestCount > 0 ? (
                     <span className="rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] leading-none text-white">
                       {pendingReviewRequestLabel}
@@ -15548,7 +15547,7 @@ export default function R2Admin() {
                   className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
                 >
                   <ShieldCheck className="h-[1.125rem] w-[1.125rem] shrink-0 text-slate-500 dark:text-slate-400" strokeWidth={1.8} />
-                  我的权限
+                  <HoverMarqueeText className="flex-1">{t("account.permission")}</HoverMarqueeText>
                 </button>
               ) : canCreatePermissionRequest ? (
                 <button
@@ -15561,7 +15560,7 @@ export default function R2Admin() {
                   className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
                 >
                   <ShieldCheck className="h-[1.125rem] w-[1.125rem] shrink-0 text-slate-500 dark:text-slate-400" strokeWidth={1.8} />
-                  权限申请
+                  <HoverMarqueeText className="flex-1">{t("account.permission")}</HoverMarqueeText>
                 </button>
               ) : null}
               {canConfigurePreviewSource ? (
@@ -15572,7 +15571,7 @@ export default function R2Admin() {
                   className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
                 >
                   <Settings2 className="h-[1.125rem] w-[1.125rem] shrink-0 text-slate-500 dark:text-slate-400" strokeWidth={1.8} />
-                  预览源配置
+                  <HoverMarqueeText className="flex-1">{t("account.preview")}</HoverMarqueeText>
                 </button>
               ) : null}
               <div className="my-1 border-t border-gray-100 dark:border-gray-800" />
@@ -15586,7 +15585,7 @@ export default function R2Admin() {
                 className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50 dark:text-red-200 dark:hover:bg-red-950/30"
               >
                 <LogOut className="h-[1.125rem] w-[1.125rem] shrink-0" strokeWidth={1.8} />
-                退出登录
+                <HoverMarqueeText className="flex-1">{t("account.logout")}</HoverMarqueeText>
               </button>
               </div>
             </div>
@@ -15599,11 +15598,11 @@ export default function R2Admin() {
                 type="button"
                 onClick={expandDetailsPanel}
                 className={`${workspaceStyles.control} mt-2 inline-flex w-8 flex-col items-center gap-0.5 rounded-lg px-1 py-2 text-xs text-gray-500 transition-colors hover:text-blue-600 dark:text-gray-300 dark:hover:text-blue-300`}
-                aria-label="展开详细信息"
-                title="展开详细信息"
+                aria-label={t("common.expand")}
+                title={t("common.expand")}
               >
                 <ChevronLeft className="h-4 w-4" />
-                <span className="whitespace-nowrap text-[11px] leading-none">展开</span>
+                <span className="whitespace-nowrap text-[11px] leading-none">{t("common.expand")}</span>
               </button>
             </div>
           ) : detailsPanelContentVisible ? (
@@ -16405,7 +16404,7 @@ export default function R2Admin() {
 
       <Modal
         open={shareCreateOpen}
-        title="分享文件"
+        title={t("share.title")}
         description={shareTarget ? (shareTargets.length > 1 ? `将把选中的 ${shareTargets.length} 项放入同一个分享目录` : `当前对象：${shareTarget.name}（${shareTarget.type === "folder" ? "文件夹" : "文件"}）`) : "请选择文件或文件夹后再分享"}
         panelClassName="max-w-[94vw] sm:max-w-[680px]"
         contentClassName="px-5 py-5 sm:px-6"
@@ -16434,7 +16433,7 @@ export default function R2Admin() {
               }}
               className="h-9 rounded-lg border border-gray-200 bg-white px-4 text-sm font-medium text-gray-700 transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:border-blue-700 dark:hover:bg-blue-950/30"
             >
-              关闭
+              {t("common.close")}
             </button>
             {shareResult ? (
               <button
@@ -16454,7 +16453,7 @@ export default function R2Admin() {
                 className="inline-flex h-9 items-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-medium text-white shadow-sm transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {shareSubmittingVisual ? <FadeArc aria-hidden="true" className="h-4 w-4" /> : <Share2 className="h-4 w-4" />}
-                {shareSubmittingVisual ? "创建中" : "创建分享"}
+                {shareSubmittingVisual ? t("share.creating") : t("share.create")}
               </button>
             )}
           </div>
@@ -16548,19 +16547,19 @@ export default function R2Admin() {
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center">{getIcon(shareTarget.type, shareTarget.name, "sm")}</span>
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-semibold text-gray-900 dark:text-gray-100" title={shareTarget.name}>{shareTarget.name}</div>
-                  <div className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{shareTargets.length > 1 ? `已选 ${shareTargets.length} 项 · 将作为同一目录分享` : `${shareTarget.type === "folder" ? "文件夹" : "文件"} · 创建公开分享链接`}</div>
+                  <div className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{shareTargets.length > 1 ? `已选 ${shareTargets.length} 项 · 将作为同一目录分享` : shareTarget.type === "folder" ? t("share.publicFolder") : t("share.publicFile")}</div>
                 </div>
               </div>
             ) : null}
 
             <div>
-              <label className="mb-2 block text-sm font-semibold text-gray-700 dark:text-gray-200">有效期</label>
+              <label className="mb-2 block text-sm font-semibold text-gray-700 dark:text-gray-200">{t("share.validity")}</label>
               <SlidingTabList
                 activeKey={shareExpireDays}
                 className="grid grid-cols-4 gap-0.5 rounded-lg bg-slate-100 p-0.5 dark:bg-gray-900"
                 indicatorClassName="bg-white shadow-sm ring-1 ring-black/5 dark:bg-gray-800 dark:ring-white/10"
                 role="tablist"
-                aria-label="分享有效期"
+                aria-label={t("share.validity")}
               >
                 {SHARE_EXPIRE_OPTIONS.map((opt) => (
                   <button
@@ -16575,7 +16574,7 @@ export default function R2Admin() {
                         : "text-gray-500 hover:bg-white/60 hover:text-gray-800 dark:text-gray-400 dark:hover:bg-gray-800/70 dark:hover:text-gray-100"
                     }`}
                   >
-                    {opt.label}
+                    <HoverMarqueeText>{opt.value === 1 ? t("share.oneDay") : opt.value === 7 ? t("share.sevenDays") : opt.value === 30 ? t("share.thirtyDays") : t("share.forever")}</HoverMarqueeText>
                   </button>
                 ))}
               </SlidingTabList>
@@ -16583,7 +16582,7 @@ export default function R2Admin() {
 
             <div>
               <div className="mb-2 flex items-center gap-3">
-                <label htmlFor="share-create-passcode" className="text-sm font-semibold text-gray-700 dark:text-gray-200">提取码保护</label>
+                <label htmlFor="share-create-passcode" className="text-sm font-semibold text-gray-700 dark:text-gray-200">{t("share.passcode")}</label>
                 <button
                   type="button"
                   role="switch"
@@ -16608,7 +16607,7 @@ export default function R2Admin() {
                   disabled={!sharePasscodeEnabled}
                   maxLength={16}
                   className="h-10 w-full rounded-lg border border-gray-200 bg-white px-3 pr-11 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-400 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-100 dark:placeholder:text-gray-500 dark:disabled:border-gray-800 dark:disabled:bg-gray-900 dark:disabled:text-gray-500"
-                  placeholder={sharePasscodeEnabled ? "设置字母或数字提取密码" : "设置字母或数字提取密码"}
+                  placeholder={t("share.passcodePlaceholder")}
                 />
                 <button
                   type="button"
@@ -16625,12 +16624,12 @@ export default function R2Admin() {
             </div>
 
             <div>
-              <label className="mb-2 block text-sm font-semibold text-gray-700 dark:text-gray-200">备注 <span className="font-normal text-gray-400">（可选）</span></label>
+              <label className="mb-2 block text-sm font-semibold text-gray-700 dark:text-gray-200">{t("share.note")} <span className="font-normal text-gray-400">{t("share.optional")}</span></label>
               <input
                 value={shareNote}
                 onChange={(e) => setShareNote(e.target.value)}
                 className="h-10 w-full rounded-lg border border-gray-200 px-3 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-100 dark:placeholder:text-gray-500"
-                placeholder="例如：项目资料第一版"
+                placeholder={t("share.notePlaceholder")}
               />
             </div>
           </div>
@@ -16931,8 +16930,8 @@ export default function R2Admin() {
 
       <Modal
         open={mkdirOpen}
-        title="新建文件夹"
-	        description={path.length ? `当前位置：/${path.join("/")}/` : "当前位置：/（根目录）"}
+	        title={t("mkdir.title")}
+	        description={t("mkdir.location", { path: path.length ? `/${path.join("/")}/` : "/" })}
 	        onClose={() => { setMkdirOpen(false); setMkdirName(""); }}
         footer={
           <div className="flex justify-end gap-2">
@@ -16940,7 +16939,7 @@ export default function R2Admin() {
               onClick={() => { setMkdirOpen(false); setMkdirName(""); }}
               className={MODAL_CANCEL_BUTTON_CLASS}
             >
-              取消
+              {t("common.cancel")}
             </button>
             <button
               onClick={executeMkdir}
@@ -16948,24 +16947,24 @@ export default function R2Admin() {
               className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-70"
             >
               {mkdirSubmittingVisual ? <FadeArc aria-hidden="true" className="h-4 w-4" /> : <FolderPlus className="h-4 w-4" />}
-              {mkdirSubmittingVisual ? "创建中" : "创建"}
+              {mkdirSubmittingVisual ? t("common.creating") : t("common.create")}
             </button>
           </div>
         }
       >
-        <label className="block text-sm font-medium text-gray-700 mb-2 dark:text-gray-200">文件夹名称</label>
+        <label className="block text-sm font-medium text-gray-700 mb-2 dark:text-gray-200">{t("mkdir.name")}</label>
         <input
           value={mkdirName}
           onChange={(e) => setMkdirName(e.target.value)}
           className="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none dark:bg-gray-950 dark:border-gray-800 dark:text-gray-100 dark:placeholder:text-gray-500"
-          placeholder="未命名文件夹"
+          placeholder={t("mkdir.placeholder")}
         />
       </Modal>
 
       <Modal
         open={moveOpen}
-        title={`${moveDialogActionLabel}到`}
-        description="选择一个目标文件夹"
+        title={t("move.title", { action: moveDialogActionLabel })}
+        description={t("move.description")}
         panelClassName="max-w-[94vw] sm:max-w-[680px] h-[calc(100dvh-1.5rem)] sm:h-[580px] rounded-xl"
         contentClassName="flex min-h-0 flex-col overflow-hidden px-0 py-0"
         showHeaderClose
@@ -16974,7 +16973,7 @@ export default function R2Admin() {
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex min-w-0 items-center gap-2 rounded-lg bg-white/70 px-2.5 py-1.5 text-xs dark:bg-gray-900/50">
               <FolderOpen className="h-4 w-4 shrink-0 text-blue-500" />
-              <span className="shrink-0 text-gray-400 dark:text-gray-500">目标位置</span>
+              <span className="shrink-0 text-gray-400 dark:text-gray-500">{t("move.target")}</span>
               <span className="truncate font-semibold text-gray-700 dark:text-gray-200">{formatMoveTargetLabel(moveBrowserPath)}</span>
             </div>
             <div className="flex justify-end gap-2">
@@ -16983,7 +16982,7 @@ export default function R2Admin() {
                 onClick={closeMoveDialog}
                 className={MODAL_CANCEL_BUTTON_CLASS}
               >
-                取消
+                {t("common.cancel")}
               </button>
               <button
                 type="button"
@@ -16992,7 +16991,7 @@ export default function R2Admin() {
                 className="inline-flex h-9 items-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-medium text-white shadow-sm transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {moveSubmittingVisual ? <FadeArc aria-hidden="true" className="h-4 w-4" /> : null}
-                {moveSubmittingVisual ? `${moveDialogActionLabel}中` : `${moveDialogActionLabel}到此`}
+                {moveSubmittingVisual ? t("move.progress", { action: moveDialogActionLabel }) : t("move.here", { action: moveDialogActionLabel })}
               </button>
             </div>
           </div>
@@ -18759,7 +18758,7 @@ export default function R2Admin() {
 
       <Modal
         open={deleteOpen}
-        title="确认移入回收站"
+        title={t("delete.title")}
         contentClassName="r2-modal-confirm-content"
         onClose={() => setDeleteOpen(false)}
         footer={
@@ -18768,7 +18767,7 @@ export default function R2Admin() {
               onClick={() => setDeleteOpen(false)}
               className={MODAL_CANCEL_BUTTON_CLASS}
             >
-              取消
+              {t("common.cancel")}
             </button>
             <button
               onClick={executeDelete}
@@ -18776,24 +18775,19 @@ export default function R2Admin() {
               className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-red-600 text-white hover:bg-red-700 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-70"
             >
               {deleteSubmitting ? <FadeArc aria-hidden="true" className="h-4 w-4" /> : null}
-              {deleteSubmitting ? "移入中" : "移入回收站"}
+              {deleteSubmitting ? t("action.processing") : t("delete.confirm")}
             </button>
           </div>
         }
       >
         <div className="space-y-2 text-sm text-gray-700 dark:text-gray-200">
           <p>
-            {recycleDeleteSingleTarget ? (
-              <>
-                确定将「<span className="font-medium text-gray-900 dark:text-gray-100">{recycleDeleteSingleName}</span>」
-                {recycleDeleteSingleTarget.type === "folder" ? "文件夹" : "文件"}移入回收站吗？
-              </>
-            ) : (
-              `确定将选中的 ${recycleDeleteTargets.length} 项内容移入回收站吗？`
-            )}
+            {recycleDeleteSingleTarget
+              ? t("delete.single", { name: `「${recycleDeleteSingleName}」`, type: recycleDeleteSingleTarget.type === "folder" ? t("delete.folder") : t("delete.file") })
+              : t("delete.multiple", { count: recycleDeleteTargets.length })}
           </p>
           <p className="text-xs leading-5 text-gray-500 dark:text-gray-400">
-            移入后可在「我的回收」中恢复；管理员可在回收站中彻底删除。
+            {t("delete.description")}
           </p>
         </div>
       </Modal>
@@ -18802,13 +18796,13 @@ export default function R2Admin() {
           <>
             <button
               type="button"
-              aria-label="关闭传输中心"
+              aria-label={t("transferCenter.title")}
               onClick={() => setUploadPanelOpen(false)}
               className={`fixed inset-0 z-[250] bg-black/35 ${transferPanelClosing ? "pointer-events-none r2-backdrop-exit" : "r2-backdrop-enter"}`}
             />
             <div
               role="dialog"
-              aria-label="传输中心"
+              aria-label={t("transferCenter.title")}
               className={`fixed z-[260] flex h-[min(60dvh,420px)] flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-[0_24px_64px_rgba(15,23,42,0.24)] ring-1 ring-black/5 dark:border-gray-800 dark:bg-gray-900 dark:shadow-[0_24px_70px_rgba(0,0,0,0.52)] dark:ring-white/5 ${transferPanelClosing ? "pointer-events-none r2-transfer-panel-exit" : "r2-transfer-panel-enter"}`}
               style={{
                 left: uploadPanelPosition?.left ?? 12,
@@ -18824,7 +18818,7 @@ export default function R2Admin() {
               <div className="border-b border-gray-100 dark:border-gray-800">
                 <div className="flex items-center justify-between gap-3 px-4 py-3">
                   <div className="flex min-w-0 items-center gap-2 text-sm font-semibold text-gray-900 dark:text-gray-100">
-                    <span>传输中心</span>
+                    <HoverMarqueeText>{t("transferCenter.title")}</HoverMarqueeText>
                     {transferCenterPreviewActive ? (
                       <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700 dark:border-amber-800 dark:bg-amber-950/35 dark:text-amber-200">模拟数据</span>
                     ) : null}
@@ -18834,17 +18828,17 @@ export default function R2Admin() {
                       <>
                         <button
                           onClick={() => runTransferPanelAction(() => openUploadPicker("file"))}
-                          className="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
+                          className="inline-flex min-w-0 max-w-36 items-center gap-1.5 rounded-md bg-blue-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
                         >
                           <Upload className="h-3.5 w-3.5" />
-                          上传文件
+                          <HoverMarqueeText>{t("transferCenter.uploadFiles")}</HoverMarqueeText>
                         </button>
                         <button
                           onClick={() => runTransferPanelAction(() => openUploadPicker("folder"))}
-                          className="inline-flex items-center gap-1.5 rounded-md border border-gray-200 px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-800 dark:text-gray-200 dark:hover:bg-gray-800"
+                          className="inline-flex min-w-0 max-w-36 items-center gap-1.5 rounded-md border border-gray-200 px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-800 dark:text-gray-200 dark:hover:bg-gray-800"
                         >
                           <FolderOpen className="h-3.5 w-3.5" />
-                          上传文件夹
+                          <HoverMarqueeText>{t("transferCenter.uploadFolder")}</HoverMarqueeText>
                         </button>
                       </>
                     ) : null}
@@ -18866,17 +18860,17 @@ export default function R2Admin() {
                   role="tablist"
                   aria-label="传输任务"
                 >
-                  <button type="button" role="tab" aria-selected={uploadPanelTab === "uploading"} onClick={() => setUploadPanelTab("uploading")} className={`relative z-[1] px-0.5 py-2 transition-colors ${uploadPanelTab === "uploading" ? "text-blue-700 dark:text-blue-200" : "text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"}`}>
-                    正在上传 {activeUploadTasks.length ? `(${activeUploadTasks.length})` : ""}
+                  <button type="button" role="tab" aria-selected={uploadPanelTab === "uploading"} onClick={() => setUploadPanelTab("uploading")} className={`relative z-[1] min-w-0 flex-1 px-0.5 py-2 transition-colors ${uploadPanelTab === "uploading" ? "text-blue-700 dark:text-blue-200" : "text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"}`}>
+                    <HoverMarqueeText>{t("transferCenter.uploading")} {activeUploadTasks.length ? `(${activeUploadTasks.length})` : ""}</HoverMarqueeText>
                   </button>
-                  <button type="button" role="tab" aria-selected={uploadPanelTab === "uploaded"} onClick={() => setUploadPanelTab("uploaded")} className={`relative z-[1] px-0.5 py-2 transition-colors ${uploadPanelTab === "uploaded" ? "text-blue-700 dark:text-blue-200" : "text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"}`}>
-                    上传完毕 {completedUploadTasks.length ? `(${completedUploadTasks.length})` : ""}
+                  <button type="button" role="tab" aria-selected={uploadPanelTab === "uploaded"} onClick={() => setUploadPanelTab("uploaded")} className={`relative z-[1] min-w-0 flex-1 px-0.5 py-2 transition-colors ${uploadPanelTab === "uploaded" ? "text-blue-700 dark:text-blue-200" : "text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"}`}>
+                    <HoverMarqueeText>{t("transferCenter.uploaded")} {completedUploadTasks.length ? `(${completedUploadTasks.length})` : ""}</HoverMarqueeText>
                   </button>
-                  <button type="button" role="tab" aria-selected={uploadPanelTab === "downloading"} onClick={() => setUploadPanelTab("downloading")} className={`relative z-[1] px-0.5 py-2 transition-colors ${uploadPanelTab === "downloading" ? "text-blue-700 dark:text-blue-200" : "text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"}`}>
-                    正在下载 {activeDownloadTasks.length ? `(${activeDownloadTasks.length})` : ""}
+                  <button type="button" role="tab" aria-selected={uploadPanelTab === "downloading"} onClick={() => setUploadPanelTab("downloading")} className={`relative z-[1] min-w-0 flex-1 px-0.5 py-2 transition-colors ${uploadPanelTab === "downloading" ? "text-blue-700 dark:text-blue-200" : "text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"}`}>
+                    <HoverMarqueeText>{t("transferCenter.downloading")} {activeDownloadTasks.length ? `(${activeDownloadTasks.length})` : ""}</HoverMarqueeText>
                   </button>
-                  <button type="button" role="tab" aria-selected={uploadPanelTab === "downloaded"} onClick={() => setUploadPanelTab("downloaded")} className={`relative z-[1] px-0.5 py-2 transition-colors ${uploadPanelTab === "downloaded" ? "text-blue-700 dark:text-blue-200" : "text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"}`}>
-                    下载完毕 {completedDownloadTasks.length ? `(${completedDownloadTasks.length})` : ""}
+                  <button type="button" role="tab" aria-selected={uploadPanelTab === "downloaded"} onClick={() => setUploadPanelTab("downloaded")} className={`relative z-[1] min-w-0 flex-1 px-0.5 py-2 transition-colors ${uploadPanelTab === "downloaded" ? "text-blue-700 dark:text-blue-200" : "text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"}`}>
+                    <HoverMarqueeText>{t("transferCenter.downloaded")} {completedDownloadTasks.length ? `(${completedDownloadTasks.length})` : ""}</HoverMarqueeText>
                   </button>
                   {(uploadPanelTab === "uploaded" && completedUploadTasks.length > 0) || (uploadPanelTab === "downloaded" && completedDownloadTasks.length > 0) ? (
 	                    <button type="button" onClick={() => { if (transferCenterPreviewActive) { setTransferCenterPreview("off"); return; } if (uploadPanelTab === "uploaded") { replaceUploadTasks((prev) => prev.filter((t) => isActiveUploadStatus(t.status))); setUploadPanelTab("uploading"); } else { setDownloadTasks((prev) => prev.filter((t) => isActiveDownloadStatus(t.status))); setUploadPanelTab("downloading"); } }} className="ml-auto shrink-0 rounded-md px-1.5 py-1 text-xs font-medium text-gray-400 transition hover:bg-red-50 hover:text-red-600 dark:text-gray-500 dark:hover:bg-red-950/30 dark:hover:text-red-300">
@@ -18893,12 +18887,12 @@ export default function R2Admin() {
                         : <Upload className="mx-auto h-8 w-8 text-gray-300 dark:text-gray-600" />}
                     <div className="mt-3 text-sm font-medium text-gray-400 dark:text-gray-500">
 	                      {uploadPanelTab === "uploading"
-	                        ? "暂无正在上传的任务"
+	                        ? t("transferCenter.emptyUploading")
 	                        : uploadPanelTab === "uploaded"
-	                          ? "暂无上传记录"
+	                          ? t("transferCenter.emptyUploaded")
 	                          : uploadPanelTab === "downloading"
-	                            ? "暂无正在下载的任务"
-	                            : "暂无下载记录"}
+	                            ? t("transferCenter.emptyDownloading")
+	                            : t("transferCenter.emptyDownloaded")}
 	                    </div>
 	                  </div>
 	                ) : <>

@@ -11,6 +11,7 @@ import { getFileIconSrc } from "@/lib/file-icons";
 import { emptyFolderAccessPolicy, type FolderAccessMode, type FolderAccessPolicy, type FolderAccessRole } from "@/lib/folder-access-policy";
 import { buildFolderPolicyDraft, getFolderGrantScope, hasFolderPolicyChanges, type FolderGrantScope } from "@/lib/folder-access-form";
 import { useLoadingTestMode } from "@/lib/loading-test";
+import { useI18n } from "@/components/I18nProvider";
 
 export type FolderPolicyMember = { userId: string; displayName: string; role: FolderAccessRole; status: "active" | "disabled" };
 type PolicyView = { ownerUserId: string; hint?: string; policy: FolderAccessPolicy; passwordEnabled: boolean; enabled: boolean };
@@ -42,6 +43,7 @@ const scopeOptions: Array<{ value: FolderGrantScope; label: string }> = [
 ];
 
 export default function FolderAccessDialog({ open, target, currentUserId, request, onClose, onExited, onSaved, confirmRemove }: Props) {
+  const { t } = useI18n();
   const loadingTestMode = useLoadingTestMode();
   const id = useId();
   const [policy, setPolicy] = useState<FolderAccessPolicy>(emptyFolderAccessPolicy);
@@ -96,8 +98,11 @@ export default function FolderAccessDialog({ open, target, currentUserId, reques
   const dirty = loaded && (!isProtected || !existing || hasFolderPolicyChanges(existing.policy, draft, reservedIds) || (needsPassword && password.length > 0));
   const hasLegacyCombination = existing && getFolderGrantScope(existing.policy, reservedIds) === "combined";
   // This summary intentionally reads the saved policy, never the editable draft.
-  const currentMode = isProtected && existing ? modes.find((mode) => mode.value === existing.policy.mode)?.label ?? "密码保护" : "未启用";
-  const currentStatus = !isProtected ? "未加密" : existing?.passwordEnabled ? "已加密" : "已授权";
+  const modeLabel = (mode: FolderAccessMode) => mode === "password" ? t("access.password") : mode === "members" ? t("access.members") : t("access.double");
+  const roleLabel = (role: FolderAccessRole) => role === "super_admin" ? t("role.superAdmin") : role === "admin" ? t("role.admin") : t("role.member");
+  const scopeLabel = (scope: FolderGrantScope) => scope === "roles" ? t("access.byRole") : scope === "users" ? t("access.specificMembers") : t("access.combined");
+  const currentMode = isProtected && existing ? modeLabel(existing.policy.mode) : t("access.disabled");
+  const currentStatus = !isProtected ? t("access.unprotected") : existing?.passwordEnabled ? t("access.encrypted") : t("access.authorized");
   const StatusIcon = !isProtected ? UnlockKeyhole : existing?.passwordEnabled ? LockKeyhole : ShieldCheck;
 
   const changeMode = (mode: FolderAccessMode) => {
@@ -168,11 +173,11 @@ export default function FolderAccessDialog({ open, target, currentUserId, reques
   };
 
   return (
-    <Modal open={open} title="文件夹访问保护" showHeaderClose
+    <Modal open={open} title={t("access.title")} showHeaderClose
       panelClassName={styles.panel}
       contentClassName={styles.content}
       loading={loading}
-      loadingLabel="正在读取文件夹保护设置…"
+      loadingLabel={t("access.loading")}
       onClose={close} onExited={onExited} closeOnBackdropClick={!busyVisual}
       footer={
         <div className="flex items-center justify-between gap-3">
@@ -180,16 +185,16 @@ export default function FolderAccessDialog({ open, target, currentUserId, reques
             {isProtected && loaded ? (
               <button type="button" disabled={busyVisual} onClick={() => void remove()}
                 className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 text-sm font-medium text-red-600 transition-colors hover:bg-red-50 disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-red-400">
-                <UnlockKeyhole className="h-4 w-4" aria-hidden="true" />解除保护
+                <UnlockKeyhole className="h-4 w-4" aria-hidden="true" />{t("access.remove")}
               </button>
             ) : null}
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            {dirty && isProtected ? <span className="mr-2 hidden items-center gap-1.5 text-xs text-gray-500 sm:inline-flex dark:text-gray-400"><span className="h-1.5 w-1.5 rounded-full bg-amber-500" />未保存</span> : null}
-            <button type="button" disabled={busyVisual} onClick={close} className={MODAL_CANCEL_BUTTON_CLASS}>取消</button>
+            {dirty && isProtected ? <span className="mr-2 hidden items-center gap-1.5 text-xs text-gray-500 sm:inline-flex dark:text-gray-400"><span className="h-1.5 w-1.5 rounded-full bg-amber-500" />{t("access.unsaved")}</span> : null}
+            <button type="button" disabled={busyVisual} onClick={close} className={MODAL_CANCEL_BUTTON_CLASS}>{t("common.cancel")}</button>
             <button type="submit" form={id + "-form"} disabled={busyVisual || !dirty}
               className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-4 text-sm font-medium text-white shadow-sm transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">
-              {busyVisual ? <FadeArc aria-hidden="true" className="h-4 w-4" /> : <Check className="h-4 w-4" />}保存设置
+              {busyVisual ? <FadeArc aria-hidden="true" className="h-4 w-4" /> : <Check className="h-4 w-4" />}{t("access.save")}
             </button>
           </div>
         </div>
@@ -203,7 +208,7 @@ export default function FolderAccessDialog({ open, target, currentUserId, reques
           <div className="truncate text-sm font-semibold text-gray-900 dark:text-gray-100" title={target.folderName}>{target.folderName}</div>
           <div className="mt-0.5 flex min-w-0 items-center text-xs leading-4 text-gray-500 dark:text-gray-400" aria-live="polite">
             <span className="flex shrink-0 items-center gap-1 whitespace-nowrap">
-              <span>当前状态：</span>
+              <span>{t("access.status")}</span>
               {loaded ? <>
                 <StatusIcon className={`h-3.5 w-3.5 shrink-0 ${isProtected ? "text-blue-600 dark:text-blue-300" : "text-gray-400 dark:text-gray-500"}`} aria-hidden="true" />
                 <span>{currentStatus}</span>
@@ -211,7 +216,7 @@ export default function FolderAccessDialog({ open, target, currentUserId, reques
             </span>
             {loaded ? <>
               <span className="mx-3 h-3.5 w-px shrink-0 bg-gray-300 dark:bg-gray-600" aria-hidden="true" />
-              <span className="min-w-0 truncate whitespace-nowrap">保护方式：{currentMode}</span>
+              <span className="min-w-0 truncate whitespace-nowrap">{t("access.mode")}：{currentMode}</span>
             </> : null}
           </div>
         </div>
@@ -221,26 +226,26 @@ export default function FolderAccessDialog({ open, target, currentUserId, reques
         <form id={id + "-form"} className={styles.form} onSubmit={(event) => { event.preventDefault(); void save(); }}>
           <fieldset disabled={busy} className="min-w-0 space-y-6">
             <div className={styles.field}>
-              <span id={id + "-mode-label"} className={styles.label}>保护方式</span>
+              <span id={id + "-mode-label"} className={styles.label}>{t("access.mode")}</span>
               <div className={styles.modes} role="radiogroup" aria-labelledby={id + "-mode-label"}>
                 {modes.map((mode) => (
                   <label key={mode.value} title={mode.title} className={[styles.mode, policy.mode === mode.value ? styles.selected : ""].join(" ")}>
                     <input type="radio" name={id + "-mode"} checked={policy.mode === mode.value} onChange={() => changeMode(mode.value)} className="h-3.5 w-3.5 shrink-0 accent-blue-600" />
-                    <span>{mode.label}</span>
+                    <span>{modeLabel(mode.value)}</span>
                   </label>
                 ))}
               </div>
             </div>
 
             <div className={styles.field}>
-              <span id={id + "-scope-label"} className={styles.label}>授权范围</span>
+              <span id={id + "-scope-label"} className={styles.label}>{t("access.scope")}</span>
               <div className={styles.audience}>
                 {usesMembers ? <>
                   <div role="radiogroup" aria-labelledby={id + "-scope-label"} className="flex min-h-10 flex-wrap items-center gap-x-6 gap-y-2">
                     {scopeOptions.filter((scope) => scope.value !== "combined" || hasLegacyCombination).map((scope) => (
                       <label key={scope.value} className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap text-sm text-gray-700 dark:text-gray-200">
                         <input type="radio" name={id + "-scope"} checked={grantScope === scope.value} onChange={() => { setGrantScope(scope.value); setError(""); }} className="h-4 w-4 accent-blue-600" />
-                        {scope.label}
+                        {scopeLabel(scope.value)}
                       </label>
                     ))}
                   </div>
@@ -248,7 +253,7 @@ export default function FolderAccessDialog({ open, target, currentUserId, reques
                     <div className={[styles.scopeDetail, styles.roleChoices, grantScope === "users" ? styles.inactiveScope : ""].join(" ")}
                       aria-hidden={grantScope === "users"} inert={grantScope === "users"}>
                       {roles.map((role) => <label key={role.value} className="inline-flex min-h-8 cursor-pointer items-center gap-2 whitespace-nowrap text-sm text-gray-700 dark:text-gray-200">
-                        <input type="checkbox" checked={policy.allowedRoles.includes(role.value)} onChange={() => toggleRole(role.value)} className="h-4 w-4 rounded accent-blue-600" />{role.label}
+                        <input type="checkbox" checked={policy.allowedRoles.includes(role.value)} onChange={() => toggleRole(role.value)} className="h-4 w-4 rounded accent-blue-600" />{roleLabel(role.value)}
                       </label>)}
                     </div>
                     <div className={[styles.scopeDetail, styles.memberChoice, grantScope === "roles" ? styles.inactiveScope : ""].join(" ")}
@@ -257,19 +262,19 @@ export default function FolderAccessDialog({ open, target, currentUserId, reques
                         excludedIds={policy.deniedUserIds} currentUserId={currentUserId} disabled={busy || !open || grantScope === "roles"} onToggle={toggleUser} />
                     </div>
                   </div>
-                </> : <div className="flex h-10 items-center text-sm text-gray-400 dark:text-gray-500">团队所有成员均可通过密码访问文件夹</div>}
+                </> : <div className="flex h-10 items-center text-sm text-gray-400 dark:text-gray-500">{t("access.teamPassword")}</div>}
               </div>
             </div>
 
             <div className={styles.field}>
-              <label htmlFor={id + "-password"} className={styles.label}>访问密码</label>
+              <label htmlFor={id + "-password"} className={styles.label}>{t("access.accessPassword")}</label>
               <div className="relative">
                 <input id={id + "-password"} type={showPassword ? "text" : "password"} disabled={!needsPassword}
                   autoComplete="new-password" maxLength={128} value={needsPassword ? password : ""}
                   onChange={(event) => { setPassword(event.target.value); setError(""); }}
-                  placeholder={!needsPassword ? "成员授权无需密码" : existing?.passwordEnabled ? "已设置密码，留空保持不变" : "请输入访问密码"}
+                  placeholder={!needsPassword ? t("access.passwordNotNeeded") : existing?.passwordEnabled ? t("access.passwordKeep") : t("access.passwordPlaceholder")}
                   className="h-10 w-full min-w-0 rounded-lg border border-gray-300 bg-white pl-3 pr-11 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 disabled:cursor-not-allowed disabled:border-gray-200 disabled:bg-gray-50 disabled:text-gray-400 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 dark:disabled:border-gray-800 dark:disabled:bg-gray-950" />
-                <button type="button" disabled={!needsPassword} aria-label={showPassword ? "隐藏密码" : "显示密码"} aria-pressed={showPassword}
+                <button type="button" disabled={!needsPassword} aria-label={showPassword ? t("access.hidePassword") : t("access.showPassword")} aria-pressed={showPassword}
                   aria-controls={id + "-password"} onClick={() => setShowPassword((value) => !value)}
                   className="absolute right-1 top-1 inline-flex h-8 w-8 items-center justify-center rounded-md text-gray-400 transition hover:bg-gray-100 hover:text-gray-600 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-gray-800 dark:hover:text-gray-200">
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -278,7 +283,7 @@ export default function FolderAccessDialog({ open, target, currentUserId, reques
             </div>
 
             <div className={styles.field + " " + styles.visibility}>
-              <span id={id + "-hide-label"} className={styles.label}>文件夹可见性</span>
+              <span id={id + "-hide-label"} className={styles.label}>{t("access.visibility")}</span>
               <div className="flex min-h-10 items-center gap-3">
                 <button type="button" role="switch" aria-label="对无权成员隐藏文件夹" aria-checked={usesMembers && policy.hideUnauthorized} disabled={!usesMembers}
                   onClick={() => setPolicy((prev) => ({ ...prev, hideUnauthorized: !prev.hideUnauthorized }))}
@@ -286,7 +291,7 @@ export default function FolderAccessDialog({ open, target, currentUserId, reques
                   <span className={"absolute left-0.5 top-0.5 h-[18px] w-[18px] rounded-full bg-white shadow-sm transition-transform " + (usesMembers && policy.hideUnauthorized ? "translate-x-[18px]" : "")} />
                 </button>
                 <span className={"text-sm " + (usesMembers ? "text-gray-600 dark:text-gray-300" : "text-gray-400 dark:text-gray-500")}>
-                  {usesMembers ? "对无权成员隐藏" : "密码保护下文件夹可见"}
+                  {usesMembers ? t("access.hiddenUnauthorized") : t("access.visiblePassword")}
                 </span>
               </div>
             </div>
@@ -295,7 +300,7 @@ export default function FolderAccessDialog({ open, target, currentUserId, reques
         </form>
       ) : <div className="flex min-h-64 flex-col items-center justify-center gap-4">
         <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>
-        <button type="button" onClick={() => setReload((value) => value + 1)} className="text-sm font-medium text-blue-600 hover:text-blue-700 dark:text-blue-400">重新加载</button>
+        <button type="button" onClick={() => setReload((value) => value + 1)} className="text-sm font-medium text-blue-600 hover:text-blue-700 dark:text-blue-400">{t("common.reload")}</button>
       </div>}
     </Modal>
   );
