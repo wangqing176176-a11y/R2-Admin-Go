@@ -3,8 +3,36 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import LoadingState from "@/components/LoadingState";
 import Modal, { MODAL_CANCEL_BUTTON_CLASS } from "@/components/Modal";
+import { useI18n, type AppLocale } from "@/components/I18nProvider";
 
 type SubmitResult = { ok: boolean; message?: string };
+
+type AuthDialogCopy = {
+  iframeTitle: string;
+  databaseLoading: string;
+  forgotTitle: string;
+  forgotDescription: string;
+  cancel: string;
+  verifyContinue: string;
+  registeredEmail: string;
+  verificationCode: string;
+  sendCode: string;
+  resetTitle: string;
+  resetDescription: string;
+  later: string;
+  savePassword: string;
+  newPassword: string;
+  confirmPassword: string;
+};
+
+const AUTH_DIALOG_COPY: Record<AppLocale, AuthDialogCopy> = {
+  "zh-CN": { iframeTitle: "QingDock 登录注册页面", databaseLoading: "正在请求数据库", forgotTitle: "找回密码", forgotDescription: "输入注册邮箱并验证邮箱验证码，验证后可设置新密码。", cancel: "取消", verifyContinue: "验证并继续", registeredEmail: "注册邮箱", verificationCode: "邮箱验证码", sendCode: "发送验证码", resetTitle: "设置新密码", resetDescription: "请设置新的登录密码，设置完成后使用新密码登录。", later: "稍后再说", savePassword: "保存新密码", newPassword: "新密码", confirmPassword: "确认新密码" },
+  "zh-TW": { iframeTitle: "QingDock 登入註冊頁面", databaseLoading: "正在連線資料庫", forgotTitle: "找回密碼", forgotDescription: "輸入註冊郵件並驗證郵件驗證碼，完成後即可設定新密碼。", cancel: "取消", verifyContinue: "驗證並繼續", registeredEmail: "註冊郵件", verificationCode: "郵件驗證碼", sendCode: "傳送驗證碼", resetTitle: "設定新密碼", resetDescription: "請設定新的登入密碼，完成後使用新密碼登入。", later: "稍後再說", savePassword: "儲存新密碼", newPassword: "新密碼", confirmPassword: "確認新密碼" },
+  en: { iframeTitle: "QingDock sign-in and registration", databaseLoading: "Connecting to the database", forgotTitle: "Reset password", forgotDescription: "Enter your registered email and verify the code before choosing a new password.", cancel: "Cancel", verifyContinue: "Verify and continue", registeredEmail: "Registered email", verificationCode: "Email verification code", sendCode: "Send code", resetTitle: "Set a new password", resetDescription: "Choose a new password, then use it the next time you sign in.", later: "Not now", savePassword: "Save new password", newPassword: "New password", confirmPassword: "Confirm new password" },
+  ja: { iframeTitle: "QingDock ログイン・登録ページ", databaseLoading: "データベースに接続中", forgotTitle: "パスワードを再設定", forgotDescription: "登録メールアドレスと認証コードを確認してから、新しいパスワードを設定します。", cancel: "キャンセル", verifyContinue: "確認して続行", registeredEmail: "登録メールアドレス", verificationCode: "メール認証コード", sendCode: "コードを送信", resetTitle: "新しいパスワードを設定", resetDescription: "新しいログインパスワードを設定してください。", later: "後で", savePassword: "新しいパスワードを保存", newPassword: "新しいパスワード", confirmPassword: "新しいパスワードを確認" },
+  de: { iframeTitle: "QingDock-Anmeldung und -Registrierung", databaseLoading: "Verbindung zur Datenbank", forgotTitle: "Passwort zurücksetzen", forgotDescription: "Geben Sie Ihre registrierte E-Mail-Adresse ein und bestätigen Sie den Code, bevor Sie ein neues Passwort festlegen.", cancel: "Abbrechen", verifyContinue: "Bestätigen und fortfahren", registeredEmail: "Registrierte E-Mail", verificationCode: "E-Mail-Bestätigungscode", sendCode: "Code senden", resetTitle: "Neues Passwort festlegen", resetDescription: "Legen Sie ein neues Passwort für die nächste Anmeldung fest.", later: "Später", savePassword: "Neues Passwort speichern", newPassword: "Neues Passwort", confirmPassword: "Neues Passwort bestätigen" },
+  ru: { iframeTitle: "Вход и регистрация QingDock", databaseLoading: "Подключение к базе данных", forgotTitle: "Сбросить пароль", forgotDescription: "Введите зарегистрированный адрес, подтвердите код и задайте новый пароль.", cancel: "Отмена", verifyContinue: "Подтвердить и продолжить", registeredEmail: "Зарегистрированная эл. почта", verificationCode: "Код из письма", sendCode: "Отправить код", resetTitle: "Задать новый пароль", resetDescription: "Задайте новый пароль и используйте его при следующем входе.", later: "Не сейчас", savePassword: "Сохранить новый пароль", newPassword: "Новый пароль", confirmPassword: "Подтвердите новый пароль" },
+};
 
 type AuthLandingPageIframeProps = {
   loading: boolean;
@@ -92,11 +120,13 @@ export default function AuthLandingPageIframe({
   submitVerifyRecoveryCode,
   submitResetPasswordFromRecovery,
 }: AuthLandingPageIframeProps) {
+  const { locale } = useI18n();
+  const copy = AUTH_DIALOG_COPY[locale];
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const [iframeLoaded, setIframeLoaded] = useState(false);
   const bridgeCleanupRef = useRef<(() => void) | null>(null);
 
-  const iframeSrc = useMemo(() => "/landing-page/index.html?v=20261127e", []);
+  const iframeSrc = useMemo(() => "/landing-page/index.html?v=20261205a", []);
 
   useEffect(() => {
     const iframe = iframeRef.current;
@@ -121,6 +151,8 @@ export default function AuthLandingPageIframe({
       const forgotLink = doc.querySelector<HTMLAnchorElement>(".form-row .text-link");
       const loginSubmitButton = doc.querySelector<HTMLButtonElement>("#loginForm .primary-button");
       const registerSubmitButton = doc.querySelector<HTMLButtonElement>("#registerForm .primary-button");
+      const iframeI18n = (iframe.contentWindow as (Window & { QingDockLandingI18n?: { t: (key: string, values?: Record<string, string | number>) => string } }) | null)?.QingDockLandingI18n;
+      const iframeT = (key: string, values?: Record<string, string | number>) => iframeI18n?.t(key, values) ?? key;
 
       if (!loginForm || !registerForm || !loginMessage || !registerMessage || !sendCodeButton || !forgotLink || !loginSubmitButton || !registerSubmitButton) {
         window.setTimeout(attachBridge, 50);
@@ -131,7 +163,7 @@ export default function AuthLandingPageIframe({
         setMessage(loginMessage, loginNotice);
         setMessage(registerMessage, registerNotice);
         sendCodeButton.disabled = loading || registerCodeCooldown > 0;
-        sendCodeButton.textContent = registerCodeCooldown > 0 ? `${registerCodeCooldown}s 后重发` : "发送验证码";
+        sendCodeButton.textContent = registerCodeCooldown > 0 ? iframeT("resendIn", { seconds: registerCodeCooldown }) : iframeT("sendCode");
         loginSubmitButton.disabled = loading;
         registerSubmitButton.disabled = loading;
       };
@@ -148,11 +180,11 @@ export default function AuthLandingPageIframe({
         const password = doc.querySelector<HTMLInputElement>('input[name="loginPassword"]')?.value.trim() ?? "";
         const rememberMe = doc.querySelector<HTMLInputElement>('input[name="remember"]')?.checked ?? false;
         if (!email || !password) {
-          setMessage(loginMessage, "请输入邮箱和密码");
+          setMessage(loginMessage, iframeT("emailPasswordRequired"));
           return;
         }
         const result = await submitLogin({ email, password, rememberMe });
-        setMessage(loginMessage, result.ok ? "" : result.message ?? "登录失败，请重试。");
+        setMessage(loginMessage, result.ok ? "" : result.message ?? iframeT("loginFailed"));
       };
 
       const onRegisterSubmit = async (event: Event) => {
@@ -162,7 +194,7 @@ export default function AuthLandingPageIframe({
         const code = doc.querySelector<HTMLInputElement>('input[name="emailCode"]')?.value.trim() ?? "";
         const agree = doc.querySelector<HTMLInputElement>('#agreementCheckbox')?.checked ?? false;
         const result = await submitRegister({ email, password, code, agree });
-        setMessage(registerMessage, result.ok ? "" : result.message ?? "注册失败，请重试。");
+        setMessage(registerMessage, result.ok ? "" : result.message ?? iframeT("registerFailed"));
       };
 
       const onSendRegisterCode = async (event: Event) => {
@@ -171,7 +203,7 @@ export default function AuthLandingPageIframe({
         const password = doc.querySelector<HTMLInputElement>('input[name="registerPassword"]')?.value.trim() ?? "";
         const agree = doc.querySelector<HTMLInputElement>('#agreementCheckbox')?.checked ?? false;
         const result = await submitSendRegisterCode({ email, password, agree });
-        setMessage(registerMessage, result.ok ? "注册验证码已发送，请查收邮箱" : result.message ?? "发送注册验证码失败，请重试。");
+        setMessage(registerMessage, result.ok ? iframeT("codeSent") : result.message ?? iframeT("sendCodeFailed"));
         syncText();
       };
 
@@ -208,7 +240,7 @@ export default function AuthLandingPageIframe({
       bridgeCleanupRef.current?.();
       bridgeCleanupRef.current = null;
     };
-  }, [iframeLoaded, loading, loginNotice, registerNotice, registerCodeCooldown, submitLogin, submitRegister, submitSendRegisterCode, submitSendRecoveryCode, onOpenForgot]);
+  }, [iframeLoaded, loading, loginNotice, registerNotice, registerCodeCooldown, submitLogin, submitRegister, submitSendRegisterCode, submitSendRecoveryCode, onOpenForgot, locale]);
 
   useEffect(() => {
     const iframe = iframeRef.current;
@@ -229,15 +261,16 @@ export default function AuthLandingPageIframe({
     const sendCodeButton = doc.querySelector<HTMLButtonElement>("#sendCode");
     if (!sendCodeButton) return;
     sendCodeButton.disabled = loading || registerCodeCooldown > 0;
-    sendCodeButton.textContent = registerCodeCooldown > 0 ? `${registerCodeCooldown}s 后重发` : "发送验证码";
-  }, [iframeLoaded, loading, registerCodeCooldown]);
+    const iframeI18n = (iframe.contentWindow as (Window & { QingDockLandingI18n?: { t: (key: string, values?: Record<string, string | number>) => string } }) | null)?.QingDockLandingI18n;
+    sendCodeButton.textContent = registerCodeCooldown > 0 ? iframeI18n?.t("resendIn", { seconds: registerCodeCooldown }) ?? `${registerCodeCooldown}s` : iframeI18n?.t("sendCode") ?? copy.sendCode;
+  }, [iframeLoaded, loading, registerCodeCooldown, copy.sendCode, locale]);
 
   return (
     <>
       <iframe
         ref={iframeRef}
         src={iframeSrc}
-        title="QingDock-统一云存储与文件协作平台登录注册页面"
+        title={copy.iframeTitle}
         inert={loading}
         className="block h-dvh w-full border-0"
         onLoad={() => setIframeLoaded(true)}
@@ -246,15 +279,15 @@ export default function AuthLandingPageIframe({
 
       {loading ? (
         <LoadingState
-          label="正在请求数据库"
+          label={copy.databaseLoading}
           className="fixed inset-0 z-40 bg-white/90 dark:bg-slate-950/90"
         />
       ) : null}
 
       <Modal
         open={forgotOpen}
-        title="找回密码"
-        description="输入注册邮箱并验证邮箱验证码，验证后可设置新密码。"
+        title={copy.forgotTitle}
+        description={copy.forgotDescription}
         onClose={() => setForgotOpen(false)}
         footer={
           <div className="flex justify-end gap-2">
@@ -262,7 +295,7 @@ export default function AuthLandingPageIframe({
               onClick={() => setForgotOpen(false)}
               className={MODAL_CANCEL_BUTTON_CLASS}
             >
-              取消
+              {copy.cancel}
             </button>
             <button
               onClick={() => {
@@ -271,14 +304,14 @@ export default function AuthLandingPageIframe({
               disabled={loading}
               className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              验证并继续
+              {copy.verifyContinue}
             </button>
           </div>
         }
       >
         <div className="space-y-4">
           <div>
-            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-200">注册邮箱</label>
+            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-200">{copy.registeredEmail}</label>
             <input
               type="email"
               value={forgotEmail}
@@ -287,7 +320,7 @@ export default function AuthLandingPageIframe({
             />
           </div>
           <div>
-            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-200">邮箱验证码</label>
+            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-200">{copy.verificationCode}</label>
             <div className="flex items-center gap-2">
               <input
                 type="text"
@@ -304,7 +337,7 @@ export default function AuthLandingPageIframe({
                 disabled={loading || forgotCodeCooldown > 0}
                 className="shrink-0 rounded-lg border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-sm font-medium text-blue-700 disabled:opacity-50"
               >
-                {forgotCodeCooldown > 0 ? `${forgotCodeCooldown}s` : "发送验证码"}
+                {forgotCodeCooldown > 0 ? `${forgotCodeCooldown}s` : copy.sendCode}
               </button>
             </div>
           </div>
@@ -314,8 +347,8 @@ export default function AuthLandingPageIframe({
 
       <Modal
         open={resetPasswordOpen}
-        title="设置新密码"
-        description="请设置新的登录密码，设置完成后使用新密码登录。"
+        title={copy.resetTitle}
+        description={copy.resetDescription}
         onClose={() => setResetPasswordOpen(false)}
         footer={
           <div className="flex justify-end gap-2">
@@ -323,7 +356,7 @@ export default function AuthLandingPageIframe({
               onClick={() => setResetPasswordOpen(false)}
               className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-800 dark:text-gray-200 dark:hover:bg-gray-800"
             >
-              稍后再说
+              {copy.later}
             </button>
             <button
               onClick={() => {
@@ -332,14 +365,14 @@ export default function AuthLandingPageIframe({
               disabled={loading}
               className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              保存新密码
+              {copy.savePassword}
             </button>
           </div>
         }
       >
         <div className="space-y-4">
           <div>
-            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-200">新密码</label>
+            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-200">{copy.newPassword}</label>
             <input
               type="password"
               value={resetPasswordValue}
@@ -348,7 +381,7 @@ export default function AuthLandingPageIframe({
             />
           </div>
           <div>
-            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-200">确认新密码</label>
+            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-200">{copy.confirmPassword}</label>
             <input
               type="password"
               value={resetPasswordConfirmValue}

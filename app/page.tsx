@@ -543,6 +543,7 @@ const CompactMultiSelect = ({
   selectionMode?: "single" | "multiple";
   showAllOption?: boolean;
 }) => {
+  const { tx } = useI18n();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<string[]>(values);
   const [popupPosition, setPopupPosition] = useState<{
@@ -599,8 +600,8 @@ const CompactMultiSelect = ({
   const label = values.length === 0
     ? (emptyMeansAll ? allLabel : placeholder)
     : values.length === 1
-      ? options.find((option) => option.value === values[0])?.label || "已选 1 项"
-      : `已选 ${values.length} 项`;
+      ? options.find((option) => option.value === values[0])?.label || tx("已选 {count} 项", { count: 1 })
+      : tx("已选 {count} 项", { count: values.length });
 
   return (
     <>
@@ -638,7 +639,7 @@ const CompactMultiSelect = ({
                   onClick={() => setDraft(emptyMeansAll ? [] : options.map((option) => option.value))}
                   className="flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-sm text-gray-800 hover:bg-gray-50 dark:text-slate-100 dark:hover:bg-slate-800/80"
                 >
-                  <span>全部</span>
+                  <span>{tx("全部")}</span>
                   <span className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${
                     (emptyMeansAll && draft.length === 0) || allSelected || draft.length > 0
                       ? "border-blue-600 bg-blue-600 text-white"
@@ -686,7 +687,7 @@ const CompactMultiSelect = ({
               onClick={() => setDraft([])}
               className="h-8 rounded-lg bg-blue-50 text-sm font-medium text-blue-600 hover:bg-blue-100 dark:bg-slate-800 dark:text-blue-200 dark:hover:bg-slate-700"
             >
-              重置
+              {tx("重置")}
             </button>
             <button
               type="button"
@@ -696,7 +697,7 @@ const CompactMultiSelect = ({
               }}
               className="h-8 rounded-lg bg-blue-600 text-sm font-medium text-white hover:bg-blue-700"
             >
-              确定
+              {tx("确定")}
             </button>
           </div>
         </div>,
@@ -1597,36 +1598,35 @@ const isSameLocalDate = (left: Date, right: Date) =>
 
 const startOfLocalDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
 
-const formatConversationListTime = (value?: string | null, now = new Date()) => {
+const formatConversationListTime = (value?: string | null, now = new Date(), locale: string = "zh-CN") => {
   if (!value) return "";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
   if (isSameLocalDate(date, now)) return formatTimeOnly(value).slice(0, 5);
   const dayDifference = Math.round((startOfLocalDay(now) - startOfLocalDay(date)) / 86_400_000);
-  if (dayDifference === 1) return "昨天";
-  if (date.getFullYear() === now.getFullYear()) return `${date.getMonth() + 1}月${date.getDate()}日`;
-  return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`;
+  if (dayDifference === 1) return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-1, "day");
+  return new Intl.DateTimeFormat(locale, { year: date.getFullYear() === now.getFullYear() ? undefined : "numeric", month: "short", day: "numeric" }).format(date);
 };
 
-const formatMessageDateGroup = (value?: string | null, now = new Date()) => {
+const formatMessageDateGroup = (value?: string | null, now = new Date(), locale: string = "zh-CN") => {
   if (!value) return "";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
-  if (isSameLocalDate(date, now)) return "今天";
+  if (isSameLocalDate(date, now)) return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(0, "day");
   const dayDifference = Math.round((startOfLocalDay(now) - startOfLocalDay(date)) / 86_400_000);
-  if (dayDifference === 1) return "昨天";
-  return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`;
+  if (dayDifference === 1) return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-1, "day");
+  return new Intl.DateTimeFormat(locale, { year: "numeric", month: "short", day: "numeric" }).format(date);
 };
 
-const formatMessageSyncAge = (value: string | null, nowMs: number) => {
-  if (!value) return "尚未同步";
+const formatMessageSyncAge = (value: string | null, nowMs: number, locale: string = "zh-CN") => {
+  if (!value) return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(0, "second");
   const syncedMs = Date.parse(value);
-  if (!Number.isFinite(syncedMs)) return "尚未同步";
+  if (!Number.isFinite(syncedMs)) return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(0, "second");
   const seconds = Math.max(0, Math.floor((nowMs - syncedMs) / 1000));
-  if (seconds < 60) return "刚刚同步";
+  if (seconds < 60) return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(0, "second");
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes} 分钟前同步`;
-  return `${Math.floor(minutes / 60)} 小时前同步`;
+  if (minutes < 60) return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-minutes, "minute");
+  return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-Math.floor(minutes / 60), "hour");
 };
 
 const getNameExtension = (name: string) => {
@@ -2387,7 +2387,7 @@ const ScreenWatermark = ({
 
 export default function R2Admin() {
   // --- 状态管理 ---
-  const { locale, setLocale, t } = useI18n();
+  const { locale, localePreference, setLocalePreference, t, tx } = useI18n();
   const loadingTestMode = useLoadingTestMode();
   const [auth, setAuth] = useState<AppSession | null>(null);
   const authRef = useRef<AppSession | null>(null);
@@ -4746,8 +4746,8 @@ export default function R2Admin() {
   };
 
   const handleDeleteAccount = async () => {
-    if (deleteAccountConfirmText.trim() !== "注销") {
-      setToast("请输入“注销”确认此操作");
+    if (deleteAccountConfirmText.trim() !== tx("注销")) {
+      setToast(tx("请输入“{text}”确认此操作", { text: tx("注销") }));
       return;
     }
     try {
@@ -6152,15 +6152,15 @@ export default function R2Admin() {
 
   const deleteMemberAccount = async (member: TeamMemberRecord) => {
     if (member.userId === auth?.userId) {
-      setToast("请在账号中心注销当前账号");
+      setToast(tx("请在账号中心注销当前账号"));
       return;
     }
     if (typeof window !== "undefined") {
       const confirmInput = window.prompt(
-        `即将注销账号：${member.email || member.userId}\\n该操作会删除该账号及其全部数据，无法恢复。\\n请输入“注销”继续：`,
+        tx("即将注销账号：{account}\\n该操作会删除该账号及其全部数据，无法恢复。\\n请输入“{text}”继续：", { account: member.email || member.userId, text: tx("注销") }),
       );
-      if ((confirmInput ?? "").trim() !== "注销") {
-        setToast({ kind: "info", message: "已取消注销操作" });
+      if ((confirmInput ?? "").trim() !== tx("注销")) {
+        setToast({ kind: "info", message: tx("已取消注销操作") });
         return;
       }
     }
@@ -10077,10 +10077,10 @@ export default function R2Admin() {
       const label = getFileTypeLabel(item);
       if (!label || seen.has(label)) continue;
       seen.add(label);
-      options.push({ value: label, label });
+      options.push({ value: label, label: tx(label) });
     }
     return options.sort((a, b) => a.label.localeCompare(b.label, "zh-CN", { numeric: true, sensitivity: "base" }));
-  }, [files, recycleFilterSourceItems]);
+  }, [files, recycleFilterSourceItems, tx]);
   const recycleActorOptions = useMemo(() => {
     const seen = new Set<string>();
     const options: CompactMultiSelectOption[] = [];
@@ -11237,12 +11237,12 @@ export default function R2Admin() {
         : "提示：当前页面仅显示由你移入回收站的文件。";
       const recycleDateRangeLabel =
         recycleDateFrom && recycleDateTo
-          ? `${recycleDateFrom} 至 ${recycleDateTo}`
+          ? tx("{from} 至 {to}", { from: recycleDateFrom, to: recycleDateTo })
           : recycleDateFrom
-            ? `${recycleDateFrom} 之后`
+            ? tx("{date} 之后", { date: recycleDateFrom })
             : recycleDateTo
-              ? `${recycleDateTo} 之前`
-              : "日期范围";
+              ? tx("{date} 之前", { date: recycleDateTo })
+              : tx("日期范围");
       const hasRecycleDateRange = Boolean(recycleDateFrom || recycleDateTo);
       const hasRecycleFilters = recycleTypeFilters.length > 0 || recycleActorFilters.length > 0 || hasRecycleDateRange;
       const isFilesSpace = fileSpace === "files";
@@ -11432,7 +11432,7 @@ export default function R2Admin() {
           <CompactMultiSelect
             values={recycleTypeFilters}
             options={recycleTypeOptions}
-            allLabel="全部类型"
+            allLabel={t("filter.type")}
             onConfirm={(values) => {
               setRecycleTypeFilters(values);
               refreshRecycleAfterFilter({ types: values });
@@ -11442,7 +11442,7 @@ export default function R2Admin() {
           <CompactMultiSelect
             values={recycleActorFilters}
             options={recycleActorOptions}
-            allLabel="全部人员"
+            allLabel={t("filter.person")}
             onConfirm={(values) => {
               setRecycleActorFilters(values);
               refreshRecycleAfterFilter({ actors: values });
@@ -11470,7 +11470,7 @@ export default function R2Admin() {
               <div className="absolute right-0 top-[calc(100%+0.5rem)] z-40 w-[min(18rem,calc(100vw-1.5rem))] rounded-xl border border-gray-200 bg-white p-3 shadow-xl shadow-gray-900/10 dark:border-slate-700/80 dark:bg-slate-900/95 dark:shadow-black/35 dark:ring-1 dark:ring-white/5">
                 <div className="grid gap-2">
                   <label className="grid gap-1 text-xs text-gray-500 dark:text-gray-400">
-                    开始日期
+                    {tx("开始日期")}
                     <input
                       type="date"
                       value={recycleDateFrom}
@@ -11479,7 +11479,7 @@ export default function R2Admin() {
                     />
                   </label>
                   <label className="grid gap-1 text-xs text-gray-500 dark:text-gray-400">
-                    结束日期
+                    {tx("结束日期")}
                     <input
                       type="date"
                       value={recycleDateTo}
@@ -11498,7 +11498,7 @@ export default function R2Admin() {
                     }}
                     className="rounded-lg border border-gray-200 px-3 py-1.5 text-xs text-gray-600 hover:bg-gray-50 dark:border-gray-800 dark:text-gray-300 dark:hover:bg-gray-800"
                   >
-                    清除
+                    {tx("清除")}
                   </button>
                   <button
                     type="button"
@@ -11508,7 +11508,7 @@ export default function R2Admin() {
                     }}
                     className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs text-white hover:bg-blue-700"
                   >
-                    完成
+                    {tx("确定")}
                   </button>
                 </div>
               </div>
@@ -12323,11 +12323,11 @@ export default function R2Admin() {
     );
     const auditLogDateRangeLabel =
       auditLogDateFrom && auditLogDateTo
-        ? `${auditLogDateFrom} 至 ${auditLogDateTo}`
+        ? tx("{from} 至 {to}", { from: auditLogDateFrom, to: auditLogDateTo })
         : auditLogDateFrom
-          ? `${auditLogDateFrom} 之后`
+          ? tx("{date} 之后", { date: auditLogDateFrom })
           : auditLogDateTo
-            ? `${auditLogDateTo} 之前`
+            ? tx("{date} 之前", { date: auditLogDateTo })
             : t("audit.dateRange");
     const hasAuditLogDateRange = Boolean(auditLogDateFrom || auditLogDateTo);
     return (
@@ -12404,7 +12404,7 @@ export default function R2Admin() {
             </button>
             <CompactMultiSelect
               values={auditLogActionFilters}
-              options={auditActionOptions.map(([value, label]) => ({ value, label }))}
+              options={auditActionOptions.map(([value, label]) => ({ value, label: tx(label) }))}
               allLabel={t("audit.allActions")}
               onConfirm={setAuditLogActionFilters}
             />
@@ -12436,7 +12436,7 @@ export default function R2Admin() {
                 <div className="absolute right-0 top-[calc(100%+0.5rem)] z-40 w-[min(18rem,calc(100vw-1.5rem))] rounded-xl border border-gray-200 bg-white p-3 shadow-xl shadow-gray-900/10 dark:border-slate-700/80 dark:bg-slate-900/95 dark:shadow-black/35 dark:ring-1 dark:ring-white/5">
                   <div className="grid gap-2">
                     <label className="grid gap-1 text-xs text-gray-500 dark:text-gray-400">
-                      开始日期
+                      {tx("开始日期")}
                       <input
                         type="date"
                         value={auditLogDateFrom}
@@ -12445,7 +12445,7 @@ export default function R2Admin() {
                       />
                     </label>
                     <label className="grid gap-1 text-xs text-gray-500 dark:text-gray-400">
-                      结束日期
+                      {tx("结束日期")}
                       <input
                         type="date"
                         value={auditLogDateTo}
@@ -12463,14 +12463,14 @@ export default function R2Admin() {
                       }}
                       className="rounded-lg border border-gray-200 px-3 py-1.5 text-xs text-gray-600 hover:bg-gray-50 dark:border-gray-800 dark:text-gray-300 dark:hover:bg-gray-800"
                     >
-                      清除
+                      {tx("清除")}
                     </button>
                     <button
                       type="button"
                       onClick={() => setAuditLogDateRangeOpen(false)}
                       className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs text-white hover:bg-blue-700"
                     >
-                      完成
+                      {tx("确定")}
                     </button>
                   </div>
                 </div>
@@ -12807,7 +12807,7 @@ export default function R2Admin() {
           <span className="min-w-0 flex-1 text-sm text-gray-900 dark:text-gray-100">{t("preview.security")}</span>
           <span className={`${workspaceStyles.previewSafetyBadge} inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-2 py-0.5 text-[11px] ${externalPreviewSourceCount ? "border-red-300 bg-red-100 text-red-800 motion-safe:animate-pulse dark:border-red-700 dark:bg-red-950/50 dark:text-red-200" : ""}`}>
             {!externalPreviewSourceCount ? <ShieldCheck className="h-3 w-3 text-red-700 dark:text-red-300" /> : null}
-            {externalPreviewSourceCount ? `⚠️ 警告：当前启用 ${externalPreviewSourceCount} 个外部源` : "当前未启用外部源"}
+            {externalPreviewSourceCount ? `⚠️ ${tx("警告：当前启用 {count} 个外部源", { count: externalPreviewSourceCount })}` : tx("当前未启用外部源")}
           </span>
           <ChevronDown className={`h-4 w-4 shrink-0 text-red-600 transition-transform duration-300 dark:text-red-300 ${previewSafetyNoticeOpen ? "rotate-180" : ""}`} />
         </button>
@@ -12815,11 +12815,11 @@ export default function R2Admin() {
           <div className="min-h-0 overflow-hidden">
             <div className={`${workspaceStyles.toolbarDivider} border-t px-4 pb-3.5 pt-3 transition-opacity duration-200 ${previewSafetyNoticeOpen ? "opacity-100 delay-75" : "opacity-0"}`}>
               <p className="text-xs leading-5 text-gray-700 dark:text-gray-300">
-                如果团队需要预览涉密文件、商业秘密、未公开资料或含个人敏感信息的文件，请务必启用“本地安全模式”。
+                {tx("如果团队需要预览涉密文件、商业秘密、未公开资料或含个人敏感信息的文件，请务必启用“本地安全模式”。")}
               </p>
               <p className="mt-1.5 text-xs leading-5 text-gray-600 dark:text-gray-400">
-                使用第三方预览时，浏览器可能需要将文件访问地址或文件内容提供给外部服务进行解析。相关数据将离开本系统的受控处理范围，并适用对应服务商的数据处理、隐私保护与日志留存规则。
-                本地安全模式仅使用浏览器原生能力与本地组件；无法安全渲染的格式将不提供在线预览，请在受控设备中下载后使用本地应用打开。
+                {tx("使用第三方预览时，浏览器可能需要将文件访问地址或文件内容提供给外部服务进行解析。相关数据将离开本系统的受控处理范围，并适用对应服务商的数据处理、隐私保护与日志留存规则。")}{" "}
+                {tx("本地安全模式仅使用浏览器原生能力与本地组件；无法安全渲染的格式将不提供在线预览，请在受控设备中下载后使用本地应用打开。")}
               </p>
             </div>
           </div>
@@ -12844,15 +12844,15 @@ export default function R2Admin() {
           <div className="grid gap-3 px-4 py-3.5 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-center">
             <div className="flex min-w-0 items-start gap-3">
               <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center"><img src="/file-icons/document-docx-doc.svg" alt="" aria-hidden="true" className="h-8 w-8 object-contain" draggable={false} /></span>
-              <div className="min-w-0"><div className="text-sm font-medium text-gray-900 dark:text-gray-100">Office 文档</div><div className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">Word、Excel、PowerPoint</div></div>
+              <div className="min-w-0"><div className="text-sm font-medium text-gray-900 dark:text-gray-100">{tx("Office 文档")}</div><div className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">Word、Excel、PowerPoint</div></div>
             </div>
             <PreviewSourceDropdown
               value={teamPreviewSettings.office}
               disabled={previewModeSaving}
               options={[
-                { value: "local", label: "本地安全策略（不提供预览）" },
-                { value: "microsoft", label: "Microsoft Office Online（第三方）" },
-                { value: "ziziyi", label: "ZIZIYI Office（浏览器本地）" },
+                { value: "local", label: tx("本地安全策略（不提供预览）") },
+                { value: "microsoft", label: tx("Microsoft Office Online（第三方）") },
+                { value: "ziziyi", label: tx("ZIZIYI Office（浏览器本地）") },
               ]}
               onChange={(value) => void requestTeamPreviewSettingsChange({ ...teamPreviewSettings, office: value })}
             />
@@ -12861,14 +12861,14 @@ export default function R2Admin() {
           <div className="grid gap-3 px-4 py-3.5 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-center">
             <div className="flex min-w-0 items-start gap-3">
               <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center"><img src="/file-icons/psd-file.svg" alt="" aria-hidden="true" className="h-8 w-8 object-contain" draggable={false} /></span>
-              <div className="min-w-0"><div className="text-sm font-medium text-gray-900 dark:text-gray-100">设计源文件</div><div className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">PSD、PSB、AI、RAW</div></div>
+              <div className="min-w-0"><div className="text-sm font-medium text-gray-900 dark:text-gray-100">{tx("设计源文件")}</div><div className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">PSD、PSB、AI、RAW</div></div>
             </div>
             <PreviewSourceDropdown
               value={teamPreviewSettings.design}
               disabled={previewModeSaving}
               options={[
-                { value: "local", label: "本地安全策略（不提供预览）" },
-                { value: "photopea", label: "Photopea（第三方）" },
+                { value: "local", label: tx("本地安全策略（不提供预览）") },
+                { value: "photopea", label: tx("Photopea（第三方）") },
               ]}
               onChange={(value) => void requestTeamPreviewSettingsChange({ ...teamPreviewSettings, design: value })}
             />
@@ -12877,14 +12877,14 @@ export default function R2Admin() {
           <div className="grid gap-3 px-4 py-3.5 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-center">
             <div className="flex min-w-0 items-start gap-3">
               <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center"><img src="/file-icons/xmind.svg" alt="" aria-hidden="true" className="h-8 w-8 scale-[1.05] object-contain" draggable={false} /></span>
-              <div className="min-w-0"><div className="text-sm font-medium text-gray-900 dark:text-gray-100">XMind 思维导图</div><div className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">XMind 文件</div></div>
+              <div className="min-w-0"><div className="text-sm font-medium text-gray-900 dark:text-gray-100">{tx("XMind 思维导图")}</div><div className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{tx("XMind 文件")}</div></div>
             </div>
             <PreviewSourceDropdown
               value={teamPreviewSettings.xmind}
               disabled={previewModeSaving}
               options={[
-                { value: "local", label: "本地安全策略（不提供预览）" },
-                { value: "xmind", label: "XMind Embed Viewer（第三方）" },
+                { value: "local", label: tx("本地安全策略（不提供预览）") },
+                { value: "xmind", label: tx("XMind Embed Viewer（第三方）") },
               ]}
               onChange={(value) => void requestTeamPreviewSettingsChange({ ...teamPreviewSettings, xmind: value })}
             />
@@ -13007,9 +13007,12 @@ export default function R2Admin() {
               <span className={`${workspaceStyles.generalSettingDescription} mt-1 block text-xs`}>{t("settings.language.description")}</span>
             </span>
             <PreviewSourceDropdown
-              value={locale}
-              options={APP_LOCALE_OPTIONS}
-              onChange={setLocale}
+              value={localePreference}
+              options={[
+                { value: "system", label: t("settings.appearance.system"), flag: "🌐" },
+                ...APP_LOCALE_OPTIONS,
+              ]}
+              onChange={setLocalePreference}
               rootClassName="relative w-full shrink-0 sm:w-64"
               buttonClassName="!h-9"
               ariaLabel={t("settings.language.title")}
@@ -13125,7 +13128,7 @@ export default function R2Admin() {
             <div key={`${item.type}-${item.name}-${index}`} className="flex min-w-0 items-center gap-2.5 px-2 py-2">
               <span className="flex h-7 w-7 shrink-0 items-center justify-center">{getIcon(item.type, item.name, "sm")}</span>
               <span className="min-w-0 flex-1 truncate text-sm font-medium text-gray-700 dark:text-gray-200" title={item.name}>{item.name}</span>
-              <span className="shrink-0 text-[11px] text-gray-400 dark:text-gray-500">{item.type === "folder" ? "文件夹" : "文件"}</span>
+              <span className="shrink-0 text-[11px] text-gray-400 dark:text-gray-500">{tx(item.type === "folder" ? "文件夹" : "文件")}</span>
             </div>
           ))}
         </div>
@@ -13177,7 +13180,7 @@ export default function R2Admin() {
         </SlidingTabList>
         {shareStatusFilter !== "active" ? (
           <button type="button" onClick={() => shareStatusFilter === "expired" ? void cleanupExpiredSharesNow() : void cleanupStoppedSharesNow()} disabled={shareCleanupLoading} className="ml-auto inline-flex h-8 items-center gap-2 rounded-lg border border-red-200 px-3 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950/30">
-            <Trash2 className="h-3.5 w-3.5" />{shareCleanupLoading ? "清理中" : "清理当前记录"}
+            <Trash2 className="h-3.5 w-3.5" />{tx(shareCleanupLoading ? "清理中" : "清理当前记录")}
           </button>
         ) : null}
       </div>
@@ -13187,15 +13190,15 @@ export default function R2Admin() {
             <div>{t("sharePage.fileName")}</div><div>{t("sharePage.time")}</div><div>{t("sharePage.sharer")}</div><div>{t("sharePage.visits")}</div><div className="text-right">{t("sharePage.statusActions")}</div>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto">
-          {shareListLoadingVisual ? <div className="flex h-full min-h-56 items-center justify-center text-sm text-gray-500"><RefreshCw className="mr-2 h-4 w-4 animate-spin" />正在读取分享记录...</div> : filteredShareRecords.length === 0 ? <div className="flex h-full min-h-56 flex-col items-center justify-center text-sm text-gray-400"><Share2 className="mb-3 h-9 w-9" />{shareEmptyLabel}</div> : (
+          {shareListLoadingVisual ? <div className="flex h-full min-h-56 items-center justify-center text-sm text-gray-500"><RefreshCw className="mr-2 h-4 w-4 animate-spin" />{tx("正在读取分享记录...")}</div> : filteredShareRecords.length === 0 ? <div className="flex h-full min-h-56 flex-col items-center justify-center text-sm text-gray-400"><Share2 className="mb-3 h-9 w-9" />{shareEmptyLabel}</div> : (
             <div className="divide-y divide-gray-100 dark:divide-gray-800">
               {paginatedShareRecords.map((share) => (
                 <div key={share.id} className="grid grid-cols-[minmax(260px,2fr)_120px_120px_90px_200px] items-center gap-3 px-4 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-800/60">
-                  <div className="flex min-w-0 items-center gap-2.5"><div className="flex h-9 w-9 shrink-0 items-center justify-center">{getIcon(share.itemType, share.itemName, "sm")}</div><div className="min-w-0"><div className="truncate font-medium text-gray-900 dark:text-gray-100" title={share.itemName}>{share.itemName}</div><div className="truncate text-[10px] text-gray-400" title={share.note || undefined}>{share.isCollection ? `文件集合 · ${share.collectionCount ?? 0} 项` : share.itemType === "folder" ? "文件夹" : "文件"}{share.note ? ` · 备注：${share.note}` : ""}</div></div></div>
+                  <div className="flex min-w-0 items-center gap-2.5"><div className="flex h-9 w-9 shrink-0 items-center justify-center">{getIcon(share.itemType, share.itemName, "sm")}</div><div className="min-w-0"><div className="truncate font-medium text-gray-900 dark:text-gray-100" title={share.itemName}>{share.itemName}</div><div className="truncate text-[10px] text-gray-400" title={share.note || undefined}>{share.isCollection ? tx("文件集合 · {count} 项", { count: share.collectionCount ?? 0 }) : tx(share.itemType === "folder" ? "文件夹" : "文件")}{share.note ? ` · ${tx("备注：{note}", { note: share.note })}` : ""}</div></div></div>
                   <div className="text-xs text-gray-500 dark:text-gray-400">{formatDateYmd(share.createdAt)}<div className="mt-0.5 text-[10px]">{formatTimeOnly(share.createdAt)}</div></div>
                   <div className="truncate text-xs text-gray-600 dark:text-gray-300" title={share.createdByName || displayName}>{share.createdByName || displayName}</div>
-                  <div className="text-xs tabular-nums text-gray-600 dark:text-gray-300">{share.accessCount} 次</div>
-                  <div className="flex items-center justify-end gap-1.5"><span title={share.expiresAt ? `${formatDateYmd(share.expiresAt)} 失效` : "长期有效"} className={`mr-0.5 shrink-0 text-[11px] font-medium ${share.status === "active" ? "text-green-600 dark:text-green-300" : share.status === "expired" ? "text-amber-600 dark:text-amber-300" : "text-gray-500"}`}>{share.status === "active" ? "生效中" : share.status === "expired" ? "已过期" : "已停止"}</span><button type="button" onClick={() => openShareEditDialog(share)} className="shrink-0 rounded-md border border-gray-200 px-2.5 py-1 text-[11px] text-gray-600 transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600 dark:border-gray-700 dark:text-gray-300 dark:hover:border-blue-700 dark:hover:bg-blue-950/30 dark:hover:text-blue-300">管理分享</button><button type="button" onClick={() => void stopShare(share)} disabled={share.status !== "active" || shareStoppingId === share.id} className="inline-flex min-w-[4.25rem] shrink-0 items-center justify-center gap-1 rounded-md border border-gray-200 px-2.5 py-1 text-[11px] text-gray-600 transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-700 dark:text-gray-300 dark:hover:border-blue-700 dark:hover:bg-blue-950/30 dark:hover:text-blue-300">{shareStoppingId === share.id ? <FadeArc aria-hidden="true" className="h-3 w-3" /> : null}{shareStoppingId === share.id ? "停止中" : "停止分享"}</button></div>
+                  <div className="text-xs tabular-nums text-gray-600 dark:text-gray-300">{tx("{count} 次", { count: share.accessCount })}</div>
+                  <div className="flex items-center justify-end gap-1.5"><span title={share.expiresAt ? tx("{date} 失效", { date: formatDateYmd(share.expiresAt) }) : tx("长期有效")} className={`mr-0.5 shrink-0 text-[11px] font-medium ${share.status === "active" ? "text-green-600 dark:text-green-300" : share.status === "expired" ? "text-amber-600 dark:text-amber-300" : "text-gray-500"}`}>{tx(share.status === "active" ? "生效中" : share.status === "expired" ? "已过期" : "已停止")}</span><button type="button" onClick={() => openShareEditDialog(share)} className="shrink-0 rounded-md border border-gray-200 px-2.5 py-1 text-[11px] text-gray-600 transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600 dark:border-gray-700 dark:text-gray-300 dark:hover:border-blue-700 dark:hover:bg-blue-950/30 dark:hover:text-blue-300">{tx("管理分享")}</button><button type="button" onClick={() => void stopShare(share)} disabled={share.status !== "active" || shareStoppingId === share.id} className="inline-flex min-w-[4.25rem] shrink-0 items-center justify-center gap-1 rounded-md border border-gray-200 px-2.5 py-1 text-[11px] text-gray-600 transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-700 dark:text-gray-300 dark:hover:border-blue-700 dark:hover:bg-blue-950/30 dark:hover:text-blue-300">{shareStoppingId === share.id ? <FadeArc aria-hidden="true" className="h-3 w-3" /> : null}{tx(shareStoppingId === share.id ? "停止中" : "停止分享")}</button></div>
                 </div>
               ))}
             </div>
@@ -13206,14 +13209,14 @@ export default function R2Admin() {
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pb-3 md:hidden">
           {shareListLoadingVisual ? (
             <div className="flex h-full min-h-56 items-center justify-center text-sm text-gray-500 dark:text-gray-400">
-              <RefreshCw className="mr-2 h-4 w-4 animate-spin" />正在读取分享记录...
+              <RefreshCw className="mr-2 h-4 w-4 animate-spin" />{tx("正在读取分享记录...")}
             </div>
           ) : filteredShareRecords.length === 0 ? (
             <div className="flex h-full min-h-56 flex-col items-center justify-center text-sm text-gray-400 dark:text-gray-500">
               <Share2 className="mb-3 h-9 w-9" />
               {shareEmptyLabel}
             </div>
-          ) : paginatedShareRecords.map((share) => <article key={share.id} className="rounded-2xl border border-gray-200 bg-white p-3.5 shadow-sm dark:border-gray-800 dark:bg-gray-900"><div className="flex items-start gap-3"><div className="flex h-9 w-9 shrink-0 items-center justify-center">{getIcon(share.itemType, share.itemName, "sm")}</div><div className="min-w-0 flex-1"><div className="truncate text-sm font-medium text-gray-900 dark:text-gray-100">{share.itemName}</div><div className="mt-1 text-xs text-gray-400">{share.createdByName || displayName} · {formatDateYmd(share.createdAt)} · {share.accessCount} 次访问</div>{share.note ? <div className="mt-1 truncate text-xs text-gray-500 dark:text-gray-400">备注：{share.note}</div> : null}</div><span className="text-xs text-blue-600 dark:text-blue-300">{share.status === "active" ? "生效中" : share.status === "expired" ? "已过期" : "已停止"}</span></div><div className="mt-3 flex justify-end gap-2"><button onClick={() => openShareEditDialog(share)} className="rounded-lg border border-gray-200 px-3 py-1.5 text-xs transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600 dark:border-gray-700 dark:hover:border-blue-700 dark:hover:bg-blue-950/30 dark:hover:text-blue-300">管理分享</button><button onClick={() => void stopShare(share)} disabled={share.status !== "active" || shareStoppingId === share.id} className="inline-flex min-w-[4.5rem] items-center justify-center gap-1 rounded-lg border border-gray-200 px-3 py-1.5 text-xs transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600 disabled:opacity-40 dark:border-blue-700 dark:hover:border-blue-700 dark:hover:bg-blue-950/30 dark:hover:text-blue-300">{shareStoppingId === share.id ? <FadeArc aria-hidden="true" className="h-3.5 w-3.5" /> : null}{shareStoppingId === share.id ? "停止中" : "停止分享"}</button></div></article>)}
+          ) : paginatedShareRecords.map((share) => <article key={share.id} className="rounded-2xl border border-gray-200 bg-white p-3.5 shadow-sm dark:border-gray-800 dark:bg-gray-900"><div className="flex items-start gap-3"><div className="flex h-9 w-9 shrink-0 items-center justify-center">{getIcon(share.itemType, share.itemName, "sm")}</div><div className="min-w-0 flex-1"><div className="truncate text-sm font-medium text-gray-900 dark:text-gray-100">{share.itemName}</div><div className="mt-1 text-xs text-gray-400">{share.createdByName || displayName} · {formatDateYmd(share.createdAt)} · {tx("{count} 次访问", { count: share.accessCount })}</div>{share.note ? <div className="mt-1 truncate text-xs text-gray-500 dark:text-gray-400">{tx("备注：{note}", { note: share.note })}</div> : null}</div><span className="text-xs text-blue-600 dark:text-blue-300">{tx(share.status === "active" ? "生效中" : share.status === "expired" ? "已过期" : "已停止")}</span></div><div className="mt-3 flex justify-end gap-2"><button onClick={() => openShareEditDialog(share)} className="rounded-lg border border-gray-200 px-3 py-1.5 text-xs transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600 dark:border-gray-700 dark:hover:border-blue-700 dark:hover:bg-blue-950/30 dark:hover:text-blue-300">{tx("管理分享")}</button><button onClick={() => void stopShare(share)} disabled={share.status !== "active" || shareStoppingId === share.id} className="inline-flex min-w-[4.5rem] items-center justify-center gap-1 rounded-lg border border-gray-200 px-3 py-1.5 text-xs transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600 disabled:opacity-40 dark:border-blue-700 dark:hover:border-blue-700 dark:hover:bg-blue-950/30 dark:hover:text-blue-300">{shareStoppingId === share.id ? <FadeArc aria-hidden="true" className="h-3.5 w-3.5" /> : null}{tx(shareStoppingId === share.id ? "停止中" : "停止分享")}</button></div></article>)}
         </div>
         <div className="-mx-3 mt-auto shrink-0 md:hidden"><PaginationBar page={sharePage} pageSize={sharePageSize} total={filteredShareRecords.length} onPageChange={setSharePage} onPageSizeChange={(size) => { setSharePageSize(size); setSharePage(1); }} alwaysVisible /></div>
       </div>
@@ -13290,12 +13293,12 @@ export default function R2Admin() {
       : statusFilteredConversationMessages;
     const messageDateRangeLabel =
       messageDateFrom && messageDateTo
-        ? `${messageDateFrom} 至 ${messageDateTo}`
+        ? tx("{from} 至 {to}", { from: messageDateFrom, to: messageDateTo })
         : messageDateFrom
-          ? `${messageDateFrom} 之后`
+          ? tx("{date} 之后", { date: messageDateFrom })
           : messageDateTo
-            ? `${messageDateTo} 之前`
-            : "日期范围";
+            ? tx("{date} 之前", { date: messageDateTo })
+            : tx("日期范围");
     const hasMessageDateRange = Boolean(messageDateFrom || messageDateTo);
     const locateQuotedMessage = (quote: MessageQuotePayload, quotingMessageId: string) => {
       const normalizedQuoteText = quote.text?.trim().replace(/\s+/g, " ") || "";
@@ -13339,8 +13342,8 @@ export default function R2Admin() {
         ? Boolean(message.isGroup)
         : message.kind === "direct" && !message.isGroup && ((message.senderUserId === currentUserId && message.recipientUserId === peerId) || (message.senderUserId === peerId && message.recipientUserId === currentUserId)));
     const sortedChannels = [
-      { id: "group", label: meInfo?.team.name || "团队群聊", system: false, group: true, role: undefined as AppRole | undefined, originalIndex: -2 },
-      { id: "system", label: "系统消息", system: true, role: undefined as AppRole | undefined, originalIndex: -1 },
+      { id: "group", label: meInfo?.team.name || tx("团队群聊"), system: false, group: true, role: undefined as AppRole | undefined, originalIndex: -2 },
+      { id: "system", label: tx("系统消息"), system: true, role: undefined as AppRole | undefined, originalIndex: -1 },
       ...peers.map((peer, index) => ({ id: peer.userId, label: peer.displayName, system: false, group: false, role: peer.role, originalIndex: index })),
     ].sort((a, b) => {
       const pinnedDifference = Number(messagePinnedPeers.has(b.id)) - Number(messagePinnedPeers.has(a.id));
@@ -13373,22 +13376,22 @@ export default function R2Admin() {
       const latestSummary = latest?.attachment ? `[文件] ${latest.attachment.name}` : latest ? parseMessageQuote(latest.body).body : "";
       const pinned = messagePinnedPeers.has(id);
       const reminder = messageReminderPeers.has(id);
-      return <button type="button" onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); setMessageChannelContextMenu({ id, label, group, x: event.clientX, y: event.clientY }); }} title="右键管理会话" onClick={() => { if (id === selectedMessagePeerId) { closeSelectedConversation(); return; } setMessageUnreadBoundary(null); setSelectedMessagePeerId(id); setMessageReminderPeers((current) => { if (!current.has(id)) return current; const next = new Set(current); next.delete(id); return next; }); if (isMobile) { setMessageMobileConversationOpen(true); setMessageMemberSearchOpen(false); setMessageMemberSearch(""); } }} className={`relative flex w-full items-center gap-3 border-b border-gray-100 px-4 py-3.5 text-left transition-colors dark:border-gray-800 md:px-3 md:py-3 ${reminder ? "r2-message-reminder bg-blue-50/60 dark:bg-blue-950/20" : active ? "bg-blue-50/70 dark:bg-blue-950/25" : "hover:bg-gray-50 dark:hover:bg-gray-800/60"}`}><span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white shadow-sm md:h-10 md:w-10 ${group ? "bg-indigo-600 shadow-indigo-600/20" : "bg-blue-600 shadow-blue-600/20"}`}>{system ? <Bell className="h-5 w-5" /> : group ? <UsersRound className="h-5 w-5" /> : Array.from(label)[0]?.toUpperCase()}</span><span className="min-w-0 flex-1"><span className="flex items-center justify-between gap-2"><span className="flex min-w-0 items-center gap-1 truncate text-[15px] font-medium text-gray-900 dark:text-gray-100 md:text-sm">{pinned ? <Pin className="h-3 w-3 shrink-0 fill-current text-blue-500" /> : null}<span className="truncate">{label}</span>{reminder ? <Flag className="h-3 w-3 shrink-0 fill-current text-blue-500" /> : null}</span>{latest ? <span className="shrink-0 text-[11px] text-gray-400 md:text-[10px]">{formatConversationListTime(latest.createdAt, new Date(messageSyncClock))}</span> : null}</span><span className="mt-1 flex items-center gap-2"><span className="min-w-0 flex-1 truncate text-xs text-gray-400">{latestSummary || (system ? "权限申请与审批提醒" : group ? `${messageMembers.length} 位团队成员` : getRoleLabel(role))}</span>{unread > 0 ? <span className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] leading-none text-white">{unread > 99 ? "99+" : unread}</span> : null}</span></span><ChevronRight className="h-4 w-4 shrink-0 text-gray-300 md:hidden" /></button>;
+      return <button type="button" onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); setMessageChannelContextMenu({ id, label, group, x: event.clientX, y: event.clientY }); }} title={tx("管理会话")} onClick={() => { if (id === selectedMessagePeerId) { closeSelectedConversation(); return; } setMessageUnreadBoundary(null); setSelectedMessagePeerId(id); setMessageReminderPeers((current) => { if (!current.has(id)) return current; const next = new Set(current); next.delete(id); return next; }); if (isMobile) { setMessageMobileConversationOpen(true); setMessageMemberSearchOpen(false); setMessageMemberSearch(""); } }} className={`relative flex w-full items-center gap-3 border-b border-gray-100 px-4 py-3.5 text-left transition-colors dark:border-gray-800 md:px-3 md:py-3 ${reminder ? "r2-message-reminder bg-blue-50/60 dark:bg-blue-950/20" : active ? "bg-blue-50/70 dark:bg-blue-950/25" : "hover:bg-gray-50 dark:hover:bg-gray-800/60"}`}><span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white shadow-sm md:h-10 md:w-10 ${group ? "bg-indigo-600 shadow-indigo-600/20" : "bg-blue-600 shadow-blue-600/20"}`}>{system ? <Bell className="h-5 w-5" /> : group ? <UsersRound className="h-5 w-5" /> : Array.from(label)[0]?.toUpperCase()}</span><span className="min-w-0 flex-1"><span className="flex items-center justify-between gap-2"><span className="flex min-w-0 items-center gap-1 truncate text-[15px] font-medium text-gray-900 dark:text-gray-100 md:text-sm">{pinned ? <Pin className="h-3 w-3 shrink-0 fill-current text-blue-500" /> : null}<span className="truncate">{label}</span>{reminder ? <Flag className="h-3 w-3 shrink-0 fill-current text-blue-500" /> : null}</span>{latest ? <span className="shrink-0 text-[11px] text-gray-400 md:text-[10px]">{formatConversationListTime(latest.createdAt, new Date(messageSyncClock), locale)}</span> : null}</span><span className="mt-1 flex items-center gap-2"><span className="min-w-0 flex-1 truncate text-xs text-gray-400">{latestSummary || (system ? tx("权限申请与审批提醒") : group ? tx("{count} 位团队成员", { count: messageMembers.length }) : getRoleLabel(role))}</span>{unread > 0 ? <span className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] leading-none text-white">{unread > 99 ? "99+" : unread}</span> : null}</span></span><ChevronRight className="h-4 w-4 shrink-0 text-gray-300 md:hidden" /></button>;
     };
     return <div className="flex min-h-0 flex-1 flex-col bg-gray-50/30 dark:bg-transparent">
-      <StandalonePageHeader icon={<Megaphone className="h-7 w-7" />} title={t("messages.title")} actions={<button type="button" onClick={() => void fetchMessages()} disabled={messagesLoadingVisual} title={t("action.refresh")} className="hidden h-9 shrink-0 items-center gap-1.5 rounded-lg px-2 text-[11px] text-gray-500 transition-colors hover:bg-blue-50 hover:text-blue-600 disabled:opacity-60 dark:text-gray-400 dark:hover:bg-blue-950/30 dark:hover:text-blue-300 sm:inline-flex">{messagesLoadingVisual ? <FadeArc aria-hidden="true" className="h-3.5 w-3.5" /> : <RefreshCw className="h-3.5 w-3.5" />}<span>{messagesLoadingVisual ? t("action.processing") : formatMessageSyncAge(messagesLastSyncedAt, messageSyncClock)}</span></button>} />
+      <StandalonePageHeader icon={<Megaphone className="h-7 w-7" />} title={t("messages.title")} actions={<button type="button" onClick={() => void fetchMessages()} disabled={messagesLoadingVisual} title={t("action.refresh")} className="hidden h-9 shrink-0 items-center gap-1.5 rounded-lg px-2 text-[11px] text-gray-500 transition-colors hover:bg-blue-50 hover:text-blue-600 disabled:opacity-60 dark:text-gray-400 dark:hover:bg-blue-950/30 dark:hover:text-blue-300 sm:inline-flex">{messagesLoadingVisual ? <FadeArc aria-hidden="true" className="h-3.5 w-3.5" /> : <RefreshCw className="h-3.5 w-3.5" />}<span>{messagesLoadingVisual ? t("action.processing") : formatMessageSyncAge(messagesLastSyncedAt, messageSyncClock, locale)}</span></button>} />
       <div className="flex min-h-0 flex-1 p-0 md:p-4 md:px-6 md:pb-0">
         <div className="flex min-h-0 w-full overflow-hidden border-gray-200 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900 md:rounded-t-2xl md:border">
           <aside className={`${messageMobileConversationOpen ? "hidden" : "flex r2-message-list-enter"} w-full min-w-0 flex-1 flex-col border-gray-200 dark:border-gray-800 md:flex md:w-[18rem] md:max-w-[20rem] md:flex-none md:border-r`}>
             <div ref={messageMemberSearchRef} className="flex h-14 shrink-0 items-center gap-2 border-b border-gray-200 px-3 text-xs font-normal text-gray-500 dark:border-gray-800 dark:text-gray-400">
               {!messageMemberSearchOpen ? <span className="min-w-0 flex-1 truncate">{t("messages.conversations", { count: messageMembers.length + 1 })}</span> : <div className="relative min-w-0 flex-1"><Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" /><input autoFocus value={messageMemberSearch} onChange={(event) => setMessageMemberSearch(event.target.value)} placeholder={t("messages.search")} className="h-8 w-full rounded-lg border border-blue-500 bg-white pl-8 pr-8 text-xs font-normal text-gray-800 outline-none ring-2 ring-blue-500/10 dark:bg-gray-950 dark:text-gray-100" />{messageMemberSearch ? <button type="button" onClick={() => setMessageMemberSearch("")} title={t("messages.search")} aria-label={t("messages.search")} className="absolute right-1.5 top-1/2 inline-flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-md text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-gray-200"><X className="h-3.5 w-3.5" /></button> : null}</div>}
-              <button type="button" onClick={() => { setMessageMemberSearchOpen((open) => !open); if (messageMemberSearchOpen) setMessageMemberSearch(""); }} title={messageMemberSearchOpen ? "收起搜索" : "搜索用户"} aria-label={messageMemberSearchOpen ? "收起搜索" : "搜索用户"} className={`inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-lg px-2 transition-colors ${messageMemberSearchOpen ? "bg-blue-100 text-blue-600 dark:bg-blue-950/50 dark:text-blue-300" : "hover:bg-gray-100 hover:text-blue-600 dark:hover:bg-gray-800"}`}><UserRoundSearch className="h-3.5 w-3.5" /><span>{messageMemberSearchOpen ? "收起" : "搜索"}</span></button>
+              <button type="button" onClick={() => { setMessageMemberSearchOpen((open) => !open); if (messageMemberSearchOpen) setMessageMemberSearch(""); }} title={messageMemberSearchOpen ? tx("收起搜索") : tx("搜索用户")} aria-label={messageMemberSearchOpen ? tx("收起搜索") : tx("搜索用户")} className={`inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-lg px-2 transition-colors ${messageMemberSearchOpen ? "bg-blue-100 text-blue-600 dark:bg-blue-950/50 dark:text-blue-300" : "hover:bg-gray-100 hover:text-blue-600 dark:hover:bg-gray-800"}`}><UserRoundSearch className="h-3.5 w-3.5" /><span>{messageMemberSearchOpen ? tx("收起") : tx("搜索")}</span></button>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto">
               {normalizedMemberSearch ? (
                 peers.length > 0
                   ? peers.map((peer) => <ChannelButton key={peer.userId} id={peer.userId} label={peer.displayName} role={peer.role} />)
-                  : <div className="px-3 py-8 text-center text-xs text-gray-400">未找到匹配成员</div>
+                  : <div className="px-3 py-8 text-center text-xs text-gray-400">{tx("未找到匹配成员")}</div>
               ) : sortedChannels.map((channel) => <ChannelButton key={channel.id} id={channel.id} label={channel.label} role={channel.role} system={channel.system} group={channel.group} />)}
             </div>
           </aside>
@@ -13402,16 +13405,16 @@ export default function R2Admin() {
             ) : (
               <>
             <div className="flex h-14 shrink-0 items-center gap-3 border-b border-gray-200 px-3 py-1 dark:border-gray-800 sm:px-4">
-              <button type="button" onClick={closeSelectedConversation} className="-ml-1 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-gray-600 transition-colors hover:bg-gray-100 hover:text-blue-600 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-blue-300 md:hidden" aria-label="返回消息列表" title="返回消息列表"><ChevronLeft className="h-5 w-5" /></button>
-              <button type="button" disabled={selectedMessagePeerId === "system"} onClick={() => { if (selectedMessagePeerId === "group") setMessageGroupMembersOpen(true); else if (selectedPeer) setMessageMemberDetail(selectedPeer); }} title={selectedMessagePeerId === "group" ? "查看团队成员" : selectedMessagePeerId === "system" ? undefined : "查看成员信息"} className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white shadow-sm transition-transform ${selectedMessagePeerId === "group" ? "bg-indigo-600 shadow-indigo-600/20 hover:scale-105" : "bg-blue-600 shadow-blue-600/20 hover:scale-105"} disabled:cursor-default disabled:hover:scale-100`}>{selectedMessagePeerId === "system" ? <Bell className="h-[18px] w-[18px]" /> : selectedMessagePeerId === "group" ? <UsersRound className="h-[18px] w-[18px]" /> : Array.from(selectedPeer?.displayName || "员")[0]}</button>
+              <button type="button" onClick={closeSelectedConversation} className="-ml-1 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-gray-600 transition-colors hover:bg-gray-100 hover:text-blue-600 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-blue-300 md:hidden" aria-label={tx("返回消息列表")} title={tx("返回消息列表")}><ChevronLeft className="h-5 w-5" /></button>
+              <button type="button" disabled={selectedMessagePeerId === "system"} onClick={() => { if (selectedMessagePeerId === "group") setMessageGroupMembersOpen(true); else if (selectedPeer) setMessageMemberDetail(selectedPeer); }} title={selectedMessagePeerId === "group" ? tx("查看团队成员") : selectedMessagePeerId === "system" ? undefined : tx("查看成员信息")} className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white shadow-sm transition-transform ${selectedMessagePeerId === "group" ? "bg-indigo-600 shadow-indigo-600/20 hover:scale-105" : "bg-blue-600 shadow-blue-600/20 hover:scale-105"} disabled:cursor-default disabled:hover:scale-100`}>{selectedMessagePeerId === "system" ? <Bell className="h-[18px] w-[18px]" /> : selectedMessagePeerId === "group" ? <UsersRound className="h-[18px] w-[18px]" /> : Array.from(selectedPeer?.displayName || tx("成员"))[0]}</button>
               <div className="flex min-w-0 flex-1 flex-col justify-center">
                 <div className="flex min-w-0 items-center gap-2 leading-4">
-                  {selectedMessagePeerId === "group" ? <button type="button" onClick={() => setMessageGroupMembersOpen(true)} title="查看团队成员" className="truncate text-left text-base font-normal text-gray-900 hover:text-indigo-600 dark:text-gray-100 dark:hover:text-indigo-300">{meInfo?.team.name || "团队群聊"}</button> : <div className="truncate text-base font-normal text-gray-900 dark:text-gray-100">{selectedMessagePeerId === "system" ? "系统消息" : selectedPeer?.displayName || "请选择成员"}</div>}
+                  {selectedMessagePeerId === "group" ? <button type="button" onClick={() => setMessageGroupMembersOpen(true)} title={tx("查看团队成员")} className="truncate text-left text-base font-normal text-gray-900 hover:text-indigo-600 dark:text-gray-100 dark:hover:text-indigo-300">{meInfo?.team.name || tx("团队群聊")}</button> : <div className="truncate text-base font-normal text-gray-900 dark:text-gray-100">{selectedMessagePeerId === "system" ? tx("系统消息") : selectedPeer?.displayName || tx("请选择成员")}</div>}
                   {selectedMessagePeerId !== "system" && selectedMessagePeerId !== "group" && selectedPeer ? <span className="shrink-0 rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-normal leading-none text-blue-600 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300">{getRoleLabel(selectedPeer.role)}</span> : null}
                 </div>
-                {selectedMessagePeerId === "group" ? <button type="button" onClick={() => setMessageGroupMembersOpen(true)} className="truncate text-left text-[11px] font-normal leading-[0.875rem] text-gray-400 hover:text-indigo-500">群聊共 {messageMembers.length} 人 · 当前在线 {onlineMessageMemberCount} 人</button> : selectedMessagePeerId !== "system" && selectedPeer ? <div className={`truncate text-[11px] font-normal leading-[0.875rem] ${selectedPeerOnline ? "text-blue-600 dark:text-blue-300" : "text-gray-400"}`}>最近登录：{selectedPeerOnline ? "当前在线" : formatStandardDateTimeMinute(selectedPeer.lastSignInAt)}</div> : null}
+                {selectedMessagePeerId === "group" ? <button type="button" onClick={() => setMessageGroupMembersOpen(true)} className="truncate text-left text-[11px] font-normal leading-[0.875rem] text-gray-400 hover:text-indigo-500">{tx("群聊共 {count} 人 · 当前在线 {online} 人", { count: messageMembers.length, online: onlineMessageMemberCount })}</button> : selectedMessagePeerId !== "system" && selectedPeer ? <div className={`truncate text-[11px] font-normal leading-[0.875rem] ${selectedPeerOnline ? "text-blue-600 dark:text-blue-300" : "text-gray-400"}`}>{tx("最近登录：{status}", { status: selectedPeerOnline ? tx("当前在线") : formatStandardDateTimeMinute(selectedPeer.lastSignInAt) })}</div> : null}
               </div>
-              {selectedMessagePeerId === "system" ? <div className="flex h-8 shrink-0 items-center gap-1"><button type="button" onClick={() => setMessageSystemFilter("pending")} className={`inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-[11px] font-medium transition-colors ${messageSystemFilter === "pending" ? "bg-blue-600 text-white shadow-sm" : "bg-gray-50 text-gray-500 hover:bg-blue-50 hover:text-blue-600 dark:bg-gray-800/70 dark:text-gray-400 dark:hover:bg-blue-950/30 dark:hover:text-blue-300"}`}>待处理<span className={`rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${messageSystemFilter === "pending" ? "bg-white/20" : "bg-gray-200/70 dark:bg-gray-700"}`}>{systemPendingCount}</span></button><button type="button" onClick={() => setMessageSystemFilter("processed")} className={`inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-[11px] font-medium transition-colors ${messageSystemFilter === "processed" ? "bg-blue-600 text-white shadow-sm" : "bg-gray-50 text-gray-500 hover:bg-blue-50 hover:text-blue-600 dark:bg-gray-800/70 dark:text-gray-400 dark:hover:bg-blue-950/30 dark:hover:text-blue-300"}`}>已处理<span className={`rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${messageSystemFilter === "processed" ? "bg-white/20" : "bg-gray-200/70 dark:bg-gray-700"}`}>{systemProcessedCount}</span></button></div> : null}
+              {selectedMessagePeerId === "system" ? <div className="flex h-8 shrink-0 items-center gap-1"><button type="button" onClick={() => setMessageSystemFilter("pending")} className={`inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-[11px] font-medium transition-colors ${messageSystemFilter === "pending" ? "bg-blue-600 text-white shadow-sm" : "bg-gray-50 text-gray-500 hover:bg-blue-50 hover:text-blue-600 dark:bg-gray-800/70 dark:text-gray-400 dark:hover:bg-blue-950/30 dark:hover:text-blue-300"}`}>{tx("待处理")}<span className={`rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${messageSystemFilter === "pending" ? "bg-white/20" : "bg-gray-200/70 dark:bg-gray-700"}`}>{systemPendingCount}</span></button><button type="button" onClick={() => setMessageSystemFilter("processed")} className={`inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-[11px] font-medium transition-colors ${messageSystemFilter === "processed" ? "bg-blue-600 text-white shadow-sm" : "bg-gray-50 text-gray-500 hover:bg-blue-50 hover:text-blue-600 dark:bg-gray-800/70 dark:text-gray-400 dark:hover:bg-blue-950/30 dark:hover:text-blue-300"}`}>{tx("已处理")}<span className={`rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${messageSystemFilter === "processed" ? "bg-white/20" : "bg-gray-200/70 dark:bg-gray-700"}`}>{systemProcessedCount}</span></button></div> : null}
               <div ref={messageDateRangeRef} className="relative hidden shrink-0 lg:block">
                 <button
                   type="button"
@@ -13430,22 +13433,22 @@ export default function R2Admin() {
                   <div className="absolute right-0 top-[calc(100%+0.5rem)] z-40 w-[min(18rem,calc(100vw-1.5rem))] rounded-xl border border-gray-200 bg-white p-3 shadow-xl shadow-gray-900/10 dark:border-slate-700/80 dark:bg-slate-900/95 dark:shadow-black/35 dark:ring-1 dark:ring-white/5">
                     <div className="grid gap-2">
                       <label className="grid gap-1 text-xs text-gray-500 dark:text-gray-400">
-                        开始日期
+                        {tx("开始日期")}
                         <input type="date" value={messageDateFrom} max={messageDateTo || undefined} onChange={(event) => setMessageDateFrom(event.target.value)} className="h-9 rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700/80 dark:bg-slate-900/75 dark:text-slate-100" />
                       </label>
                       <label className="grid gap-1 text-xs text-gray-500 dark:text-gray-400">
-                        结束日期
+                        {tx("结束日期")}
                         <input type="date" value={messageDateTo} min={messageDateFrom || undefined} onChange={(event) => setMessageDateTo(event.target.value)} className="h-9 rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700/80 dark:bg-slate-900/75 dark:text-slate-100" />
                       </label>
                     </div>
                     <div className="mt-3 flex justify-between gap-2">
-                      <button type="button" onClick={() => { setMessageDateFrom(""); setMessageDateTo(""); }} className="rounded-lg border border-gray-200 px-3 py-1.5 text-xs text-gray-600 hover:bg-gray-50 dark:border-gray-800 dark:text-gray-300 dark:hover:bg-gray-800">清除</button>
-                      <button type="button" onClick={() => setMessageDateRangeOpen(false)} className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs text-white hover:bg-blue-700">完成</button>
+                      <button type="button" onClick={() => { setMessageDateFrom(""); setMessageDateTo(""); }} className="rounded-lg border border-gray-200 px-3 py-1.5 text-xs text-gray-600 hover:bg-gray-50 dark:border-gray-800 dark:text-gray-300 dark:hover:bg-gray-800">{tx("清除")}</button>
+                      <button type="button" onClick={() => setMessageDateRangeOpen(false)} className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs text-white hover:bg-blue-700">{tx("完成")}</button>
                     </div>
                   </div>
                 ) : null}
               </div>
-              <button type="button" onClick={openMessageClearDialog} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-red-200 bg-white px-2.5 text-[11px] font-medium text-red-600 transition-colors hover:bg-red-50 dark:border-red-900/70 dark:bg-gray-900 dark:text-red-300 dark:hover:bg-red-950/25" title="销毁当前会话记录"><Trash2 className="h-3.5 w-3.5" /><span className="hidden xl:inline">销毁记录</span></button>
+              <button type="button" onClick={openMessageClearDialog} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-red-200 bg-white px-2.5 text-[11px] font-medium text-red-600 transition-colors hover:bg-red-50 dark:border-red-900/70 dark:bg-gray-900 dark:text-red-300 dark:hover:bg-red-950/25" title={tx("销毁当前会话记录")}><Trash2 className="h-3.5 w-3.5" /><span className="hidden xl:inline">{tx("销毁记录")}</span></button>
             </div>
             <div className="relative min-h-0 flex-1">
             <div
@@ -13455,9 +13458,9 @@ export default function R2Admin() {
             >
               {messagesError ? <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-600 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">{messagesError}</div> : null}
               {messagesLoadingVisual || (selectedMessagePeerId === "system" && !requestRecordsHydrated) ? (
-                <div className="flex h-full items-center justify-center text-sm text-gray-400"><RefreshCw className="mr-2 h-4 w-4 animate-spin" />正在同步消息...</div>
+                <div className="flex h-full items-center justify-center text-sm text-gray-400"><RefreshCw className="mr-2 h-4 w-4 animate-spin" />{tx("正在同步消息...")}</div>
               ) : conversationMessages.length === 0 ? (
-                <div className="flex h-full cursor-default flex-col items-center justify-center text-center text-sm font-normal text-gray-400"><MessageSquare className="mb-3 h-9 w-9" /><span>{messageDateFrom || messageDateTo ? "该日期范围内暂无聊天记录" : selectedMessagePeerId === "system" ? (messageSystemFilter === "pending" ? "暂无待处理通知" : "暂无已处理通知") : "暂无消息"}</span>{messageDateFrom || messageDateTo ? <button type="button" onClick={() => { setMessageDateFrom(""); setMessageDateTo(""); }} className="mt-3 rounded-lg bg-blue-50 px-3 py-1.5 text-xs text-blue-600 hover:bg-blue-100 dark:bg-blue-950/30 dark:text-blue-300">清除日期筛选</button> : null}</div>
+                <div className="flex h-full cursor-default flex-col items-center justify-center text-center text-sm font-normal text-gray-400"><MessageSquare className="mb-3 h-9 w-9" /><span>{messageDateFrom || messageDateTo ? tx("日期范围内暂无聊天记录") : selectedMessagePeerId === "system" ? (messageSystemFilter === "pending" ? tx("暂无待处理通知") : tx("暂无已处理通知")) : tx("暂无消息")}</span>{messageDateFrom || messageDateTo ? <button type="button" onClick={() => { setMessageDateFrom(""); setMessageDateTo(""); }} className="mt-3 rounded-lg bg-blue-50 px-3 py-1.5 text-xs text-blue-600 hover:bg-blue-100 dark:bg-blue-950/30 dark:text-blue-300">{tx("清除日期筛选")}</button> : null}</div>
               ) : conversationMessages.map((message, index) => {
                 const own = message.senderUserId === currentUserId;
                 const senderMember = messageMembers.find((member) => member.userId === message.senderUserId);
@@ -13474,7 +13477,7 @@ export default function R2Admin() {
                   && messageUnreadBoundary?.peerId === selectedMessagePeerId
                   && messageUnreadBoundary.messageId === message.id;
                 const messageDecorations = <>
-                  {showDateGroup ? <div className="flex items-center justify-center py-0.5" role="separator" aria-label={formatMessageDateGroup(message.createdAt, new Date(messageSyncClock))}><span className="shrink-0 rounded-full bg-gray-200/70 px-2 py-0.5 text-[10px] font-medium text-gray-500 dark:bg-gray-800 dark:text-gray-400">{formatMessageDateGroup(message.createdAt, new Date(messageSyncClock))}</span></div> : null}
+                  {showDateGroup ? <div className="flex items-center justify-center py-0.5" role="separator" aria-label={formatMessageDateGroup(message.createdAt, new Date(messageSyncClock), locale)}><span className="shrink-0 rounded-full bg-gray-200/70 px-2 py-0.5 text-[10px] font-medium text-gray-500 dark:bg-gray-800 dark:text-gray-400">{formatMessageDateGroup(message.createdAt, new Date(messageSyncClock), locale)}</span></div> : null}
                   {showUnreadDivider ? <div className="flex items-center gap-3 py-1" role="separator" aria-label="以下为未读消息"><span className="h-px flex-1 bg-red-200 dark:bg-red-900/70" /><span className="shrink-0 text-[11px] font-medium text-red-500 dark:text-red-300">以下为未读消息</span><span className="h-px flex-1 bg-red-200 dark:bg-red-900/70" /></div> : null}
                 </>;
                 const reviewing = Boolean(message.relatedId && messageReviewLoadingId === message.relatedId);
@@ -13546,36 +13549,36 @@ export default function R2Admin() {
                         <div className="flex min-w-0 items-start gap-3">
                           <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white"><ShieldCheck className="h-[18px] w-[18px]" /></span>
                           <div className="min-w-0">
-                            <div className="text-sm font-medium leading-5 text-gray-900 dark:text-gray-100">{relatedRequest ? (canReviewPermissionRequest ? (relatedRequest.status === "pending" ? "成员权限申请待办" : "成员权限申请处理记录") : "权限申请处理通知") : "系统通知"}</div>
-                            {relatedRequest ? <div className="mt-0.5 text-xs font-normal leading-4 text-gray-500 dark:text-gray-400">{canReviewPermissionRequest ? (relatedRequest.status === "pending" ? "团队成员提交了权限开通申请，请核实申请信息并完成审核。" : "该权限申请已完成处理，以下为申请及审批记录。") : "您提交的权限申请状态已更新，请查阅完整处理信息。"}</div> : null}
+                            <div className="text-sm font-medium leading-5 text-gray-900 dark:text-gray-100">{tx(relatedRequest ? (canReviewPermissionRequest ? (relatedRequest.status === "pending" ? "成员权限申请待办" : "成员权限申请处理记录") : "权限申请处理通知") : "系统通知")}</div>
+                            {relatedRequest ? <div className="mt-0.5 text-xs font-normal leading-4 text-gray-500 dark:text-gray-400">{tx(canReviewPermissionRequest ? (relatedRequest.status === "pending" ? "团队成员提交了权限开通申请，请核实申请信息并完成审核。" : "该权限申请已完成处理，以下为申请及审批记录。") : "您提交的权限申请状态已更新，请查阅完整处理信息。")}</div> : null}
                           </div>
                         </div>
-                        {relatedRequest ? <span className={`inline-flex shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-medium ${statusClass}`}>{statusLabel}</span> : null}
+                        {relatedRequest ? <span className={`inline-flex shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-medium ${statusClass}`}>{tx(statusLabel)}</span> : null}
                       </div>
 
                       {relatedRequest ? (
                         <div className="px-3 py-3 sm:px-4 sm:py-4">
                           <dl className="grid grid-cols-2 gap-x-3 gap-y-3 text-sm sm:gap-x-6 md:grid-cols-4">
-                            <div className="min-w-0"><dt className="text-xs text-gray-400">申请人</dt><dd className="mt-1 truncate font-normal text-gray-800 dark:text-gray-100">{relatedRequest.requesterDisplayName || "未命名成员"}</dd></div>
-                            <div className="min-w-0"><dt className="text-xs text-gray-400">申请账号</dt><dd className="mt-1 truncate font-normal text-gray-800 dark:text-gray-100">{relatedRequest.requesterEmail || "暂无邮箱信息"}</dd></div>
-                            <div className="min-w-0"><dt className="text-xs text-gray-400">申请权限</dt><dd className="mt-1 font-normal text-gray-800 dark:text-gray-100">{getPermissionLabel(relatedRequest.permKey)}</dd></div>
-                            <div className="min-w-0"><dt className="text-xs text-gray-400">申请时间</dt><dd className="mt-1 font-normal text-gray-800 dark:text-gray-100">{formatStandardDateTime(relatedRequest.createdAt)}</dd></div>
-                            <div className="col-span-2 min-w-0 md:col-span-4"><dt className="text-xs text-gray-400">申请理由</dt><dd className="mt-1 rounded-lg bg-gray-50 px-3 py-2 font-normal leading-6 text-gray-700 dark:bg-gray-950/60 dark:text-gray-200">{relatedRequest.reason || "申请人未填写补充说明。"}</dd></div>
+                            <div className="min-w-0"><dt className="text-xs text-gray-400">{tx("申请人")}</dt><dd className="mt-1 truncate font-normal text-gray-800 dark:text-gray-100">{relatedRequest.requesterDisplayName || tx("未命名成员")}</dd></div>
+                            <div className="min-w-0"><dt className="text-xs text-gray-400">{tx("申请账号")}</dt><dd className="mt-1 truncate font-normal text-gray-800 dark:text-gray-100">{relatedRequest.requesterEmail || tx("暂无邮箱信息")}</dd></div>
+                            <div className="min-w-0"><dt className="text-xs text-gray-400">{tx("申请权限")}</dt><dd className="mt-1 font-normal text-gray-800 dark:text-gray-100">{tx(getPermissionLabel(relatedRequest.permKey))}</dd></div>
+                            <div className="min-w-0"><dt className="text-xs text-gray-400">{tx("申请时间")}</dt><dd className="mt-1 font-normal text-gray-800 dark:text-gray-100">{formatStandardDateTime(relatedRequest.createdAt)}</dd></div>
+                            <div className="col-span-2 min-w-0 md:col-span-4"><dt className="text-xs text-gray-400">{tx("申请理由")}</dt><dd className="mt-1 rounded-lg bg-gray-50 px-3 py-2 font-normal leading-6 text-gray-700 dark:bg-gray-950/60 dark:text-gray-200">{relatedRequest.reason || tx("申请人未填写补充说明。")}</dd></div>
                             {relatedRequest.reviewedAt ? (
                               <div className="col-span-2 grid min-w-0 gap-x-6 gap-y-3 sm:grid-cols-3 md:col-span-4">
-                                <div><dt className="text-xs text-gray-400">处理时间</dt><dd className="mt-1 font-normal text-gray-800 dark:text-gray-100">{formatStandardDateTime(relatedRequest.reviewedAt)}</dd></div>
-                                <div><dt className="text-xs text-gray-400">处理人</dt><dd className="mt-1 truncate font-normal text-gray-800 dark:text-gray-100" title={relatedRequest.reviewerEmail || resolveRequestReviewer(relatedRequest).name}>{resolveRequestReviewer(relatedRequest).label}</dd></div>
-                                <div><dt className="text-xs text-gray-400">处理结果</dt><dd className={`mt-1 font-normal ${relatedRequest.status === "approved" ? "text-green-600 dark:text-green-300" : relatedRequest.status === "rejected" ? "text-red-600 dark:text-red-300" : "text-gray-700 dark:text-gray-200"}`}>{relatedRequest.status === "approved" ? "已同意" : relatedRequest.status === "rejected" ? "已拒绝" : "已处理"}</dd></div>
+                                <div><dt className="text-xs text-gray-400">{tx("处理时间")}</dt><dd className="mt-1 font-normal text-gray-800 dark:text-gray-100">{formatStandardDateTime(relatedRequest.reviewedAt)}</dd></div>
+                                <div><dt className="text-xs text-gray-400">{tx("处理人")}</dt><dd className="mt-1 truncate font-normal text-gray-800 dark:text-gray-100" title={relatedRequest.reviewerEmail || resolveRequestReviewer(relatedRequest).name}>{resolveRequestReviewer(relatedRequest).label}</dd></div>
+                                <div><dt className="text-xs text-gray-400">{tx("处理结果")}</dt><dd className={`mt-1 font-normal ${relatedRequest.status === "approved" ? "text-green-600 dark:text-green-300" : relatedRequest.status === "rejected" ? "text-red-600 dark:text-red-300" : "text-gray-700 dark:text-gray-200"}`}>{tx(relatedRequest.status === "approved" ? "已同意" : relatedRequest.status === "rejected" ? "已拒绝" : "已处理")}</dd></div>
                               </div>
                             ) : null}
                           </dl>
 
                           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-3 dark:border-gray-800">
-                            <span className="text-[11px] font-normal text-gray-400">通知发送于 {formatStandardDateTime(message.createdAt)}</span>
+                            <span className="text-[11px] font-normal text-gray-400">{tx("通知发送于 {time}", { time: formatStandardDateTime(message.createdAt) })}</span>
                             {relatedRequest.status === "pending" && canReviewPermissionRequest ? (
                               <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
-                                <button type="button" disabled={reviewing} onClick={() => void reviewPermissionRequestFromMessage(relatedRequest.id, "rejected")} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 text-xs font-medium text-gray-600 transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600 disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:border-blue-700 dark:hover:bg-blue-950/30 dark:hover:text-blue-300"><X className="h-3.5 w-3.5" />拒绝申请</button>
-                                <button type="button" disabled={reviewing} onClick={() => void reviewPermissionRequestFromMessage(relatedRequest.id, "approved")} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-blue-600 px-3 text-xs font-medium text-white transition-colors hover:bg-blue-700 disabled:opacity-50"><Check className="h-3.5 w-3.5" />批准申请</button>
+                                <button type="button" disabled={reviewing} onClick={() => void reviewPermissionRequestFromMessage(relatedRequest.id, "rejected")} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 text-xs font-medium text-gray-600 transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600 disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:border-blue-700 dark:hover:bg-blue-950/30 dark:hover:text-blue-300"><X className="h-3.5 w-3.5" />{tx("拒绝申请")}</button>
+                                <button type="button" disabled={reviewing} onClick={() => void reviewPermissionRequestFromMessage(relatedRequest.id, "approved")} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-blue-600 px-3 text-xs font-medium text-white transition-colors hover:bg-blue-700 disabled:opacity-50"><Check className="h-3.5 w-3.5" />{tx("批准申请")}</button>
                               </div>
                             ) : null}
                           </div>
@@ -13764,7 +13767,7 @@ export default function R2Admin() {
     const lastSlash = key.lastIndexOf("/");
     const location = lastSlash > 0 ? key.slice(0, lastSlash).replaceAll("/", " / ") : t("file.root");
     const rows = [
-      [t("details.type"), item.type === "folder" ? t("details.folder") : getFileTypeLabel(item)],
+      [t("details.type"), item.type === "folder" ? t("details.folder") : tx(getFileTypeLabel(item))],
       ...(item.type === "file" ? [[t("columns.size"), formatSize(item.size)]] : []),
       [t("details.modified"), formatStandardDateTimeMinute(item.lastModified)],
       [t("details.storage"), selectedBucketDisplayName ?? "-"],
@@ -13846,7 +13849,7 @@ export default function R2Admin() {
                 </h3>
                 {compact ? (
                   <div className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-	                  {getFileTypeLabel(selectedItem)}
+	                  {tx(getFileTypeLabel(selectedItem))}
 	                  {selectedItem.type === "file" ? ` · ${formatSize(selectedItem.size)}` : ""}
 	                  {selectedItem.lastModified ? ` · ${formatDateOnly(selectedItem.lastModified)}` : ""}
 	                  </div>
@@ -15243,8 +15246,8 @@ export default function R2Admin() {
                                 ) : null}
                               </div>
                             </div>
-	                            <div className="hidden min-w-0 w-20 shrink-0 truncate text-left text-xs text-gray-500 md:block md:w-auto md:pl-3 dark:text-gray-400" title={getFileTypeLabel(file)}>
-                              {getFileTypeLabel(file)}
+	                            <div className="hidden min-w-0 w-20 shrink-0 truncate text-left text-xs text-gray-500 md:block md:w-auto md:pl-3 dark:text-gray-400" title={tx(getFileTypeLabel(file))}>
+	                              {tx(getFileTypeLabel(file))}
                             </div>
                             <div className="hidden min-w-0 w-24 shrink-0 truncate text-left text-xs text-gray-500 md:block md:w-auto md:pl-3 dark:text-gray-400" title={formatSize(file.size)}>
                               {formatSize(file.size)}
@@ -15694,7 +15697,7 @@ export default function R2Admin() {
                 </div>
                 <h3 className="font-semibold text-gray-900 text-center break-all px-2 leading-snug">{selectedItem!.name}</h3>
                 <div className="mt-2 text-center text-xs text-gray-500">
-                  {getFileTypeLabel(selectedItem!)}
+                  {tx(getFileTypeLabel(selectedItem!))}
                   {selectedItem!.type === "file" ? ` · ${formatSize(selectedItem!.size)}` : ""}
                   {selectedItem!.lastModified ? ` · ${formatDateOnly(selectedItem!.lastModified)}` : ""}
                 </div>
@@ -15703,7 +15706,7 @@ export default function R2Admin() {
               <div className="space-y-0 text-sm border rounded-lg border-gray-100 overflow-hidden">
                 <div className="flex justify-between p-3 bg-gray-50/50 border-b border-gray-100">
                   <span className="text-gray-500">类型</span>
-                  <span className="text-gray-900 font-medium">{selectedItem!.type === "folder" ? getFileTypeLabel(selectedItem!) : "文件"}</span>
+                  <span className="text-gray-900 font-medium">{selectedItem!.type === "folder" ? tx(getFileTypeLabel(selectedItem!)) : tx("文件")}</span>
                 </div>
                 <div className="flex justify-between p-3 bg-white border-b border-gray-100">
                   <span className="text-gray-500">大小</span>
@@ -16259,7 +16262,7 @@ export default function R2Admin() {
             <div className="min-h-0 flex-1 overflow-y-auto py-4">
               {objectPropertiesTab === "general" ? (
                 <div className="divide-y divide-gray-100 dark:divide-gray-800">
-                  <PropertyRow label="对象类型" value={getFileTypeLabel(objectPropertiesTarget)} />
+              <PropertyRow label="对象类型" value={tx(getFileTypeLabel(objectPropertiesTarget))} />
                   <PropertyRow label="位置层级" value={objectPropertiesPathLabel} />
                   {fileSpace === "trash" ? (
                     <>
@@ -16473,7 +16476,7 @@ export default function R2Admin() {
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-sm font-semibold text-gray-900 dark:text-gray-100" title={target.name}>{target.name}</div>
                       <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
-                        <span>{getFileTypeLabel(target)}{target.type === "file" ? ` · ${formatSize(target.size)}` : ""}</span>
+                        <span>{tx(getFileTypeLabel(target))}{target.type === "file" ? ` · ${formatSize(target.size)}` : ""}</span>
                         {target.lastModified ? <span>修改于 {formatDateYmd(target.lastModified)}</span> : null}
                       </div>
                     </div>
@@ -16638,7 +16641,7 @@ export default function R2Admin() {
 
       <Modal
         open={Boolean(shareEditTarget)}
-        title="管理分享"
+        title={tx("管理分享")}
         panelClassName="max-w-[94vw] sm:max-w-[820px]"
         contentClassName="sm:px-6 sm:py-5"
         zIndex={350}
@@ -16649,10 +16652,10 @@ export default function R2Admin() {
         }}
         footer={
           <div className="flex items-center justify-end gap-2">
-            <button type="button" onClick={() => setShareEditTarget(null)} disabled={shareEditSavingVisual} className={MODAL_CANCEL_BUTTON_CLASS}>取消</button>
+            <button type="button" onClick={() => setShareEditTarget(null)} disabled={shareEditSavingVisual} className={MODAL_CANCEL_BUTTON_CLASS}>{tx("取消")}</button>
             <button type="button" onClick={() => void saveShareEdits()} disabled={shareEditSavingVisual || (shareEditExtendDays === null && !shareEditPasscode.trim())} className="inline-flex h-9 items-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-medium text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-45">
               {shareEditSavingVisual ? <FadeArc aria-hidden="true" className="h-4 w-4" /> : <Check className="h-4 w-4" />}
-              {shareEditSavingVisual ? "保存中" : "保存修改"}
+              {tx(shareEditSavingVisual ? "保存中" : "保存修改")}
             </button>
           </div>
         }
@@ -16665,8 +16668,8 @@ export default function R2Admin() {
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-semibold text-gray-900 dark:text-gray-100" title={shareEditTarget.itemName}>{shareEditTarget.itemName}</div>
                   <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs leading-4 text-gray-500 dark:text-gray-400">
-                    <span>分享人：{shareEditTarget.createdByName || displayName}</span>
-                    <span>{shareEditTarget.expiresAt ? `当前有效期至 ${formatDateYmd(shareEditTarget.expiresAt)}` : "当前长期有效"}</span>
+                    <span>{tx("分享人：{name}", { name: shareEditTarget.createdByName || displayName })}</span>
+                    <span>{shareEditTarget.expiresAt ? tx("当前有效期至 {date}", { date: formatDateYmd(shareEditTarget.expiresAt) }) : tx("当前长期有效")}</span>
                   </div>
                 </div>
                 {shareEditTarget.isCollection ? (
@@ -16705,32 +16708,32 @@ export default function R2Admin() {
               <div className="flex flex-col items-center justify-center rounded-xl bg-slate-50 p-4 dark:bg-gray-900/70">
                 <QrImageCard src={buildShareQrImageUrl(buildShareUrl(shareEditTarget))} alt="分享二维码" sizeClass="h-40 w-40" framed={false} />
                 <button type="button" onClick={() => void saveShareQrImage(buildShareUrl(shareEditTarget), shareEditTarget.shareCode)} disabled={shareQrSaving} className="mt-3 inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-gray-600 transition-colors hover:bg-blue-50 hover:text-blue-600 disabled:opacity-50 dark:text-gray-300 dark:hover:bg-blue-950/30 dark:hover:text-blue-300">
-                  <Download className="h-3.5 w-3.5" />{shareQrSaving ? "保存中" : "保存二维码"}
+                  <Download className="h-3.5 w-3.5" />{tx(shareQrSaving ? "保存中" : "保存二维码")}
                 </button>
               </div>
 
               <div className="space-y-4">
                 <div>
-                  <label className="mb-2 block text-xs font-medium text-gray-600 dark:text-gray-300">分享链接</label>
+                  <label className="mb-2 block text-xs font-medium text-gray-600 dark:text-gray-300">{tx("分享链接")}</label>
                   <div className="relative min-w-0">
                     <input readOnly value={buildShareUrl(shareEditTarget)} className="h-10 w-full truncate rounded-lg border border-gray-200 bg-gray-50 px-3 pr-20 text-xs text-gray-600 outline-none dark:border-gray-700 dark:bg-gray-950 dark:text-gray-300" />
-                    <button type="button" onClick={() => void copyShareLink(shareEditTarget)} className="absolute inset-y-1 right-1 inline-flex items-center gap-1 rounded-md px-2.5 text-xs font-normal text-blue-600 transition-colors hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-blue-950/50"><Copy className="h-3.5 w-3.5" />复制</button>
+                    <button type="button" onClick={() => void copyShareLink(shareEditTarget)} className="absolute inset-y-1 right-1 inline-flex items-center gap-1 rounded-md px-2.5 text-xs font-normal text-blue-600 transition-colors hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-blue-950/50"><Copy className="h-3.5 w-3.5" />{tx("复制")}</button>
                   </div>
                 </div>
 
                 <div>
-                  <label className="mb-2 block text-xs font-medium text-gray-600 dark:text-gray-300">延长有效期</label>
+                  <label className="mb-2 block text-xs font-medium text-gray-600 dark:text-gray-300">{tx("延长有效期")}</label>
                   <div className="grid grid-cols-4 gap-2">
                     {([{ value: 1, label: "+1天" }, { value: 7, label: "+7天" }, { value: 30, label: "+30天" }, { value: 0, label: "长期" }] as const).map((option) => (
-                      <button key={option.value} type="button" onClick={() => setShareEditExtendDays(option.value)} className={`rounded-lg border px-2 py-2 text-xs font-medium transition-colors ${shareEditExtendDays === option.value ? "border-blue-500 bg-blue-50 text-blue-600 dark:border-blue-400 dark:bg-blue-950/40 dark:text-blue-300" : "border-gray-200 text-gray-600 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600 dark:border-gray-700 dark:text-gray-300 dark:hover:border-blue-700 dark:hover:bg-blue-950/30 dark:hover:text-blue-300"}`}>{option.label}</button>
+                      <button key={option.value} type="button" onClick={() => setShareEditExtendDays(option.value)} className={`rounded-lg border px-2 py-2 text-xs font-medium transition-colors ${shareEditExtendDays === option.value ? "border-blue-500 bg-blue-50 text-blue-600 dark:border-blue-400 dark:bg-blue-950/40 dark:text-blue-300" : "border-gray-200 text-gray-600 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600 dark:border-gray-700 dark:text-gray-300 dark:hover:border-blue-700 dark:hover:bg-blue-950/30 dark:hover:text-blue-300"}`}>{tx(option.label)}</button>
                     ))}
                   </div>
                 </div>
 
                 <div>
-                  <label className="mb-2 block text-xs font-medium text-gray-600 dark:text-gray-300">分享密码</label>
+                  <label className="mb-2 block text-xs font-medium text-gray-600 dark:text-gray-300">{tx("分享密码")}</label>
                   <div className="relative">
-                    <input type={shareEditPasscodeVisible ? "text" : "password"} value={shareEditPasscode} onChange={(event) => setShareEditPasscode(event.target.value)} maxLength={16} placeholder={shareEditTarget.passcodeEnabled ? "已设置提取码，如需更换请输入新提取码" : "当前未设置，输入 4-16 位字母或数字"} className="h-10 w-full rounded-lg border border-gray-200 bg-white px-3 pr-10 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-100 dark:placeholder:text-gray-500" />
+                    <input type={shareEditPasscodeVisible ? "text" : "password"} value={shareEditPasscode} onChange={(event) => setShareEditPasscode(event.target.value)} maxLength={16} placeholder={tx(shareEditTarget.passcodeEnabled ? "已设置提取码，如需更换请输入新提取码" : "当前未设置，输入 4-16 位字母或数字")} className="h-10 w-full rounded-lg border border-gray-200 bg-white px-3 pr-10 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-100 dark:placeholder:text-gray-500" />
                     <button type="button" onClick={() => setShareEditPasscodeVisible((visible) => !visible)} disabled={!shareEditPasscode} className="absolute right-1 top-1 inline-flex h-8 w-8 items-center justify-center rounded-md text-gray-400 transition-colors hover:bg-blue-50 hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-gray-400 dark:hover:bg-blue-950/30 dark:hover:text-blue-300 dark:disabled:hover:bg-transparent dark:disabled:hover:text-gray-400" aria-label={shareEditPasscodeVisible ? "隐藏新提取码" : "显示新提取码"}>{shareEditPasscodeVisible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button>
                   </div>
                 </div>
@@ -17012,10 +17015,10 @@ export default function R2Admin() {
 
       <Modal
         open={accountCenterOpen}
-        title="账号中心"
-        description="账号资料、身份权限与团队入口"
+        title={tx("账号中心")}
+        description={tx("账号资料、身份权限与团队入口")}
         loading={meLoading}
-        loadingLabel="正在加载账号信息…"
+        loadingLabel={tx("正在加载账号信息…")}
         panelClassName="max-w-[96vw] sm:max-w-[980px]"
         contentClassName="px-4 py-4 sm:px-5 sm:py-5"
         zIndex={300}
@@ -17043,12 +17046,12 @@ export default function R2Admin() {
                       </div>
                     </div>
                     <div className="mt-0.5 break-all text-[12px] leading-tight text-gray-600 dark:text-gray-300">
-                      {auth?.email || "未读取到邮箱"}
+                      {auth?.email || tx("未读取到邮箱")}
                     </div>
                   </div>
                 </div>
                 <div className="mt-4 border-t border-gray-100 pt-3 dark:border-gray-800">
-                  <div className="text-xs font-medium text-gray-500 dark:text-gray-400">账号操作</div>
+                  <div className="text-xs font-medium text-gray-500 dark:text-gray-400">{tx("账号操作")}</div>
                   <div className="mt-2 grid grid-cols-2 gap-2">
                     <button
                       type="button"
@@ -17060,7 +17063,7 @@ export default function R2Admin() {
                       className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-gray-200 px-2.5 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
                     >
                       <Edit2 className="h-3.5 w-3.5" />
-                      修改用户名
+                      {tx("修改用户名")}
                     </button>
                     <button
                       type="button"
@@ -17068,7 +17071,7 @@ export default function R2Admin() {
                       className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-gray-200 px-2.5 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
                     >
                       <KeyRound className="h-3.5 w-3.5" />
-                      修改密码
+                      {tx("修改密码")}
                     </button>
                     <button
                       type="button"
@@ -17078,7 +17081,7 @@ export default function R2Admin() {
                       className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-gray-200 px-2.5 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
                     >
                       <LogOut className="h-3.5 w-3.5" />
-                      退出登录
+                      {tx("退出登录")}
                     </button>
                     <button
                       type="button"
@@ -17086,12 +17089,12 @@ export default function R2Admin() {
                       className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-red-200 px-2.5 py-2 text-xs font-medium text-red-600 hover:bg-red-50 dark:border-red-900 dark:text-red-200 dark:hover:bg-red-950/30"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
-                      注销账号
+                      {tx("注销账号")}
                     </button>
                   </div>
                 </div>
                 <div className="mt-4 border-t border-gray-100 pt-3 dark:border-gray-800">
-                  <div className="text-xs font-medium text-gray-500 dark:text-gray-400">管理入口</div>
+                  <div className="text-xs font-medium text-gray-500 dark:text-gray-400">{tx("管理入口")}</div>
                   <div className="mt-2 grid grid-cols-2 gap-2">
                     {canReviewPermissionRequest ? (
                       <button
@@ -17102,7 +17105,7 @@ export default function R2Admin() {
                         className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-2 text-xs font-medium text-indigo-700 hover:bg-indigo-100/70 dark:border-indigo-900 dark:bg-indigo-950/20 dark:text-indigo-200 dark:hover:bg-indigo-950/35"
                       >
                         <KeyRound className="h-3.5 w-3.5" />
-                        权限审批
+                        {tx("权限审批")}
                         {(meInfo?.stats.pendingRequestCount ?? 0) > 0 ? (
                           <span className="rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] leading-none text-white">
                             {meInfo?.stats.pendingRequestCount}
@@ -17120,7 +17123,7 @@ export default function R2Admin() {
                         className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-cyan-200 bg-cyan-50 px-2.5 py-2 text-xs font-medium text-cyan-700 hover:bg-cyan-100/70 dark:border-cyan-900 dark:bg-cyan-950/20 dark:text-cyan-200 dark:hover:bg-cyan-950/35"
                       >
                         <ShieldCheck className="h-3.5 w-3.5" />
-                        我的权限
+                        {tx("我的权限")}
                       </button>
                     ) : null}
                     {canCreatePermissionRequest && !canReviewPermissionRequest ? (
@@ -17133,7 +17136,7 @@ export default function R2Admin() {
                         className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-2 text-xs font-medium text-indigo-700 hover:bg-indigo-100/70 dark:border-indigo-900 dark:bg-indigo-950/20 dark:text-indigo-200 dark:hover:bg-indigo-950/35"
                       >
                         <KeyRound className="h-3.5 w-3.5" />
-                        权限申请
+                        {tx("权限申请")}
                       </button>
                     ) : null}
                     {canManageShare ? (
@@ -17145,7 +17148,7 @@ export default function R2Admin() {
                         className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-2 text-xs font-medium text-blue-700 hover:bg-blue-100/70 dark:border-blue-900 dark:bg-blue-950/20 dark:text-blue-200 dark:hover:bg-blue-950/35"
                       >
                         <Share2 className="h-3.5 w-3.5" />
-                        分享管理
+                        {tx("分享管理")}
                       </button>
                     ) : null}
                     {canViewTeamConsole && meInfo?.profile.role !== "member" ? (
@@ -17157,7 +17160,7 @@ export default function R2Admin() {
                         className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-2 text-xs font-medium text-indigo-700 hover:bg-indigo-100/70 dark:border-indigo-900 dark:bg-indigo-950/20 dark:text-indigo-200 dark:hover:bg-indigo-950/35"
                       >
                         <Users className="h-3.5 w-3.5" />
-                        团队管理
+                        {tx("团队管理")}
                       </button>
                     ) : null}
                     {canReadTeamMembers && meInfo?.profile.role === "member" ? (
@@ -17167,7 +17170,7 @@ export default function R2Admin() {
                         className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-2 text-xs font-medium text-indigo-700 hover:bg-indigo-100/70 dark:border-indigo-900 dark:bg-indigo-950/20 dark:text-indigo-200 dark:hover:bg-indigo-950/35"
                       >
                         <Users className="h-3.5 w-3.5" />
-                        团队成员
+                        {tx("团队成员")}
                       </button>
                     ) : null}
                     {canViewPlatformConsole ? (
@@ -17179,12 +17182,12 @@ export default function R2Admin() {
                         className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs font-medium text-amber-700 hover:bg-amber-100/70 dark:border-amber-900 dark:bg-amber-950/20 dark:text-amber-200 dark:hover:bg-amber-950/35"
                       >
                         <Crown className="h-3.5 w-3.5" />
-                        平台管理
+                        {tx("平台管理")}
                       </button>
                     ) : null}
                     {!canCreatePermissionRequest && !canReviewPermissionRequest && !canOpenPermissionOverview && !canManageShare && !canReadTeamMembers && !(canViewTeamConsole && meInfo?.profile.role !== "member") && !canViewPlatformConsole ? (
                       <div className="col-span-2 rounded-lg border border-dashed border-gray-200 px-2.5 py-2 text-[11px] text-gray-500 dark:border-gray-700 dark:text-gray-400">
-                        当前身份暂无管理入口
+                        {tx("当前身份暂无管理入口")}
                       </div>
                     ) : null}
                   </div>
@@ -17197,7 +17200,7 @@ export default function R2Admin() {
                 className="rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900 xl:flex xl:h-[340px] xl:min-h-0 xl:flex-col"
               >
                 <div className="flex items-center justify-between gap-3 border-b border-gray-200 px-4 py-2.5 dark:border-gray-800">
-                  <div className="text-sm font-semibold text-gray-700 dark:text-gray-200">存储连接（{buckets.length}）</div>
+                  <div className="text-sm font-semibold text-gray-700 dark:text-gray-200">{tx("存储连接（{count}）", { count: buckets.length })}</div>
 	                  {canAddBucket ? (
 	                    <div ref={storageProviderMenuRef} className="relative shrink-0">
 	                      <button
@@ -17209,14 +17212,14 @@ export default function R2Admin() {
                         className="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
                       >
                         <HardDrive className="h-3.5 w-3.5" />
-                        添加存储
+                        {tx("添加存储")}
                         <ChevronDown className={`h-3.5 w-3.5 transition-transform ${storageProviderMenuOpen ? "rotate-180" : ""}`} />
                       </button>
                       {storageProviderMenuOpen && storageProviderMenuPosition && typeof document !== "undefined" ? createPortal(
                         <div
                           ref={storageProviderPopupRef}
                           role="menu"
-                          aria-label="选择存储平台"
+                          aria-label={tx("选择存储平台")}
                           className="r2-popover-enter fixed z-[360] w-56 rounded-xl border border-gray-200 bg-white p-1 shadow-xl shadow-gray-900/10 dark:border-gray-700 dark:bg-gray-900 dark:shadow-black/30"
                           style={storageProviderMenuPosition}
                         >
@@ -17231,7 +17234,7 @@ export default function R2Admin() {
                               <span className="flex h-8 w-8 shrink-0 items-center justify-center">
                                 <StorageProviderIcon provider={option.value} className="h-4.5 w-4.5" />
                               </span>
-                              <span className="min-w-0 flex-1 truncate text-sm font-medium text-gray-800 dark:text-gray-100">{option.label}</span>
+                              <span className="min-w-0 flex-1 truncate text-sm font-medium text-gray-800 dark:text-gray-100">{tx(option.label)}</span>
                               <ChevronRight className="h-4 w-4 shrink-0 text-gray-300 dark:text-gray-600" />
                             </button>
                           ))}
@@ -17258,21 +17261,21 @@ export default function R2Admin() {
                             <div className="min-w-0">
                               <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                                 <span className="truncate text-sm font-medium text-gray-800 dark:text-gray-100">
-                                  {bucket.Name || (canEditBucket ? bucket.bucketName : "") || "未命名存储"}
+                                  {bucket.Name || (canEditBucket ? bucket.bucketName : "") || tx("未命名存储")}
                                 </span>
                                 <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                                  {bucket.providerLabel || getStorageProviderLabel(bucket.provider)}
+                                  {tx(bucket.providerLabel || getStorageProviderLabel(bucket.provider))}
                                 </span>
                                 {bucket.isDefault ? (
-                                  <span className="rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-950/30 dark:text-amber-200">默认</span>
+                                  <span className="rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-950/30 dark:text-amber-200">{tx("默认")}</span>
                                 ) : null}
                               </div>
                               {canEditBucket ? (
                                 <>
                                   {isS3StorageProvider(bucket.provider) ? (
-                                    <div className="mt-1 text-xs text-gray-500 dark:text-gray-400">存储桶：{bucket.bucketName || "-"}</div>
+                                    <div className="mt-1 text-xs text-gray-500 dark:text-gray-400">{tx("存储桶：{name}", { name: bucket.bucketName || "-" })}</div>
                                   ) : (
-                                    <div className="mt-1 text-xs text-gray-500 dark:text-gray-400">根目录：{bucket.rootPath || "/"}</div>
+                                    <div className="mt-1 text-xs text-gray-500 dark:text-gray-400">{tx("根目录：{path}", { path: bucket.rootPath || "/" })}</div>
                                   )}
                                 </>
                               ) : null}
@@ -17288,7 +17291,7 @@ export default function R2Admin() {
                                 disabled={isCurrent}
                                 className="rounded-md border border-gray-200 px-2 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800 dark:disabled:hover:bg-transparent"
                               >
-                                {isCurrent ? "当前" : "切换"}
+                                {isCurrent ? tx("当前") : tx("切换")}
                               </button>
                               {canEditBucket ? (
                                 <>
@@ -17297,14 +17300,14 @@ export default function R2Admin() {
                                     onClick={() => openEditBucket(bucket.id)}
                                     className="rounded-md border border-gray-200 px-2 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
                                   >
-                                    编辑
+                                    {tx("编辑")}
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => openDeleteBucketConfirm(bucket.id)}
                                     className="rounded-md border border-red-200 px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50 dark:border-red-900 dark:text-red-200 dark:hover:bg-red-950/30"
                                   >
-                                    删除
+                                    {tx("删除")}
                                   </button>
                                 </>
                               ) : null}
@@ -17316,7 +17319,7 @@ export default function R2Admin() {
                   </div>
                 ) : (
                   <div className="p-4 text-sm text-gray-500 dark:text-gray-400 xl:flex xl:min-h-0 xl:flex-1 xl:items-center">
-                    当前账号还未添加存储连接，请点击右上角「添加存储」。
+                    {tx("当前账号还未添加存储连接，请点击右上角「添加存储」。")}
                   </div>
                 )}
               </div>
@@ -17488,10 +17491,10 @@ export default function R2Admin() {
 
       <Modal
         open={teamConsoleOpen}
-        title="团队管理"
-        description="成员与角色配置"
+        title={tx("团队管理")}
+        description={tx("成员与角色配置")}
         loading={teamConsoleLoading}
-        loadingLabel="正在加载团队信息…"
+        loadingLabel={tx("正在加载团队信息…")}
         panelClassName="max-w-none w-[98vw] sm:w-[97vw] lg:w-[1280px] xl:w-[1120px] 2xl:w-[1460px] lg:h-[820px]"
         contentClassName="px-4 py-4 sm:px-4 sm:py-5 lg:flex lg:min-h-0 lg:flex-col lg:overflow-hidden lg:[&>div]:flex lg:[&>div]:min-h-0 lg:[&>div]:flex-1 lg:[&>div]:flex-col"
         zIndex={320}
@@ -17515,7 +17518,7 @@ export default function R2Admin() {
           {teamConsoleLoading ? (
             <div className="flex min-h-72 flex-1 items-center justify-center gap-2.5 text-sm text-gray-500 dark:text-gray-400" role="status" aria-live="polite">
               <RefreshCw className="h-5 w-5 animate-spin text-blue-500" aria-hidden="true" />
-              <span>正在加载团队信息...</span>
+              <span>{tx("正在加载团队信息...")}</span>
             </div>
           ) : (
           <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)]">
@@ -17529,7 +17532,7 @@ export default function R2Admin() {
                       <h2 className="flex min-w-0 items-center gap-2 truncate text-sm font-semibold"><Users className="h-5 w-5 shrink-0 text-blue-600 dark:text-blue-400" />{meInfo?.team.name || "当前团队"}</h2>
                       <div className="flex shrink-0 items-center gap-0.5">
                         <span className="mr-1 text-xs tabular-nums text-gray-400">{filteredTeamMembers.length} / {teamMembers.length}</span>
-                        {hasPermission("team.member.manage") ? <button type="button" onClick={() => { setTeamNameDraft(meInfo?.team.name || ""); setTeamNameEditing(true); }} className="inline-flex h-8 shrink-0 items-center px-1 text-[11px] font-normal text-blue-600 transition-colors hover:text-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 dark:text-blue-400 dark:hover:text-blue-300">重命名</button> : null}
+                        {hasPermission("team.member.manage") ? <button type="button" onClick={() => { setTeamNameDraft(meInfo?.team.name || ""); setTeamNameEditing(true); }} className="inline-flex h-8 shrink-0 items-center px-1 text-[11px] font-normal text-blue-600 transition-colors hover:text-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 dark:text-blue-400 dark:hover:text-blue-300">{tx("重命名")}</button> : null}
                       </div>
                     </>
                   )}
@@ -17538,10 +17541,10 @@ export default function R2Admin() {
                 <div inert={teamMemberSearchOpen} className={`grid h-8 gap-1.5 transition-opacity duration-200 ${hasPermission("team.member.manage") ? "grid-cols-[32px_repeat(3,minmax(0,1fr))]" : "grid-cols-[32px_minmax(0,1fr)]"} ${teamMemberSearchOpen ? "pointer-events-none opacity-0" : "opacity-100"}`}>
                   <button ref={teamMemberSearchButtonRef} type="button" onClick={() => setTeamMemberSearchOpen(true)} aria-label="搜索成员" title="搜索成员" aria-expanded={teamMemberSearchOpen} aria-controls="team-member-search-input" className="inline-flex h-8 items-center justify-center rounded-md border border-gray-200 bg-white text-gray-600 transition-colors hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800"><Search className="h-3.5 w-3.5" /></button>
                   {hasPermission("team.member.manage") ? <>
-                    <button type="button" onClick={() => { setNewMemberPasswordVisible(false); setMemberImportMode("single"); setTeamMemberCreateOpen(true); }} aria-pressed={teamMemberCreateOpen && memberImportMode === "single"} className={`inline-flex h-8 items-center justify-center gap-1 rounded-md border px-1 text-[11px] font-medium transition-colors ${teamMemberCreateOpen && memberImportMode === "single" ? "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300" : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800"}`}><UserPlus className="h-3.5 w-3.5 shrink-0" />新增成员</button>
-                    <button type="button" onClick={() => { setMemberImportMode("batch"); setTeamMemberCreateOpen(true); }} aria-pressed={teamMemberCreateOpen && memberImportMode === "batch"} className={`inline-flex h-8 items-center justify-center gap-1 rounded-md border px-1 text-[11px] font-medium transition-colors ${teamMemberCreateOpen && memberImportMode === "batch" ? "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300" : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800"}`}><FileSpreadsheet className="h-3.5 w-3.5 shrink-0" />导入成员</button>
+                    <button type="button" onClick={() => { setNewMemberPasswordVisible(false); setMemberImportMode("single"); setTeamMemberCreateOpen(true); }} aria-pressed={teamMemberCreateOpen && memberImportMode === "single"} className={`inline-flex h-8 items-center justify-center gap-1 rounded-md border px-1 text-[11px] font-medium transition-colors ${teamMemberCreateOpen && memberImportMode === "single" ? "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300" : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800"}`}><UserPlus className="h-3.5 w-3.5 shrink-0" />{tx("新增成员")}</button>
+                    <button type="button" onClick={() => { setMemberImportMode("batch"); setTeamMemberCreateOpen(true); }} aria-pressed={teamMemberCreateOpen && memberImportMode === "batch"} className={`inline-flex h-8 items-center justify-center gap-1 rounded-md border px-1 text-[11px] font-medium transition-colors ${teamMemberCreateOpen && memberImportMode === "batch" ? "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300" : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800"}`}><FileSpreadsheet className="h-3.5 w-3.5 shrink-0" />{tx("导入成员")}</button>
                   </> : null}
-                  <button type="button" onClick={() => void exportTeamMembers()} disabled={memberExporting || teamMembersLoadingVisual || !teamMembers.length} aria-busy={memberExporting} className={`inline-flex h-8 items-center justify-center gap-1 rounded-md border px-1 text-[11px] font-medium transition-colors disabled:cursor-not-allowed ${memberExporting ? "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300" : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50 disabled:opacity-40 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800"}`}><Download className={`h-3.5 w-3.5 shrink-0 ${memberExporting ? "animate-pulse" : ""}`} />导出成员</button>
+                  <button type="button" onClick={() => void exportTeamMembers()} disabled={memberExporting || teamMembersLoadingVisual || !teamMembers.length} aria-busy={memberExporting} className={`inline-flex h-8 items-center justify-center gap-1 rounded-md border px-1 text-[11px] font-medium transition-colors disabled:cursor-not-allowed ${memberExporting ? "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300" : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50 disabled:opacity-40 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800"}`}><Download className={`h-3.5 w-3.5 shrink-0 ${memberExporting ? "animate-pulse" : ""}`} />{tx("导出成员")}</button>
                 </div>
                   <div inert={!teamMemberSearchOpen} aria-hidden={!teamMemberSearchOpen} className={`absolute inset-0 origin-left transition-[opacity,scale] duration-200 ease-out motion-reduce:transition-none ${teamMemberSearchOpen ? "scale-x-100 opacity-100" : "pointer-events-none scale-x-95 opacity-0"}`}>
                     <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
@@ -17561,7 +17564,7 @@ export default function R2Admin() {
                         {Array.from(member.displayName || member.email || "员")[0]}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="flex min-w-0 items-center gap-1.5"><span className="truncate text-sm font-semibold">{member.displayName || "未命名成员"}</span><span className={`inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[10px] ${member.role === "member" ? "bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400" : "bg-indigo-50 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-300"}`}>{member.role !== "member" ? <ShieldCheck className="h-3 w-3" /> : null}{getRoleLabel(member.role)}</span>{member.userId === auth?.userId ? <span className="shrink-0 text-[10px] text-blue-600 dark:text-blue-300">我</span> : null}</div>
+                        <div className="flex min-w-0 items-center gap-1.5"><span className="truncate text-sm font-semibold">{member.displayName || tx("未命名成员")}</span><span className={`inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[10px] ${member.role === "member" ? "bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400" : "bg-indigo-50 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-300"}`}>{member.role !== "member" ? <ShieldCheck className="h-3 w-3" /> : null}{tx(getRoleLabel(member.role))}</span>{member.userId === auth?.userId ? <span className="shrink-0 text-[10px] text-blue-600 dark:text-blue-300">{tx("我")}</span> : null}</div>
                         <div className="mt-0.5 truncate text-[11px] text-gray-500 dark:text-gray-400" title={member.email || member.userId}>{member.email || member.userId}</div>
                       </div>
                       <ChevronRight className={`mt-2 h-4 w-4 shrink-0 ${selected ? "text-blue-500" : "text-gray-300 dark:text-gray-600"}`} />
@@ -17706,7 +17709,7 @@ export default function R2Admin() {
                               ) : (
                                 <>
                                   <div className="text-base font-semibold leading-5 text-gray-800 break-words dark:text-gray-100">
-                                    {member.displayName || "未命名成员"}
+                                    {member.displayName || tx("未命名成员")}
                                   </div>
                                   {hasPermission("team.member.manage") && !isProtectedSuperAdmin ? (
                                     <button
@@ -17715,7 +17718,7 @@ export default function R2Admin() {
                                       className="inline-flex shrink-0 items-center gap-1 rounded-md border border-gray-200 px-1.5 py-0.5 text-[10px] font-medium text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
                                     >
                                       <TextCursorInput className="h-3 w-3" />
-                                      改名
+                                      {tx("改名")}
                                     </button>
                                   ) : null}
                                 </>
@@ -17723,7 +17726,7 @@ export default function R2Admin() {
                               {isSelfMember ? (
                                 <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-700 dark:border-blue-900 dark:bg-blue-950/30 dark:text-blue-200">
                                   <ShieldCheck className="h-3 w-3" />
-                                  当前账号
+                                  {tx("当前账号")}
                                 </span>
                               ) : null}
                             </div>
@@ -17733,7 +17736,7 @@ export default function R2Admin() {
                             {isProtectedSuperAdmin ? (
                               <div className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-700 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
                                 <Crown className="h-3.5 w-3.5" />
-                                超级管理员
+                                {tx("超级管理员")}
                               </div>
                             ) : (
                               <div className="relative shrink-0">
@@ -17744,11 +17747,11 @@ export default function R2Admin() {
                                   rootClassName="relative w-[132px] shrink-0"
                                   buttonClassName="!h-[26px] rounded-md border-gray-200 px-2.5 text-xs leading-4 dark:border-gray-700"
                                   menuClassName="top-[calc(100%+0.35rem)] min-w-[132px] p-1"
-                                  ariaLabel="成员角色选项"
+                                  ariaLabel={tx("成员角色选项")}
                                   options={[
-                                    { value: "member" as AppRole, label: "协作成员" },
-                                    { value: "admin" as AppRole, label: "管理员" },
-                                    ...(canViewPlatformConsole ? [{ value: "super_admin" as AppRole, label: "超级管理员" }] : []),
+                                    { value: "member" as AppRole, label: tx("协作成员") },
+                                    { value: "admin" as AppRole, label: tx("管理员") },
+                                    ...(canViewPlatformConsole ? [{ value: "super_admin" as AppRole, label: tx("超级管理员") }] : []),
                                   ]}
                                 />
                                 {roleActionLoadingVisual ? <FadeArc aria-hidden="true" className="pointer-events-none absolute right-7 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-blue-500" /> : null}
@@ -17765,7 +17768,7 @@ export default function R2Admin() {
                               } disabled:cursor-not-allowed disabled:opacity-60`}
                             >
                               {statusActionLoadingVisual ? <FadeArc aria-hidden="true" className="h-3.5 w-3.5" /> : null}
-                              {statusActionLoadingVisual ? "处理中" : member.status === "active" ? "禁用账号" : "启用账号"}
+                              {statusActionLoadingVisual ? tx("处理中...") : member.status === "active" ? tx("禁用账号") : tx("启用账号")}
                             </button>
                             <button
                               type="button"
@@ -17781,7 +17784,7 @@ export default function R2Admin() {
                               }
                               className="rounded-md border border-indigo-200 px-2 py-1 text-xs font-medium text-indigo-700 hover:bg-indigo-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-indigo-900 dark:text-indigo-200 dark:hover:bg-indigo-950/30"
                             >
-                              {resetActionLoadingVisual ? "重置中..." : "重置密码"}
+                              {resetActionLoadingVisual ? tx("重置中...") : tx("重置密码")}
                             </button>
                             <button
                               type="button"
@@ -17798,16 +17801,16 @@ export default function R2Admin() {
                               className="inline-flex items-center gap-1 rounded-md border border-red-200 px-2 py-1 text-xs font-medium text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-red-900 dark:text-red-200 dark:hover:bg-red-950/30"
                             >
                               {deleteActionLoadingVisual ? <FadeArc aria-hidden="true" className="h-3.5 w-3.5" /> : <UserX className="h-3.5 w-3.5" />}
-                              {deleteActionLoadingVisual ? "注销中..." : "注销账号"}
+                              {deleteActionLoadingVisual ? tx("注销中...") : tx("注销账号")}
                             </button>
                           </div>
                         </div>
                       </div>
 
                       <dl className="relative top-2 mt-1 grid grid-cols-1 gap-2 pt-0 text-xs leading-4 sm:flex sm:justify-between sm:gap-3">
-                        <div className="flex min-w-0 items-center gap-1"><dt className="shrink-0 text-gray-400">账户注册</dt><dd className="min-w-0 truncate font-medium">{member.accountCreatedAt ? formatDateOnly(member.accountCreatedAt) : "—"}</dd></div>
-                        <div className="flex min-w-0 items-center gap-1"><dt className="shrink-0 text-gray-400">加入团队</dt><dd className="min-w-0 truncate font-medium">{member.createdAt ? formatDateOnly(member.createdAt) : "—"}</dd></div>
-                        <div className="flex min-w-0 items-center gap-1"><dt className="shrink-0 text-gray-400">最近登录</dt><dd className={`min-w-0 truncate font-medium ${isSelfMember ? "text-emerald-600 dark:text-emerald-300" : ""}`}>{isSelfMember ? "当前在线" : member.lastSignInAt ? formatDateOnly(member.lastSignInAt) : "暂无登录记录"}</dd></div>
+                        <div className="flex min-w-0 items-center gap-1"><dt className="shrink-0 text-gray-400">{tx("账号注册")}</dt><dd className="min-w-0 truncate font-medium">{member.accountCreatedAt ? formatDateOnly(member.accountCreatedAt) : "—"}</dd></div>
+                        <div className="flex min-w-0 items-center gap-1"><dt className="shrink-0 text-gray-400">{tx("加入团队")}</dt><dd className="min-w-0 truncate font-medium">{member.createdAt ? formatDateOnly(member.createdAt) : "—"}</dd></div>
+                        <div className="flex min-w-0 items-center gap-1"><dt className="shrink-0 text-gray-400">{tx("最近登录")}</dt><dd className={`min-w-0 truncate font-medium ${isSelfMember ? "text-emerald-600 dark:text-emerald-300" : ""}`}>{isSelfMember ? tx("当前在线") : member.lastSignInAt ? formatDateOnly(member.lastSignInAt) : tx("暂无登录记录")}</dd></div>
                       </dl>
                     </div>
                     <div className="space-y-5 p-4 sm:p-5">
@@ -17820,7 +17823,7 @@ export default function R2Admin() {
                         const groupSavingVisual = groupSaving || allLoadingVisual;
                         return (
                         <div key={group.title}>
-                          <div className="mb-2.5 flex items-center justify-between gap-3"><div className="flex min-w-0 items-center gap-2"><span className="h-2 w-2 shrink-0 rounded-full bg-blue-500" aria-hidden="true" /><h4 className="text-sm font-semibold">{group.title}</h4></div><div className="flex shrink-0 items-center gap-3 text-[11px]"><button type="button" onClick={() => void setMemberPermissionGroup(member, group.title, group.keys as PermissionKey[], true)} disabled={!hasPermission("team.permission.grant") || isProtectedSuperAdmin || memberBusyVisual || teamMembersLoadingVisual} className="text-gray-400 transition-colors hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-50 dark:text-gray-500 dark:hover:text-blue-300">{groupSavingVisual ? "处理中..." : "全部启用"}</button><button type="button" onClick={() => void setMemberPermissionGroup(member, group.title, group.keys as PermissionKey[], false)} disabled={!hasPermission("team.permission.grant") || isProtectedSuperAdmin || memberBusyVisual || teamMembersLoadingVisual} className="text-gray-400 transition-colors hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-50 dark:text-gray-500 dark:hover:text-blue-300">{groupSavingVisual ? "处理中..." : "全部禁用"}</button></div></div>
+                          <div className="mb-2.5 flex items-center justify-between gap-3"><div className="flex min-w-0 items-center gap-2"><span className="h-2 w-2 shrink-0 rounded-full bg-blue-500" aria-hidden="true" /><h4 className="text-sm font-semibold">{tx(group.title)}</h4></div><div className="flex shrink-0 items-center gap-3 text-[11px]"><button type="button" onClick={() => void setMemberPermissionGroup(member, group.title, group.keys as PermissionKey[], true)} disabled={!hasPermission("team.permission.grant") || isProtectedSuperAdmin || memberBusyVisual || teamMembersLoadingVisual} className="text-gray-400 transition-colors hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-50 dark:text-gray-500 dark:hover:text-blue-300">{groupSavingVisual ? tx("处理中...") : tx("全部启用")}</button><button type="button" onClick={() => void setMemberPermissionGroup(member, group.title, group.keys as PermissionKey[], false)} disabled={!hasPermission("team.permission.grant") || isProtectedSuperAdmin || memberBusyVisual || teamMembersLoadingVisual} className="text-gray-400 transition-colors hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-50 dark:text-gray-500 dark:hover:text-blue-300">{groupSavingVisual ? tx("处理中...") : tx("全部禁用")}</button></div></div>
                           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
                             {REQUESTABLE_PERMISSION_OPTIONS.filter((option) => group.keys.includes(option.key)).map((option) => {
                               const visualState = getMemberPermissionVisualState(member, option.key);
@@ -17831,10 +17834,10 @@ export default function R2Admin() {
                               return (
                                 <div key={option.key} className={`flex items-center gap-2.5 rounded-xl border p-3 text-left ${visualState === "draft_enable" ? "border-emerald-300 bg-emerald-50/70 dark:border-emerald-800 dark:bg-emerald-950/30" : visualState === "draft_disable" ? "border-amber-300 bg-amber-50/70 dark:border-amber-800 dark:bg-amber-950/30" : enabled ? "border-blue-200 bg-blue-50/50 dark:border-blue-900 dark:bg-blue-950/20" : "border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900"}`}>
                                   <PermissionIcon className={`h-5 w-5 shrink-0 ${enabled ? "text-blue-500" : "text-gray-400"}`} />
-                                  <span className="min-w-0 flex-1"><span className="block text-[13px] font-medium">{option.label}</span></span>
+                                  <span className="min-w-0 flex-1"><span className="block text-[13px] font-medium">{tx(option.label)}</span></span>
                                   <div className="relative shrink-0">
                                     {permissionSavingVisual ? <FadeArc className="pointer-events-none absolute -left-4 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-blue-500" aria-hidden="true" /> : null}
-                                    <button type="button" role="switch" aria-checked={enabled} aria-busy={permissionSavingVisual} aria-label={option.label} disabled={!hasPermission("team.permission.grant") || isProtectedSuperAdmin || memberBusyVisual || teamMembersLoadingVisual} onClick={() => void toggleMemberPermission(member, option.key)} className="inline-flex h-7 w-11 shrink-0 items-center justify-center rounded-full p-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-60"><span aria-hidden="true" className={`inline-flex h-[18px] w-8 items-center rounded-full p-0.5 transition-colors duration-200 ${enabled ? "bg-blue-500" : "bg-gray-300 dark:bg-gray-700"}`}><span className={`h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform duration-200 ${enabled ? "translate-x-3.5" : "translate-x-0"}`} /></span></button>
+                                    <button type="button" role="switch" aria-checked={enabled} aria-busy={permissionSavingVisual} aria-label={tx(option.label)} disabled={!hasPermission("team.permission.grant") || isProtectedSuperAdmin || memberBusyVisual || teamMembersLoadingVisual} onClick={() => void toggleMemberPermission(member, option.key)} className="inline-flex h-7 w-11 shrink-0 items-center justify-center rounded-full p-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-60"><span aria-hidden="true" className={`inline-flex h-[18px] w-8 items-center rounded-full p-0.5 transition-colors duration-200 ${enabled ? "bg-blue-500" : "bg-gray-300 dark:bg-gray-700"}`}><span className={`h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform duration-200 ${enabled ? "translate-x-3.5" : "translate-x-0"}`} /></span></button>
                                   </div>
                                 </div>
                               );
@@ -18027,8 +18030,8 @@ export default function R2Admin() {
 
       <Modal
         open={profileEditOpen}
-        title="修改用户名"
-        description="用于团队内成员识别显示"
+        title={tx("修改用户名")}
+        description={tx("用于团队内成员识别显示")}
         zIndex={340}
         onClose={() => {
           setProfileEditOpen(false);
@@ -18043,7 +18046,7 @@ export default function R2Admin() {
               }}
               className={MODAL_CANCEL_BUTTON_CLASS}
             >
-              取消
+              {tx("取消")}
             </button>
             <button
               onClick={() => {
@@ -18053,28 +18056,28 @@ export default function R2Admin() {
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <CheckCircle2 className="w-4 h-4" />
-              保存
+              {tx("保存")}
             </button>
           </div>
         }
       >
         <div className="space-y-3">
           <div>
-            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-200">用户名</label>
+            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-200">{tx("用户名")}</label>
             <input
               value={profileNameDraft}
               onChange={(e) => setProfileNameDraft(e.target.value)}
               className="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-100"
-              placeholder="请输入用户名"
+              placeholder={tx("请输入用户名")}
             />
           </div>
-          <div className="text-xs text-gray-500 dark:text-gray-400">建议填写真实姓名，便于团队管理和权限审批识别。</div>
+          <div className="text-xs text-gray-500 dark:text-gray-400">{tx("建议填写真实姓名，便于团队管理和权限审批识别。")}</div>
         </div>
       </Modal>
 
       <Modal
         open={changePasswordOpen}
-        title="修改密码"
+        title={tx("修改密码")}
         zIndex={340}
         onClose={() => {
           setChangePasswordOpen(false);
@@ -18095,7 +18098,7 @@ export default function R2Admin() {
               }}
               className={MODAL_CANCEL_BUTTON_CLASS}
             >
-              取消
+              {tx("取消")}
             </button>
             <button
               onClick={() => {
@@ -18104,47 +18107,47 @@ export default function R2Admin() {
               disabled={loading}
               className="px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              保存新密码
+              {tx("保存新密码")}
             </button>
           </div>
         }
       >
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2 dark:text-gray-200">新密码</label>
+            <label className="block text-sm font-medium text-gray-700 mb-2 dark:text-gray-200">{tx("新密码")}</label>
             <div className="relative">
               <input
                 type={showChangePassword ? "text" : "password"}
                 value={changePasswordValue}
                 onChange={(e) => setChangePasswordValue(e.target.value)}
                 className="w-full px-4 py-2.5 pr-10 rounded-xl border border-gray-200 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none dark:bg-gray-950 dark:border-gray-800 dark:text-gray-100 dark:placeholder:text-gray-500"
-                placeholder="至少六位密码"
+                placeholder={tx("至少六位密码")}
               />
               <button
                 type="button"
                 onClick={() => setShowChangePassword((v) => !v)}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300"
-                aria-label={showChangePassword ? "隐藏密码" : "显示密码"}
+                aria-label={showChangePassword ? tx("隐藏密码") : tx("显示密码")}
               >
                 {showChangePassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
               </button>
             </div>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2 dark:text-gray-200">确认新密码</label>
+            <label className="block text-sm font-medium text-gray-700 mb-2 dark:text-gray-200">{tx("确认新密码")}</label>
             <div className="relative">
               <input
                 type={showChangePasswordConfirm ? "text" : "password"}
                 value={changePasswordConfirmValue}
                 onChange={(e) => setChangePasswordConfirmValue(e.target.value)}
                 className="w-full px-4 py-2.5 pr-10 rounded-xl border border-gray-200 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none dark:bg-gray-950 dark:border-gray-800 dark:text-gray-100 dark:placeholder:text-gray-500"
-                placeholder="再次输入新密码"
+                placeholder={tx("再次输入新密码")}
               />
               <button
                 type="button"
                 onClick={() => setShowChangePasswordConfirm((v) => !v)}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300"
-                aria-label={showChangePasswordConfirm ? "隐藏密码" : "显示密码"}
+                aria-label={showChangePasswordConfirm ? tx("隐藏密码") : tx("显示密码")}
               >
                 {showChangePasswordConfirm ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
               </button>
@@ -18155,8 +18158,8 @@ export default function R2Admin() {
 
       <Modal
         open={deleteAccountOpen}
-        title="注销账号"
-        description="该操作不可恢复，将永久删除当前账号及其桶配置。"
+        title={tx("注销账号")}
+        description={tx("该操作不可恢复，将永久删除当前账号及其桶配置。")}
         zIndex={340}
         onClose={() => {
           setDeleteAccountOpen(false);
@@ -18171,7 +18174,7 @@ export default function R2Admin() {
               }}
               className={MODAL_CANCEL_BUTTON_CLASS}
             >
-              取消
+              {tx("取消")}
             </button>
             <button
               onClick={() => {
@@ -18180,22 +18183,22 @@ export default function R2Admin() {
               disabled={loading}
               className="px-4 py-2 rounded-lg bg-red-600 text-white hover:bg-red-700 text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              确认注销
+              {tx("确认注销")}
             </button>
           </div>
         }
       >
         <div className="space-y-3">
           <div className="text-sm text-red-700 leading-relaxed dark:text-red-200">
-            注销后无法恢复，账号下已绑定的桶配置会一并清理。
+            {tx("注销后无法恢复，账号下已绑定的桶配置会一并清理。")}
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2 dark:text-gray-200">请输入“注销”确认</label>
+            <label className="block text-sm font-medium text-gray-700 mb-2 dark:text-gray-200">{tx("请输入“注销”确认")}</label>
             <input
               value={deleteAccountConfirmText}
               onChange={(e) => setDeleteAccountConfirmText(e.target.value)}
               className="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:ring-2 focus:ring-red-500/20 focus:border-red-500 outline-none dark:bg-gray-950 dark:border-gray-800 dark:text-gray-100 dark:placeholder:text-gray-500"
-              placeholder="注销"
+              placeholder={tx("注销")}
             />
           </div>
         </div>
@@ -18203,7 +18206,7 @@ export default function R2Admin() {
 
       <Modal
         open={addBucketOpen}
-        title={editingBucketId ? "编辑存储连接" : `配置 ${getStorageProviderLabel(bucketForm.provider)}`}
+        title={editingBucketId ? tx("编辑存储连接") : tx("配置 {provider}", { provider: tx(getStorageProviderLabel(bucketForm.provider)) })}
         zIndex={340}
         panelClassName="md:max-h-[90vh]"
         contentClassName="md:overflow-y-auto"
@@ -18211,7 +18214,7 @@ export default function R2Admin() {
         footer={
           <div className="flex justify-end gap-2">
             <button onClick={closeAddBucket} className={MODAL_CANCEL_BUTTON_CLASS}>
-              取消
+              {tx("取消")}
             </button>
             <button
               onClick={() => {
@@ -18221,7 +18224,7 @@ export default function R2Admin() {
               className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Save className="h-4 w-4" />
-              {editingBucketId ? "保存修改" : "保存"}
+              {editingBucketId ? tx("保存修改") : tx("保存")}
             </button>
           </div>
         }
@@ -18229,29 +18232,29 @@ export default function R2Admin() {
         <div className="space-y-3">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="md:col-span-2">
-              <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-200">存储平台</label>
+              <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-200">{tx("存储平台")}</label>
               <div className="flex items-center gap-3 rounded-xl border border-gray-200 bg-gray-50/70 px-4 py-3 dark:border-gray-800 dark:bg-gray-950/40">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center">
                   <StorageProviderIcon provider={bucketForm.provider} className="h-6 w-6" />
                 </span>
                 <div className="min-w-0">
-                  <div className="text-sm font-semibold text-gray-900 dark:text-gray-100">{getStorageProviderLabel(bucketForm.provider)}</div>
+                  <div className="text-sm font-semibold text-gray-900 dark:text-gray-100">{tx(getStorageProviderLabel(bucketForm.provider))}</div>
                 </div>
               </div>
-              {editingBucketId ? <div className="mt-1 text-xs text-gray-400">已有连接不能直接更换平台，如需更换请新增连接。</div> : null}
+              {editingBucketId ? <div className="mt-1 text-xs text-gray-400">{tx("已有连接不能直接更换平台，如需更换请新增连接。")}</div> : null}
             </div>
             <div className="md:col-span-2">
-              <label className="block text-sm font-medium text-gray-700 mb-2 dark:text-gray-200">显示名称</label>
+              <label className="block text-sm font-medium text-gray-700 mb-2 dark:text-gray-200">{tx("显示名称")}</label>
               <input
                 value={bucketForm.bucketLabel}
                 onChange={(e) => setBucketForm((prev) => ({ ...prev, bucketLabel: e.target.value }))}
                 className="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none dark:bg-gray-950 dark:border-gray-800 dark:text-gray-100 dark:placeholder:text-gray-500"
-                placeholder="例如：我的云盘"
+                placeholder={tx("例如：我的云盘")}
               />
             </div>
             <div className={isS3StorageProvider(bucketForm.provider) ? "md:col-span-2" : "hidden"}>
               <label className="block text-sm font-medium text-gray-700 mb-2 dark:text-gray-200">
-                {bucketForm.provider === "cloudflare_r2" ? "R2 桶名称" : "存储桶名称"}{" "}
+                {bucketForm.provider === "cloudflare_r2" ? tx("R2 桶名称") : tx("存储桶名称")}{" "}
                 <span className="text-red-500">*</span>
               </label>
               <input
@@ -18272,7 +18275,7 @@ export default function R2Admin() {
             </div>
             <div className={bucketForm.provider === "cloudflare_r2" ? "md:col-span-2" : "hidden"}>
               <label className="block text-sm font-medium text-gray-700 mb-2 dark:text-gray-200">
-                Cloudflare 账户 ID{" "}
+                {tx("Cloudflare 账户 ID")}{" "}
                 <span className="text-red-500">*</span>
               </label>
               <input
@@ -18293,7 +18296,7 @@ export default function R2Admin() {
             </div>
             <div className={isS3StorageProvider(bucketForm.provider) ? "md:col-span-2" : "hidden"}>
               <label className="block text-sm font-medium text-gray-700 mb-2 dark:text-gray-200">
-                访问密钥 ID（Access Key ID）{" "}
+                {tx("访问密钥 ID（Access Key ID）")}{" "}
                 {isNewBucket ? <span className="text-red-500">*</span> : null}
               </label>
               <div className="relative">
@@ -18309,13 +18312,13 @@ export default function R2Admin() {
                       ? "border-red-500 dark:border-red-500"
                       : "border-gray-200 dark:border-gray-800"
                   }`}
-                  placeholder={editingBucketId ? "留空表示不修改" : ""}
+                  placeholder={editingBucketId ? tx("留空表示不修改") : ""}
                 />
                 <button
                   type="button"
                   onClick={() => setShowBucketAccessKeyId((v) => !v)}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300"
-                  aria-label={showBucketAccessKeyId ? "隐藏密码" : "显示密码"}
+                  aria-label={showBucketAccessKeyId ? tx("隐藏密码") : tx("显示密码")}
                 >
                   {showBucketAccessKeyId ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                 </button>
@@ -18326,7 +18329,7 @@ export default function R2Admin() {
             </div>
             <div className={isS3StorageProvider(bucketForm.provider) ? "md:col-span-2" : "hidden"}>
               <label className="block text-sm font-medium text-gray-700 mb-2 dark:text-gray-200">
-                机密访问密钥（Secret Access Key）{" "}
+                {tx("机密访问密钥（Secret Access Key）")}{" "}
                 {isNewBucket ? <span className="text-red-500">*</span> : null}
               </label>
               <div className="relative">
@@ -18342,13 +18345,13 @@ export default function R2Admin() {
                       ? "border-red-500 dark:border-red-500"
                       : "border-gray-200 dark:border-gray-800"
                   }`}
-                  placeholder={editingBucketId ? "留空表示不修改" : ""}
+                  placeholder={editingBucketId ? tx("留空表示不修改") : ""}
                 />
                 <button
                   type="button"
                   onClick={() => setShowBucketSecretAccessKey((v) => !v)}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300"
-                  aria-label={showBucketSecretAccessKey ? "隐藏密码" : "显示密码"}
+                  aria-label={showBucketSecretAccessKey ? tx("隐藏密码") : tx("显示密码")}
                 >
                   {showBucketSecretAccessKey ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                 </button>
@@ -18586,7 +18589,7 @@ export default function R2Admin() {
 
       <Modal
         open={bucketDeleteOpen}
-        title="确认删除存储连接？"
+        title={tx("确认删除存储连接？")}
         zIndex={340}
         onClose={() => {
           setBucketDeleteOpen(false);
@@ -18601,7 +18604,7 @@ export default function R2Admin() {
               }}
               className={MODAL_CANCEL_BUTTON_CLASS}
             >
-              取消
+              {tx("取消")}
             </button>
             <button
               onClick={() => {
@@ -18611,21 +18614,21 @@ export default function R2Admin() {
               disabled={!bucketDeleteTargetId}
               className="px-4 py-2 rounded-lg bg-red-600 text-white hover:bg-red-700 text-sm font-medium"
             >
-              删除连接
+              {tx("删除连接")}
             </button>
           </div>
         }
       >
         <div className="text-sm text-gray-700 leading-relaxed dark:text-gray-200">
-          将删除以下存储连接配置：
-          <span className="font-semibold"> {bucketDeleteTargetMeta?.Name || bucketDeleteTargetMeta?.bucketName || bucketDeleteTargetId || "-"}</span>
-          。该操作不会删除远端真实文件，只会移除本账号下的连接配置。
+          {tx("将删除以下存储连接配置：{name}。该操作不会删除远端真实文件，只会移除本账号下的连接配置。", {
+            name: bucketDeleteTargetMeta?.Name || bucketDeleteTargetMeta?.bucketName || bucketDeleteTargetId || "-",
+          })}
         </div>
       </Modal>
 
       <Modal
         open={logoutOpen}
-        title="确认退出登录？"
+        title={tx("确认退出登录？")}
         zIndex={340}
         onClose={() => setLogoutOpen(false)}
         footer={
@@ -18634,7 +18637,7 @@ export default function R2Admin() {
               onClick={() => setLogoutOpen(false)}
               className={MODAL_CANCEL_BUTTON_CLASS}
             >
-              取消
+              {tx("取消")}
             </button>
             <button
               onClick={() => {
@@ -18643,12 +18646,12 @@ export default function R2Admin() {
               }}
               className="px-4 py-2 rounded-lg bg-red-600 text-white hover:bg-red-700 text-sm font-medium"
             >
-              退出登录
+              {tx("退出登录")}
             </button>
           </div>
         }
       >
-        <div className="text-sm text-gray-700 dark:text-gray-200">退出后将清除本地登录状态，需要重新输入邮箱和密码才能继续使用。确定退出登录吗？</div>
+        <div className="text-sm text-gray-700 dark:text-gray-200">{tx("退出后将清除本地登录状态，需要重新输入邮箱和密码才能继续使用。确定退出登录吗？")}</div>
       </Modal>
 
       <Modal

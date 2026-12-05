@@ -15,6 +15,8 @@ const btnModalAgree = document.querySelector("#btnModalAgree");
 const btnModalDisagree = document.querySelector("#btnModalDisagree");
 const btnAllTerms = document.querySelector("#btnAllTerms");
 const modalTabs = document.querySelectorAll(".modal-tab");
+const landingI18n = window.QingDockLandingI18n;
+const t = (key, values) => landingI18n?.t(key, values) ?? key;
 
 const termsContent = {
   userAgreement: `QingDock 用户协议
@@ -230,21 +232,16 @@ const termsContent = {
 （三）你继续使用相关功能，即视为你已了解并接受本说明所列第三方服务和相关风险。`
 };
 
-const WARNING_TEXT = "请遵守网络安全与相关法律法规，严禁通过本平台上传、存储、分享、传输任何违法违规、侵权及不良信息数据，共同维护安全合规的文件管理环境。";
 const WARNING_SCROLL_LIMIT = 17;
 const MOBILE_WARNING_FONT_SIZE = "15.5px";
 
-const panelText = {
-  login: "欢迎使用",
-  register: "注册账号",
-};
-
 function renderWarningMarquees() {
+  const warningText = t("warningText");
   warningMarquees.forEach((marquee) => {
     marquee.innerHTML = `
       <span class="warning-track">
-        <span class="warning-text">${WARNING_TEXT}</span>
-        <span class="warning-text" aria-hidden="true">${WARNING_TEXT}</span>
+        <span class="warning-text">${warningText}</span>
+        <span class="warning-text" aria-hidden="true">${warningText}</span>
       </span>
     `;
   });
@@ -258,7 +255,7 @@ function switchTab(tab) {
 
   panelTitle.classList.remove("title-animate");
   void panelTitle.offsetWidth; // 触发重绘重置动画
-  panelTitle.textContent = panelText[tab];
+  panelTitle.textContent = t(isLogin ? "loginTitle" : "registerTitle");
   panelTitle.classList.add("title-animate");
 
   clearMessage(loginMessage);
@@ -276,8 +273,9 @@ function clearMessage(element) {
 }
 
 function updateWarningMarquee() {
+  const warningText = t("warningText");
   warningMarquees.forEach((marquee) => {
-    const textLength = Array.from(WARNING_TEXT.trim()).length;
+    const textLength = Array.from(warningText.trim()).length;
 
     marquee.classList.toggle("is-scrolling", textLength > WARNING_SCROLL_LIMIT);
   });
@@ -316,25 +314,25 @@ modeLinks.forEach((button) => {
   button.addEventListener("click", () => switchTab(button.dataset.tab));
 });
 
-navToggle.addEventListener("click", () => {
-  const isOpen = document.body.classList.toggle("nav-open");
+function setNavigationOpen(isOpen) {
+  document.body.classList.toggle("nav-open", isOpen);
   navToggle.setAttribute("aria-expanded", String(isOpen));
-  navToggle.setAttribute("aria-label", isOpen ? "关闭导航菜单" : "打开导航菜单");
+  navToggle.setAttribute("aria-label", t(isOpen ? "closeNavigation" : "openNavigation"));
+}
+
+navToggle.addEventListener("click", () => {
+  setNavigationOpen(!document.body.classList.contains("nav-open"));
 });
 
 navLinks.forEach((link) => {
   link.addEventListener("click", () => {
-    document.body.classList.remove("nav-open");
-    navToggle.setAttribute("aria-expanded", "false");
-    navToggle.setAttribute("aria-label", "打开导航菜单");
+    setNavigationOpen(false);
   });
 });
 
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
-    document.body.classList.remove("nav-open");
-    navToggle.setAttribute("aria-expanded", "false");
-    navToggle.setAttribute("aria-label", "打开导航菜单");
+    setNavigationOpen(false);
   }
 });
 
@@ -344,9 +342,7 @@ document.addEventListener("click", (event) => {
   const isClickOnToggle = event.target.closest(".nav-toggle");
 
   if (isNavOpen && !isClickInsideNav && !isClickOnToggle) {
-    document.body.classList.remove("nav-open");
-    navToggle.setAttribute("aria-expanded", "false");
-    navToggle.setAttribute("aria-label", "打开导航菜单");
+    setNavigationOpen(false);
   }
 });
 
@@ -371,12 +367,12 @@ document.querySelectorAll(".password-toggle").forEach((toggle) => {
       input.type = "text";
       iconShow.hidden = true;
       iconHide.hidden = false;
-      toggle.setAttribute("aria-label", "隐藏密码");
+      toggle.setAttribute("aria-label", t("hidePassword"));
     } else {
       input.type = "password";
       iconShow.hidden = false;
       iconHide.hidden = true;
-      toggle.setAttribute("aria-label", "显示密码");
+      toggle.setAttribute("aria-label", t("showPassword"));
     }
   });
 });
@@ -393,7 +389,7 @@ sendCodeButton.addEventListener("click", () => {
     if (seconds <= 0) {
       window.clearInterval(timer);
       sendCodeButton.disabled = false;
-      sendCodeButton.textContent = "发送验证码";
+      sendCodeButton.textContent = t("sendCode");
     }
   }, 1000);
 });
@@ -412,7 +408,7 @@ function switchModalTab(targetTab) {
   modalTabs.forEach(tab => tab.classList.remove("active"));
   targetTab.classList.add("active");
   const targetKey = targetTab.dataset.target;
-  modalBody.innerHTML = termsContent[targetKey] || "内容加载中...";
+  modalBody.innerHTML = termsContent[targetKey] || t("contentLoading");
   modalBody.scrollTop = 0;
 }
 
@@ -430,4 +426,18 @@ btnModalAgree.addEventListener("click", () => {
   if (agreementCheckbox) {
     agreementCheckbox.checked = true;
   }
+});
+
+window.addEventListener("qingdock:localechange", () => {
+  const activeTab = loginForm.classList.contains("active") ? "login" : "register";
+  panelTitle.textContent = t(activeTab === "login" ? "loginTitle" : "registerTitle");
+  renderWarningMarquees();
+  updateWarningMarquee();
+  applyMobileWarningTypography();
+  setNavigationOpen(document.body.classList.contains("nav-open"));
+  document.querySelectorAll(".password-toggle").forEach((toggle) => {
+    const input = toggle.previousElementSibling;
+    toggle.setAttribute("aria-label", t(input.type === "password" ? "showPassword" : "hidePassword"));
+  });
+  if (!sendCodeButton.disabled) sendCodeButton.textContent = t("sendCode");
 });

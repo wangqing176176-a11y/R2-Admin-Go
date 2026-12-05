@@ -1,8 +1,10 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { translateWorkspaceText } from "@/lib/workspace-i18n";
 
 export type AppLocale = "zh-CN" | "zh-TW" | "en" | "ja" | "de" | "ru";
+export type AppLocalePreference = "system" | AppLocale;
 
 export const APP_LOCALE_STORE_KEY = "r2_admin_interface_language_v1";
 
@@ -417,39 +419,84 @@ const translations: Record<AppLocale, Messages> = {
 
 type I18nContextValue = {
   locale: AppLocale;
+  localePreference: AppLocalePreference;
   setLocale: (locale: AppLocale) => void;
+  setLocalePreference: (locale: AppLocalePreference) => void;
   t: (key: TranslationKey, values?: Record<string, string | number>) => string;
+  tx: (source: string, values?: Record<string, string | number>) => string;
 };
 
 const I18nContext = createContext<I18nContextValue | null>(null);
 
 const isAppLocale = (value: string | null): value is AppLocale => APP_LOCALE_OPTIONS.some((option) => option.value === value);
+const isAppLocalePreference = (value: string | null): value is AppLocalePreference => value === "system" || isAppLocale(value);
+
+const getSystemLocale = (): AppLocale => {
+  if (typeof navigator === "undefined") return "zh-CN";
+  const languages = navigator.languages?.length ? navigator.languages : [navigator.language];
+  for (const language of languages) {
+    const normalized = language.trim().toLowerCase();
+    if (normalized.startsWith("zh")) {
+      return /(?:^|[-_])(tw|hk|mo|hant)(?:$|[-_])/.test(normalized) ? "zh-TW" : "zh-CN";
+    }
+    if (normalized.startsWith("ja")) return "ja";
+    if (normalized.startsWith("de")) return "de";
+    if (normalized.startsWith("ru")) return "ru";
+    if (normalized.startsWith("en")) return "en";
+  }
+  return "en";
+};
+
+const resolveLocalePreference = (preference: AppLocalePreference): AppLocale => preference === "system" ? getSystemLocale() : preference;
 
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<AppLocale>("zh-CN");
+  const [localePreference, setLocalePreferenceState] = useState<AppLocalePreference>("system");
+  const [preferenceHydrated, setPreferenceHydrated] = useState(false);
 
   useEffect(() => {
+    let preference: AppLocalePreference = "system";
     try {
       const stored = localStorage.getItem(APP_LOCALE_STORE_KEY);
-      // Hydrate the browser-only preference after the server render.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      if (isAppLocale(stored)) setLocaleState(stored);
+      if (isAppLocalePreference(stored)) preference = stored;
     } catch {
-      // Keep the default locale if browser storage is unavailable.
+      // Keep following the system when browser storage is unavailable.
     }
+    // Hydrate browser-only preferences after the server render.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setLocalePreferenceState(preference);
+    setLocaleState(resolveLocalePreference(preference));
+    setPreferenceHydrated(true);
+
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== APP_LOCALE_STORE_KEY || !isAppLocalePreference(event.newValue)) return;
+      setLocalePreferenceState(event.newValue);
+      setLocaleState(resolveLocalePreference(event.newValue));
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
   }, []);
+
+  useEffect(() => {
+    if (!preferenceHydrated) return;
+    const syncResolvedLocale = () => setLocaleState(resolveLocalePreference(localePreference));
+    syncResolvedLocale();
+    if (localePreference === "system") window.addEventListener("languagechange", syncResolvedLocale);
+    try {
+      localStorage.setItem(APP_LOCALE_STORE_KEY, localePreference);
+    } catch {
+      // The active session still uses the selected preference.
+    }
+    return () => window.removeEventListener("languagechange", syncResolvedLocale);
+  }, [localePreference, preferenceHydrated]);
 
   useEffect(() => {
     document.documentElement.lang = locale;
     document.title = translations[locale]["app.title"];
-    try {
-      localStorage.setItem(APP_LOCALE_STORE_KEY, locale);
-    } catch {
-      // The active session still uses the selected locale.
-    }
   }, [locale]);
 
-  const setLocale = useCallback((next: AppLocale) => setLocaleState(next), []);
+  const setLocalePreference = useCallback((next: AppLocalePreference) => setLocalePreferenceState(next), []);
+  const setLocale = useCallback((next: AppLocale) => setLocalePreferenceState(next), []);
   const t = useCallback((key: TranslationKey, values?: Record<string, string | number>) => {
     let message = translations[locale][key] ?? zhCN[key];
     if (values) {
@@ -457,8 +504,9 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     }
     return message;
   }, [locale]);
+  const tx = useCallback((source: string, values?: Record<string, string | number>) => translateWorkspaceText(locale, source, values), [locale]);
 
-  const value = useMemo(() => ({ locale, setLocale, t }), [locale, setLocale, t]);
+  const value = useMemo(() => ({ locale, localePreference, setLocale, setLocalePreference, t, tx }), [locale, localePreference, setLocale, setLocalePreference, t, tx]);
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
 

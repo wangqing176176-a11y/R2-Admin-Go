@@ -33,9 +33,20 @@ const themeInitScript = `
     document.documentElement.classList.toggle("dark", isDark);
     document.documentElement.classList.toggle("r2-apple-font", isAppleSystem);
     const storedLanguage = localStorage.getItem(languageKey);
-    if (["zh-CN", "zh-TW", "en", "ja", "de", "ru"].includes(storedLanguage || "")) {
-      document.documentElement.lang = storedLanguage;
-    }
+    const supportedLanguages = ["zh-CN", "zh-TW", "en", "ja", "de", "ru"];
+    const detectSystemLanguage = () => {
+      const languages = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language];
+      for (const language of languages) {
+        const normalized = String(language || "").toLowerCase();
+        if (normalized.startsWith("zh")) return /(?:^|[-_])(tw|hk|mo|hant)(?:$|[-_])/.test(normalized) ? "zh-TW" : "zh-CN";
+        if (normalized.startsWith("ja")) return "ja";
+        if (normalized.startsWith("de")) return "de";
+        if (normalized.startsWith("ru")) return "ru";
+        if (normalized.startsWith("en")) return "en";
+      }
+      return "en";
+    };
+    document.documentElement.lang = supportedLanguages.includes(storedLanguage || "") ? storedLanguage : detectSystemLanguage();
     const themeMeta = document.querySelector('meta[name="theme-color"]');
     if (themeMeta) themeMeta.setAttribute("content", isDark ? "#111827" : "#f9fafb");
   } catch {}
