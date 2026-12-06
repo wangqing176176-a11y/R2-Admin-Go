@@ -1,0 +1,71 @@
+.stack {
+  position: fixed;
+  z-index: 9999;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  left: 20px;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-start;
+  width: max-content;
+  max-width: min(560px, calc(100vw - 40px));
+  pointer-events: none;
+}
+
+.slot {
+  display: grid;
+  grid-template-rows: 0fr;
+  width: 100%;
+  transition: grid-template-rows 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.open {
+  grid-template-rows: 1fr;
+}
+
+.clip {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.open .clip {
+  overflow: visible;
+}
+
+.space {
+  padding-top: 10px;
+}
+
+.slot .card {
+  flex-wrap: nowrap;
+  width: 100%;
+  min-width: 288px;
+  max-width: 100%;
+  opacity: 0;
+  transform: translate3d(-24px, 0, 0);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease-out;
+  pointer-events: none;
+}
+
+.open .card {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  pointer-events: auto;
+}
+
+@media (max-width: 767px) {
+  .stack {
+    left: 16px;
+    width: calc(100vw - 32px);
+    max-width: calc(100vw - 32px);
+  }
+
+  .slot .card {
+    min-width: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slot, .slot .card {
+    transition: none;
+  }
+}

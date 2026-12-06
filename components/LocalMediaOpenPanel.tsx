@@ -2,6 +2,7 @@
 
 import { Download } from "lucide-react";
 import { getFileIconSrc } from "@/lib/file-icons";
+import { useI18n } from "./I18nProvider";
 
 type LocalMediaOpenPanelProps = {
   name: string;
@@ -33,6 +34,7 @@ const PLAYERS = [
 ] as const;
 
 export default function LocalMediaOpenPanel({ name, url, onDownload }: LocalMediaOpenPanelProps) {
+  const { tx } = useI18n();
   const canOpen = Boolean(url);
 
   return (
@@ -46,9 +48,9 @@ export default function LocalMediaOpenPanel({ name, url, onDownload }: LocalMedi
             className="h-12 w-12 object-contain sm:h-14 sm:w-14"
             draggable={false}
           />
-          <div className="mt-5 text-lg font-normal text-slate-900 dark:text-slate-100">无法预览此文件</div>
+          <div className="mt-5 text-lg font-normal text-slate-900 dark:text-slate-100">{tx("无法预览此文件")}</div>
           <div className="mx-auto mt-3 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">
-            此视频格式不适合网页内播放，使用本地播放器解码更稳定
+            {tx("此视频格式不适合网页内播放，使用本地播放器解码更稳定")}
           </div>
         </div>
 
@@ -60,7 +62,7 @@ export default function LocalMediaOpenPanel({ name, url, onDownload }: LocalMedi
               onClick={() => openWithLocalApp(player.key, url)}
               disabled={!canOpen}
               className="group flex min-w-0 flex-col items-center gap-2.5 rounded-md px-1 py-1 transition disabled:cursor-not-allowed disabled:opacity-50"
-              title={canOpen ? `使用 ${player.label} 打开` : "正在生成打开地址"}
+              title={canOpen ? tx("使用 {player} 打开", { player: player.label }) : tx("正在生成打开地址")}
             >
               <span className="flex h-14 w-14 items-center justify-center rounded-xl bg-white shadow-sm ring-1 ring-slate-200/80 transition group-hover:-translate-y-0.5 group-hover:shadow-md group-hover:ring-blue-200 dark:bg-slate-900 dark:ring-slate-700 dark:group-hover:ring-blue-500/50 sm:h-16 sm:w-16">
                 <img
@@ -78,12 +80,12 @@ export default function LocalMediaOpenPanel({ name, url, onDownload }: LocalMedi
             onClick={() => void onDownload?.()}
             disabled={!onDownload}
             className="group flex min-w-0 flex-col items-center gap-2.5 rounded-md px-1 py-1 transition disabled:cursor-not-allowed disabled:opacity-50"
-            title={onDownload ? "直接下载" : "暂无下载地址"}
+            title={tx(onDownload ? "直接下载" : "暂无下载地址")}
           >
             <span className="flex h-14 w-14 items-center justify-center rounded-xl bg-white shadow-sm ring-1 ring-slate-200/80 transition group-hover:-translate-y-0.5 group-hover:shadow-md group-hover:ring-blue-200 dark:bg-slate-900 dark:ring-slate-700 dark:group-hover:ring-blue-500/50 sm:h-16 sm:w-16">
               <Download className="h-8 w-8 stroke-[1.8] text-blue-600 dark:text-blue-300 sm:h-9 sm:w-9" />
             </span>
-            <span className="max-w-full truncate text-xs font-medium text-slate-600 dark:text-slate-300 sm:text-sm">直接下载</span>
+            <span className="max-w-full truncate text-xs font-medium text-slate-600 dark:text-slate-300 sm:text-sm">{tx("直接下载")}</span>
           </button>
         </div>
       </div>

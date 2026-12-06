@@ -30,6 +30,7 @@ import EditorPresenceMenu from "./EditorPresenceMenu";
 import type { FileEditorParticipant, FileEditorPresenceStatus } from "./useFileEditorPresence";
 import { useResponsivePreviewToolbar } from "./useResponsivePreviewToolbar";
 import { useLoadingTestMode } from "@/lib/loading-test";
+import { useI18n } from "./I18nProvider";
 
 type PdfJsDocument = Awaited<ReturnType<(typeof import("pdfjs-dist/legacy/build/pdf.mjs"))["getDocument"]>["promise"]>;
 type PdfLoadingTask = { destroy: () => Promise<void>; promise: Promise<PdfJsDocument> };
@@ -272,6 +273,7 @@ export default function PdfEditorPanel({ sourceUrl, name, onClose, onSave, onNot
   presenceStatus?: FileEditorPresenceStatus;
   currentUserId?: string;
 }) {
+  const { tx } = useI18n();
   const loadingTestMode = useLoadingTestMode();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -764,7 +766,7 @@ export default function PdfEditorPanel({ sourceUrl, name, onClose, onSave, onNot
   const currentThickness = selectedAnnotation && "thickness" in selectedAnnotation ? selectedAnnotation.thickness : strokeThickness;
   const currentFontSize = inlineTextAnnotation?.type === "text" ? inlineTextAnnotation.fontSize : selectedAnnotation?.type === "text" ? selectedAnnotation.fontSize : fontSize;
   const currentFontFamily = inlineTextAnnotation?.type === "text" ? inlineTextAnnotation.fontFamily : selectedAnnotation?.type === "text" ? selectedAnnotation.fontFamily : fontFamily;
-  const selectedAnnotationDeleteLabel = selectedAnnotation ? annotationDeleteLabels[selectedAnnotation.type] : "删除标注";
+  const selectedAnnotationDeleteLabel = tx(selectedAnnotation ? annotationDeleteLabels[selectedAnnotation.type] : "删除标注");
   const hasToolSettings = Boolean(selectedAnnotation || showsStrokeSettings || configType === "text");
   const showPageActions = !tool || tool === "select";
   const showDeletePage = (!tool || tool === "select") && !selectedAnnotation;
@@ -805,31 +807,31 @@ export default function PdfEditorPanel({ sourceUrl, name, onClose, onSave, onNot
     }
   };
   const toolButtons: Array<{ id: Tool; label: string; icon: React.ReactNode }> = [
-    { id: "select", label: "选择", icon: <MousePointer2 className="h-4 w-4" /> },
-    { id: "highlight", label: "高亮", icon: <Highlighter className="h-4 w-4" /> },
-    { id: "draw", label: "画笔", icon: <Pencil className="h-4 w-4" /> },
-    { id: "rectangle", label: "框线", icon: <Square className="h-4 w-4" /> },
-    { id: "arrow", label: "箭头", icon: <ArrowUpRight className="h-4 w-4" /> },
-    { id: "text", label: "文字", icon: <Type className="h-4 w-4" /> },
-    { id: "note", label: "批注", icon: <MessageSquareText className="h-4 w-4" /> },
+    { id: "select", label: tx("选择"), icon: <MousePointer2 className="h-4 w-4" /> },
+    { id: "highlight", label: tx("高亮"), icon: <Highlighter className="h-4 w-4" /> },
+    { id: "draw", label: tx("画笔"), icon: <Pencil className="h-4 w-4" /> },
+    { id: "rectangle", label: tx("框线"), icon: <Square className="h-4 w-4" /> },
+    { id: "arrow", label: tx("箭头"), icon: <ArrowUpRight className="h-4 w-4" /> },
+    { id: "text", label: tx("文字"), icon: <Type className="h-4 w-4" /> },
+    { id: "note", label: tx("批注"), icon: <MessageSquareText className="h-4 w-4" /> },
   ];
   const renderColorPicker = (alignRight = false) => (
     <PdfEditorPopover
       width={256}
       align={alignRight ? "right" : "left"}
       trigger={({ open, toggle }) => (
-        <button type="button" onClick={toggle} aria-expanded={open} className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-gray-200 bg-white px-2 text-xs hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-950 dark:hover:bg-gray-800" title="选择颜色"><span className="h-5 w-5 rounded-full border border-black/15 shadow-sm" style={{ backgroundColor: currentColor }} /><span>颜色</span></button>
+        <button type="button" onClick={toggle} aria-expanded={open} className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-gray-200 bg-white px-2 text-xs hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-950 dark:hover:bg-gray-800" title={tx("选择颜色")}><span className="h-5 w-5 rounded-full border border-black/15 shadow-sm" style={{ backgroundColor: currentColor }} /><span>{tx("颜色")}</span></button>
       )}
     >
       {(close) => <div className="rounded-lg border border-gray-200 bg-white p-3 shadow-2xl dark:border-gray-700 dark:bg-gray-900">
-        <div className="mb-2 text-sm font-semibold text-gray-800 dark:text-gray-100">自定义颜色</div>
+        <div className="mb-2 text-sm font-semibold text-gray-800 dark:text-gray-100">{tx("自定义颜色")}</div>
         <label className="flex h-10 cursor-pointer items-center gap-2 rounded-md border border-gray-200 bg-gray-50 px-2 hover:border-blue-300 hover:bg-blue-50/50 dark:border-gray-700 dark:bg-gray-800 dark:hover:border-blue-700 dark:hover:bg-blue-950/30">
-          <input type="color" value={currentColor} onChange={(event) => setColor(event.target.value)} className="h-7 w-10 cursor-pointer rounded border-0 bg-transparent p-0 [&::-moz-color-swatch]:rounded [&::-moz-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:rounded [&::-webkit-color-swatch]:border-0" aria-label="打开自定义颜色选择器" />
-          <span className="min-w-0 flex-1 text-xs text-gray-600 dark:text-gray-300">选择任意颜色</span>
+          <input type="color" value={currentColor} onChange={(event) => setColor(event.target.value)} className="h-7 w-10 cursor-pointer rounded border-0 bg-transparent p-0 [&::-moz-color-swatch]:rounded [&::-moz-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:rounded [&::-webkit-color-swatch]:border-0" aria-label={tx("打开自定义颜色选择器")} />
+          <span className="min-w-0 flex-1 text-xs text-gray-600 dark:text-gray-300">{tx("选择任意颜色")}</span>
           <span className="text-[10px] uppercase tabular-nums text-gray-400">{currentColor}</span>
         </label>
-        <div className="mb-2 mt-3 text-sm font-semibold text-gray-800 dark:text-gray-100">标准色</div>
-        <div className="grid grid-cols-6 gap-1.5">{standardColorPresets.map((color) => <button key={color} type="button" onClick={() => { setColor(color); close(); }} className={`h-7 w-7 justify-self-center rounded-sm border transition-transform hover:scale-110 ${currentColor.toLowerCase() === color ? "relative z-10 ring-2 ring-blue-500 ring-offset-1 dark:ring-offset-gray-900" : "border-black/15 dark:border-white/20"}`} style={{ backgroundColor: color }} title={color} aria-label={`选择颜色 ${color}`} />)}</div>
+        <div className="mb-2 mt-3 text-sm font-semibold text-gray-800 dark:text-gray-100">{tx("标准色")}</div>
+        <div className="grid grid-cols-6 gap-1.5">{standardColorPresets.map((color) => <button key={color} type="button" onClick={() => { setColor(color); close(); }} className={`h-7 w-7 justify-self-center rounded-sm border transition-transform hover:scale-110 ${currentColor.toLowerCase() === color ? "relative z-10 ring-2 ring-blue-500 ring-offset-1 dark:ring-offset-gray-900" : "border-black/15 dark:border-white/20"}`} style={{ backgroundColor: color }} title={color} aria-label={tx("选择颜色 {color}", { color })} />)}</div>
       </div>}
     </PdfEditorPopover>
   );
@@ -839,17 +841,17 @@ export default function PdfEditorPanel({ sourceUrl, name, onClose, onSave, onNot
       align={alignRight ? "right" : "left"}
       onOpen={() => setCustomFontSizeInput(String(currentFontSize))}
       trigger={({ open, toggle }) => (
-        <button type="button" onClick={toggle} aria-expanded={open} className="inline-flex h-8 min-w-14 items-center justify-between gap-1 rounded-md border border-gray-200 bg-white px-2 text-[11px] hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-950 dark:hover:bg-gray-800" title="选择字号"><span className="tabular-nums">{currentFontSize}px</span><ChevronDown className={`h-3 w-3 transition-transform ${open ? "rotate-180" : ""}`} /></button>
+        <button type="button" onClick={toggle} aria-expanded={open} className="inline-flex h-8 min-w-14 items-center justify-between gap-1 rounded-md border border-gray-200 bg-white px-2 text-[11px] hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-950 dark:hover:bg-gray-800" title={tx("选择字号")}><span className="tabular-nums">{currentFontSize}px</span><ChevronDown className={`h-3 w-3 transition-transform ${open ? "rotate-180" : ""}`} /></button>
       )}
     >
       {(close) => <div className="rounded-lg border border-gray-200 bg-white p-2 shadow-xl dark:border-gray-700 dark:bg-gray-900">
-        <div className="mb-1.5 px-1 text-[11px] font-medium text-gray-500 dark:text-gray-400">字号</div>
+        <div className="mb-1.5 px-1 text-[11px] font-medium text-gray-500 dark:text-gray-400">{tx("字号")}</div>
         <div className="grid grid-cols-3 gap-1">
-          {fontSizePresets.map((size) => <button key={size} type="button" onClick={() => { setAnnotationFontSize(size); close(); }} className={`h-8 rounded-md text-xs tabular-nums transition-colors ${currentFontSize === size ? "bg-blue-50 font-medium text-blue-700 ring-1 ring-inset ring-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:ring-blue-800" : "text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800"}`} aria-label={`字号 ${size} 像素`}>{size}</button>)}
+          {fontSizePresets.map((size) => <button key={size} type="button" onClick={() => { setAnnotationFontSize(size); close(); }} className={`h-8 rounded-md text-xs tabular-nums transition-colors ${currentFontSize === size ? "bg-blue-50 font-medium text-blue-700 ring-1 ring-inset ring-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:ring-blue-800" : "text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800"}`} aria-label={tx("字号 {size} 像素", { size })}>{size}</button>)}
           <div className="col-span-3 flex h-8 min-w-0 items-stretch overflow-hidden rounded-md border border-gray-200 bg-white focus-within:border-blue-400 dark:border-gray-700 dark:bg-gray-950">
-            <input type="number" min="6" max="200" step="1" value={customFontSizeInput} onChange={(event) => setCustomFontSizeInput(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && applyCustomFontSize()) close(); }} className="min-w-0 flex-1 bg-transparent px-1.5 text-[11px] tabular-nums outline-none" aria-label="自定义字号，范围 6 到 200 像素" />
+            <input type="number" min="6" max="200" step="1" value={customFontSizeInput} onChange={(event) => setCustomFontSizeInput(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && applyCustomFontSize()) close(); }} className="min-w-0 flex-1 bg-transparent px-1.5 text-[11px] tabular-nums outline-none" aria-label={tx("自定义字号，范围 6 到 200 像素")} />
             <span className="inline-flex items-center text-[10px] text-gray-400">px</span>
-            <button type="button" onClick={() => { if (applyCustomFontSize()) close(); }} className="ml-1 border-l border-gray-200 px-1.5 text-[10px] font-medium text-blue-600 hover:bg-blue-50 dark:border-gray-700 dark:text-blue-400 dark:hover:bg-blue-950/50">确定</button>
+            <button type="button" onClick={() => { if (applyCustomFontSize()) close(); }} className="ml-1 border-l border-gray-200 px-1.5 text-[10px] font-medium text-blue-600 hover:bg-blue-50 dark:border-gray-700 dark:text-blue-400 dark:hover:bg-blue-950/50">{tx("确定")}</button>
           </div>
         </div>
       </div>}
@@ -864,15 +866,15 @@ export default function PdfEditorPanel({ sourceUrl, name, onClose, onSave, onNot
     return { left, top, width: Math.max(8, Math.max(...xs) - left), height: Math.max(8, Math.max(...ys) - top) };
   };
   const renderSaveControls = () => onSave ? <div className="inline-flex h-8 shrink-0 items-stretch rounded-md bg-blue-600 text-white shadow-sm">
-    <button type="button" onClick={() => void saveChanges()} disabled={!dirty || savingVisual || loading} className="inline-flex min-w-9 items-center justify-center gap-1 rounded-l-md px-2 text-xs font-medium hover:bg-blue-700 disabled:opacity-40">{savingVisual ? <FadeArc aria-hidden="true" className="h-4 w-4" /> : <Save className="h-4 w-4" />}<span className="hidden sm:inline">{savingVisual ? "保存中" : "保存"}</span></button>
+    <button type="button" onClick={() => void saveChanges()} disabled={!dirty || savingVisual || loading} className="inline-flex min-w-9 items-center justify-center gap-1 rounded-l-md px-2 text-xs font-medium hover:bg-blue-700 disabled:opacity-40">{savingVisual ? <FadeArc aria-hidden="true" className="h-4 w-4" /> : <Save className="h-4 w-4" />}<span className="hidden sm:inline">{tx(savingVisual ? "保存中" : "保存")}</span></button>
     <PdfEditorPopover
       width={144}
       align="right"
       trigger={({ open, toggle }) => (
-        <button type="button" onClick={toggle} disabled={savingVisual || loading} aria-expanded={open} className="inline-flex h-8 w-8 items-center justify-center rounded-r-md border-l border-white/25 hover:bg-blue-700 disabled:opacity-40" title="更多保存操作" aria-label="更多保存操作"><ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`} /></button>
+        <button type="button" onClick={toggle} disabled={savingVisual || loading} aria-expanded={open} className="inline-flex h-8 w-8 items-center justify-center rounded-r-md border-l border-white/25 hover:bg-blue-700 disabled:opacity-40" title={tx("更多保存操作")} aria-label={tx("更多保存操作")}><ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`} /></button>
       )}
     >
-      {(close) => <div className="rounded-lg border border-gray-200 bg-white p-1.5 text-gray-700 shadow-xl dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200"><button type="button" onClick={() => { void downloadCopy(); close(); }} disabled={savingVisual || loading} className="flex h-9 w-full items-center gap-2 rounded-md px-2 text-xs hover:bg-gray-100 disabled:opacity-40 dark:hover:bg-gray-800"><Download className="h-4 w-4" />另存为</button></div>}
+      {(close) => <div className="rounded-lg border border-gray-200 bg-white p-1.5 text-gray-700 shadow-xl dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200"><button type="button" onClick={() => { void downloadCopy(); close(); }} disabled={savingVisual || loading} className="flex h-9 w-full items-center gap-2 rounded-md px-2 text-xs hover:bg-gray-100 disabled:opacity-40 dark:hover:bg-gray-800"><Download className="h-4 w-4" />{tx("另存为")}</button></div>}
     </PdfEditorPopover>
   </div> : null;
   const undoLastAnnotation = () => {
@@ -890,9 +892,9 @@ export default function PdfEditorPanel({ sourceUrl, name, onClose, onSave, onNot
       danger: false,
       run: () => chooseTool(item.id),
     })),
-    { id: "undo", label: "撤销", icon: <Undo2 className="h-4 w-4" />, active: false, disabled: !annotations.length, danger: false, run: undoLastAnnotation },
-    ...(showPageActions ? [{ id: "rotate", label: "旋转", icon: <RotateCw className="h-4 w-4" />, active: false, disabled: false, danger: false, run: () => setPageRotations((current) => ({ ...current, [pageNumber]: ((current[pageNumber] ?? 0) + 90) % 360 })) }] : []),
-    ...(showDeletePage ? [{ id: "delete-page", label: "删页", icon: <Trash2 className="h-4 w-4" />, active: false, disabled: false, danger: true, run: deleteCurrentPage }] : []),
+    { id: "undo", label: tx("撤销"), icon: <Undo2 className="h-4 w-4" />, active: false, disabled: !annotations.length, danger: false, run: undoLastAnnotation },
+    ...(showPageActions ? [{ id: "rotate", label: tx("旋转"), icon: <RotateCw className="h-4 w-4" />, active: false, disabled: false, danger: false, run: () => setPageRotations((current) => ({ ...current, [pageNumber]: ((current[pageNumber] ?? 0) + 90) % 360 })) }] : []),
+    ...(showDeletePage ? [{ id: "delete-page", label: tx("删页"), icon: <Trash2 className="h-4 w-4" />, active: false, disabled: false, danger: true, run: deleteCurrentPage }] : []),
   ];
   const { measureRef: mobilePdfToolbarMeasureRef, visibleCount: mobilePdfVisibleCount } = useResponsivePreviewToolbar({
     fixedWidths: [36, 104, ...(onSave ? [68] : [])],
@@ -906,12 +908,12 @@ export default function PdfEditorPanel({ sourceUrl, name, onClose, onSave, onNot
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-md border border-gray-200 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-950">
       <div ref={mobilePdfToolbarMeasureRef} className="relative z-40 flex h-12 shrink-0 items-center gap-0.5 border-b border-gray-200 bg-gray-50 px-1 py-1 text-gray-600 md:hidden dark:border-gray-800 dark:bg-gray-900 dark:text-gray-300">
-        <button type="button" onClick={closeEditor} className="inline-flex h-10 w-9 shrink-0 flex-col items-center justify-center gap-0.5 rounded-md text-[8px] leading-none hover:bg-gray-100 dark:hover:bg-gray-800" title="退出 PDF 编辑"><LogOut className="h-4 w-4 -scale-x-100" /><span>退出</span></button>
+        <button type="button" onClick={closeEditor} className="inline-flex h-10 w-9 shrink-0 flex-col items-center justify-center gap-0.5 rounded-md text-[8px] leading-none hover:bg-gray-100 dark:hover:bg-gray-800" title={tx("退出 PDF 编辑")}><LogOut className="h-4 w-4 -scale-x-100" /><span>{tx("退出")}</span></button>
         {mobilePdfEditorActions.slice(0, mobilePdfVisibleCount).map((action) => <button key={action.id} type="button" onClick={action.run} disabled={action.disabled} className={`inline-flex h-10 w-9 shrink-0 flex-col items-center justify-center gap-0.5 rounded-md text-[8px] leading-none disabled:opacity-35 ${action.danger ? "text-red-600 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/50" : action.active ? "bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300" : "hover:bg-gray-100 dark:hover:bg-gray-800"}`} title={action.label} aria-label={action.label}>{action.icon}<span>{action.label}</span></button>)}
         {mobilePdfOverflowActions.length ? <PdfEditorPopover
           width={208}
           align="right"
-          trigger={({ open, toggle }) => <button type="button" onClick={toggle} aria-expanded={open} className={`inline-flex h-10 w-10 shrink-0 flex-col items-center justify-center gap-0.5 rounded-md text-[8px] leading-none ${open ? "bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300" : "hover:bg-gray-100 dark:hover:bg-gray-800"}`}><MoreHorizontal className="h-4 w-4" /><span>更多</span></button>}
+          trigger={({ open, toggle }) => <button type="button" onClick={toggle} aria-expanded={open} className={`inline-flex h-10 w-10 shrink-0 flex-col items-center justify-center gap-0.5 rounded-md text-[8px] leading-none ${open ? "bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300" : "hover:bg-gray-100 dark:hover:bg-gray-800"}`}><MoreHorizontal className="h-4 w-4" /><span>{tx("更多")}</span></button>}
         >
           {(close) => <div className="rounded-lg border border-gray-200 bg-white p-1.5 text-gray-700 shadow-xl dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
             <div className="grid grid-cols-2 gap-1">{mobilePdfOverflowActions.map((action) => <button key={action.id} type="button" disabled={action.disabled} onClick={() => { action.run(); close(); }} className={`flex h-9 items-center gap-2 rounded-md px-2 text-xs disabled:opacity-35 ${action.danger ? "text-red-600 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/50" : action.active ? "bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300" : "hover:bg-gray-100 dark:hover:bg-gray-800"}`}>{action.icon}{action.label}</button>)}</div>
@@ -923,38 +925,38 @@ export default function PdfEditorPanel({ sourceUrl, name, onClose, onSave, onNot
         </div>
       </div>
       <div className="relative z-40 hidden h-12 shrink-0 items-center gap-0.5 border-b border-gray-200 bg-gray-50 px-2 py-1 text-gray-600 md:flex dark:border-gray-800 dark:bg-gray-900 dark:text-gray-300">
-        <button type="button" onClick={closeEditor} className="mr-0.5 inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-md px-2 text-xs hover:bg-gray-100 dark:hover:bg-gray-800" title="退出 PDF 编辑"><LogOut className="h-4 w-4 -scale-x-100" /><span>退出编辑</span></button>
+        <button type="button" onClick={closeEditor} className="mr-0.5 inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-md px-2 text-xs hover:bg-gray-100 dark:hover:bg-gray-800" title={tx("退出 PDF 编辑")}><LogOut className="h-4 w-4 -scale-x-100" /><span>{tx("退出编辑")}</span></button>
         <span className="mx-1 h-5 w-px shrink-0 bg-gray-200 dark:bg-gray-700" aria-hidden="true" />
-        <div className="flex shrink-0 items-center gap-0.5" role="toolbar" aria-label="PDF 标注工具">
-          {toolButtons.filter((item) => item.id !== "note").map((item) => <button key={item.id} type="button" onClick={() => chooseTool(item.id)} className={`inline-flex h-10 w-8 shrink-0 flex-col items-center justify-center gap-0.5 rounded-md text-[8px] leading-none md:h-8 md:flex-row md:text-xs lg:w-auto lg:gap-1.5 lg:px-2 ${tool === item.id ? "bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300" : "hover:bg-gray-100 dark:hover:bg-gray-800"}`} title={`${item.label}${tool === item.id ? "（再次点击退出）" : ""}`} aria-label={item.label}>{item.icon}<span className="md:hidden">{item.label}</span><span className="hidden lg:inline">{item.label}</span></button>)}
+        <div className="flex shrink-0 items-center gap-0.5" role="toolbar" aria-label={tx("PDF 标注工具")}>
+          {toolButtons.filter((item) => item.id !== "note").map((item) => <button key={item.id} type="button" onClick={() => chooseTool(item.id)} className={`inline-flex h-10 w-8 shrink-0 flex-col items-center justify-center gap-0.5 rounded-md text-[8px] leading-none md:h-8 md:flex-row md:text-xs lg:w-auto lg:gap-1.5 lg:px-2 ${tool === item.id ? "bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300" : "hover:bg-gray-100 dark:hover:bg-gray-800"}`} title={`${item.label}${tool === item.id ? tx("（再次点击退出）") : ""}`} aria-label={item.label}>{item.icon}<span className="md:hidden">{item.label}</span><span className="hidden lg:inline">{item.label}</span></button>)}
           {hasToolSettings ? <div className="order-3 hidden min-w-0 items-center gap-1.5 md:flex">
-            {selectedAnnotation ? <button type="button" onClick={deleteSelectedAnnotation} className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-xs text-red-600 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/50" title={`${selectedAnnotationDeleteLabel}（也可按退格键或 Delete 键）`}><Trash2 className="h-4 w-4" /><span>{selectedAnnotationDeleteLabel}</span></button> : null}
+            {selectedAnnotation ? <button type="button" onClick={deleteSelectedAnnotation} className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-xs text-red-600 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/50" title={tx("{action}（也可按退格键或 Delete 键）", { action: selectedAnnotationDeleteLabel })}><Trash2 className="h-4 w-4" /><span>{selectedAnnotationDeleteLabel}</span></button> : null}
             {showsStrokeSettings ? renderColorPicker(true) : null}
-            {showsThickness ? <div className="inline-flex h-8 shrink-0 items-center rounded-md border border-gray-200 bg-white p-0.5 dark:border-gray-700 dark:bg-gray-950" aria-label="线条粗细">{thicknessPresets.map((item) => <button key={item.value} type="button" onClick={() => setThickness(item.value)} className={`inline-flex h-7 w-8 items-center justify-center rounded ${currentThickness === item.value ? "bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300" : "text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"}`} title={`${item.label}线`} aria-label={`${item.label}线`}><span className="block w-4 rounded-full bg-current" style={{ height: item.value }} /></button>)}</div> : null}
-            {configType === "text" ? <>{renderFontSizePicker()}<select value={currentFontFamily} onChange={(event) => setAnnotationFontFamily(event.target.value as FontFamily)} className="hidden h-8 shrink-0 rounded-md border border-gray-200 bg-white px-2 text-[11px] outline-none 2xl:block dark:border-gray-700 dark:bg-gray-950"><option value="sans">无衬线</option><option value="serif">衬线</option><option value="mono">等宽</option></select></> : null}
+            {showsThickness ? <div className="inline-flex h-8 shrink-0 items-center rounded-md border border-gray-200 bg-white p-0.5 dark:border-gray-700 dark:bg-gray-950" aria-label={tx("线条粗细")}>{thicknessPresets.map((item) => <button key={item.value} type="button" onClick={() => setThickness(item.value)} className={`inline-flex h-7 w-8 items-center justify-center rounded ${currentThickness === item.value ? "bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300" : "text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"}`} title={tx("{size}线", { size: tx(item.label) })} aria-label={tx("{size}线", { size: tx(item.label) })}><span className="block w-4 rounded-full bg-current" style={{ height: item.value }} /></button>)}</div> : null}
+            {configType === "text" ? <>{renderFontSizePicker()}<select value={currentFontFamily} onChange={(event) => setAnnotationFontFamily(event.target.value as FontFamily)} className="hidden h-8 shrink-0 rounded-md border border-gray-200 bg-white px-2 text-[11px] outline-none 2xl:block dark:border-gray-700 dark:bg-gray-950"><option value="sans">{tx("无衬线")}</option><option value="serif">{tx("衬线")}</option><option value="mono">{tx("等宽")}</option></select></> : null}
           </div> : null}
-          {toolButtons.filter((item) => item.id === "note").map((item) => <button key={item.id} type="button" onClick={() => chooseTool(item.id)} className={`order-1 inline-flex h-10 w-8 shrink-0 flex-col items-center justify-center gap-0.5 rounded-md text-[8px] leading-none md:h-8 md:flex-row md:text-xs lg:w-auto lg:gap-1.5 lg:px-2 ${tool === item.id ? "bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300" : "hover:bg-gray-100 dark:hover:bg-gray-800"}`} title={`${item.label}${tool === item.id ? "（再次点击退出）" : ""}`} aria-label={item.label}>{item.icon}<span className="md:hidden">{item.label}</span><span className="hidden lg:inline">{item.label}</span></button>)}
+          {toolButtons.filter((item) => item.id === "note").map((item) => <button key={item.id} type="button" onClick={() => chooseTool(item.id)} className={`order-1 inline-flex h-10 w-8 shrink-0 flex-col items-center justify-center gap-0.5 rounded-md text-[8px] leading-none md:h-8 md:flex-row md:text-xs lg:w-auto lg:gap-1.5 lg:px-2 ${tool === item.id ? "bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300" : "hover:bg-gray-100 dark:hover:bg-gray-800"}`} title={`${item.label}${tool === item.id ? tx("（再次点击退出）") : ""}`} aria-label={item.label}>{item.icon}<span className="md:hidden">{item.label}</span><span className="hidden lg:inline">{item.label}</span></button>)}
           {hasToolSettings ? <span className="order-2 mx-1 hidden h-5 w-px shrink-0 bg-gray-200 md:block dark:bg-gray-700" aria-hidden="true" /> : null}
         </div>
         <div className="hidden min-w-0 flex-1 items-center justify-end gap-1.5 md:flex">
-          <button type="button" onClick={() => { const last = annotations[annotations.length - 1]; setAnnotations((current) => current.slice(0, -1)); if (last?.id === selectedAnnotationId) setSelectedAnnotationId(null); }} disabled={!annotations.length} className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-xs hover:bg-gray-100 disabled:opacity-35 dark:hover:bg-gray-800" title="撤销上一个标注"><Undo2 className="h-4 w-4" /><span>撤销</span></button>
-          {showPageActions ? <button type="button" onClick={() => setPageRotations((current) => ({ ...current, [pageNumber]: ((current[pageNumber] ?? 0) + 90) % 360 }))} className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-xs hover:bg-gray-100 dark:hover:bg-gray-800"><RotateCw className="h-4 w-4" /><span>旋转</span></button> : null}
-          {showDeletePage ? <button type="button" onClick={deleteCurrentPage} className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-xs text-red-600 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/50"><Trash2 className="h-4 w-4" /><span>删除页面</span></button> : null}
+          <button type="button" onClick={() => { const last = annotations[annotations.length - 1]; setAnnotations((current) => current.slice(0, -1)); if (last?.id === selectedAnnotationId) setSelectedAnnotationId(null); }} disabled={!annotations.length} className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-xs hover:bg-gray-100 disabled:opacity-35 dark:hover:bg-gray-800" title={tx("撤销上一个标注")}><Undo2 className="h-4 w-4" /><span>{tx("撤销")}</span></button>
+          {showPageActions ? <button type="button" onClick={() => setPageRotations((current) => ({ ...current, [pageNumber]: ((current[pageNumber] ?? 0) + 90) % 360 }))} className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-xs hover:bg-gray-100 dark:hover:bg-gray-800"><RotateCw className="h-4 w-4" /><span>{tx("旋转")}</span></button> : null}
+          {showDeletePage ? <button type="button" onClick={deleteCurrentPage} className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-xs text-red-600 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/50"><Trash2 className="h-4 w-4" /><span>{tx("删除页面")}</span></button> : null}
         </div>
         <EditorPresenceMenu editors={presenceEditors} status={presenceStatus} currentUserId={currentUserId} className="ml-1.5" />
         <div className="ml-1">{renderSaveControls()}</div>
       </div>
       {hasToolSettings ? <div className="relative z-30 flex h-11 shrink-0 items-center gap-1.5 border-b border-gray-200 bg-white px-2 md:hidden dark:border-gray-800 dark:bg-gray-900">
-        {selectedAnnotation ? <button type="button" onClick={deleteSelectedAnnotation} className="inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-md px-2 text-xs text-red-600 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/50" title={`${selectedAnnotationDeleteLabel}（也可按退格键或 Delete 键）`}><Trash2 className="h-4 w-4" /><span>{selectedAnnotationDeleteLabel}</span></button> : null}
+        {selectedAnnotation ? <button type="button" onClick={deleteSelectedAnnotation} className="inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-md px-2 text-xs text-red-600 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/50" title={tx("{action}（也可按退格键或 Delete 键）", { action: selectedAnnotationDeleteLabel })}><Trash2 className="h-4 w-4" /><span>{selectedAnnotationDeleteLabel}</span></button> : null}
         <span className="min-w-0 flex-1" />
         {showsStrokeSettings ? renderColorPicker(true) : null}
-        {showsThickness ? <div className="inline-flex h-8 shrink-0 items-center rounded-md border border-gray-200 bg-white p-0.5 dark:border-gray-700 dark:bg-gray-950">{thicknessPresets.map((item) => <button key={item.value} type="button" onClick={() => setThickness(item.value)} className={`inline-flex h-7 w-7 items-center justify-center rounded ${currentThickness === item.value ? "bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300" : "text-gray-500 dark:text-gray-400"}`} title={`${item.label}线`}><span className="w-4 rounded-full bg-current" style={{ height: item.value }} /></button>)}</div> : null}
+        {showsThickness ? <div className="inline-flex h-8 shrink-0 items-center rounded-md border border-gray-200 bg-white p-0.5 dark:border-gray-700 dark:bg-gray-950">{thicknessPresets.map((item) => <button key={item.value} type="button" onClick={() => setThickness(item.value)} className={`inline-flex h-7 w-7 items-center justify-center rounded ${currentThickness === item.value ? "bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300" : "text-gray-500 dark:text-gray-400"}`} title={tx("{size}线", { size: tx(item.label) })}><span className="w-4 rounded-full bg-current" style={{ height: item.value }} /></button>)}</div> : null}
         {configType === "text" ? renderFontSizePicker(true) : null}
       </div> : null}
 
       <div ref={stageRef} className="relative min-h-0 flex-1 overflow-auto bg-gray-100 p-2 sm:p-4 dark:bg-gray-950">
-        {loading ? <LoadingState variant="preview" label="正在打开 PDF 编辑器…" className="absolute inset-0 z-20 bg-gray-100 dark:bg-gray-950" /> : null}
-        {error ? <div role="alert" className="absolute inset-0 z-20 flex items-center justify-center p-6 text-center text-sm text-red-600 dark:text-red-300">{error}</div> : null}
+        {loading ? <LoadingState variant="preview" label={tx("正在打开 PDF 编辑器…")} className="absolute inset-0 z-20 bg-gray-100 dark:bg-gray-950" /> : null}
+        {error ? <div role="alert" className="absolute inset-0 z-20 flex items-center justify-center p-6 text-center text-sm text-red-600 dark:text-red-300">{tx(error)}</div> : null}
         {!error && pdfDocument ? <div className={`relative mx-auto select-none bg-white shadow-xl ${viewport ? "" : "invisible"}`} style={{ width: viewport?.width ?? 1, height: viewport?.height ?? 1 }}><canvas ref={canvasRef} className="block" />{viewport ? <div className={`absolute inset-0 touch-none ${!tool || tool === "select" ? "cursor-default" : tool === "text" || tool === "note" ? "cursor-text" : "cursor-crosshair"}`} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={finishPointer} onPointerCancel={finishPointer}>
           <svg className="pointer-events-none absolute inset-0 h-full w-full overflow-visible" aria-hidden="true">
             {annotationLayer.map((annotation) => {
@@ -993,8 +995,8 @@ export default function PdfEditorPanel({ sourceUrl, name, onClose, onSave, onNot
               ref={inlineTextInputRef}
               value={inlineTextEditor.value}
               rows={isNote ? 3 : 1}
-              placeholder={isNote ? "输入批注" : "输入文字"}
-              aria-label={isNote ? "在 PDF 页面输入批注" : "在 PDF 页面输入文字"}
+              placeholder={tx(isNote ? "输入批注" : "输入文字")}
+              aria-label={tx(isNote ? "在 PDF 页面输入批注" : "在 PDF 页面输入文字")}
               onPointerDown={(event) => {
                 event.stopPropagation();
                 event.currentTarget.focus({ preventScroll: true });
@@ -1037,24 +1039,24 @@ export default function PdfEditorPanel({ sourceUrl, name, onClose, onSave, onNot
       </div>
 
       <div className="grid h-9 shrink-0 grid-cols-[1fr_auto_1fr] items-center border-t border-gray-200 bg-white px-1.5 text-xs text-gray-600 sm:px-2.5 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-300">
-        <span className={`justify-self-start whitespace-nowrap text-[10px] sm:text-[11px] ${dirty ? "font-medium text-blue-600 dark:text-blue-400" : "text-gray-400 dark:text-gray-500"}`}><span className="sm:hidden">{dirty ? "未保存" : "已保存"}</span><span className="hidden sm:inline">{dirty ? "有未保存修改" : "已保存"}</span></span>
+        <span className={`justify-self-start whitespace-nowrap text-[10px] sm:text-[11px] ${dirty ? "font-medium text-blue-600 dark:text-blue-400" : "text-gray-400 dark:text-gray-500"}`}><span className="sm:hidden">{tx(dirty ? "未保存" : "已保存")}</span><span className="hidden sm:inline">{tx(dirty ? "有未保存修改" : "已保存")}</span></span>
         <div className="flex items-center justify-center gap-0.5 sm:gap-2">
-          <button type="button" onClick={() => goRelative(-1)} disabled={visiblePages.indexOf(pageNumber) <= 0} className="inline-flex h-7 w-7 items-center justify-center rounded-md hover:bg-gray-100 disabled:opacity-30 dark:hover:bg-gray-800" title="上一页"><ChevronLeft className="h-4 w-4" /></button>
-          <span className="whitespace-nowrap">第 {visiblePages.indexOf(pageNumber) + 1} / {visiblePages.length || 1} 页<span className="hidden sm:inline">{deletedPages.size ? ` · 已删除 ${deletedPages.size} 页` : ""}</span></span>
-          <button type="button" onClick={() => goRelative(1)} disabled={visiblePages.indexOf(pageNumber) >= visiblePages.length - 1} className="inline-flex h-7 w-7 items-center justify-center rounded-md hover:bg-gray-100 disabled:opacity-30 dark:hover:bg-gray-800" title="下一页"><ChevronRight className="h-4 w-4" /></button>
+          <button type="button" onClick={() => goRelative(-1)} disabled={visiblePages.indexOf(pageNumber) <= 0} className="inline-flex h-7 w-7 items-center justify-center rounded-md hover:bg-gray-100 disabled:opacity-30 dark:hover:bg-gray-800" title={tx("上一页")}><ChevronLeft className="h-4 w-4" /></button>
+          <span className="whitespace-nowrap">{tx("第 {current} / {total} 页", { current: visiblePages.indexOf(pageNumber) + 1, total: visiblePages.length || 1 })}<span className="hidden sm:inline">{deletedPages.size ? tx(" · 已删除 {count} 页", { count: deletedPages.size }) : ""}</span></span>
+          <button type="button" onClick={() => goRelative(1)} disabled={visiblePages.indexOf(pageNumber) >= visiblePages.length - 1} className="inline-flex h-7 w-7 items-center justify-center rounded-md hover:bg-gray-100 disabled:opacity-30 dark:hover:bg-gray-800" title={tx("下一页")}><ChevronRight className="h-4 w-4" /></button>
         </div>
-        <div className="inline-flex h-7 justify-self-end items-center gap-0.5" aria-label="页面缩放">
-          <button type="button" onClick={() => setZoomPercent(zoom * 100 - 10)} className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-gray-500 hover:bg-gray-100 disabled:opacity-30 dark:text-gray-400 dark:hover:bg-gray-800" disabled={zoom <= 0.25} title="缩小"><ZoomOut className="h-3.5 w-3.5" /></button>
-          <input type="range" min="25" max="400" step="5" value={Math.round(zoom * 100)} onChange={(event) => setZoomPercent(Number(event.target.value))} className="h-1 w-12 cursor-pointer appearance-none rounded-full bg-gray-300 outline-none sm:w-20 lg:w-28 dark:bg-gray-600 [&::-moz-range-thumb]:h-3.5 [&::-moz-range-thumb]:w-3.5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-blue-600 [&::-webkit-slider-thumb]:h-3.5 [&::-webkit-slider-thumb]:w-3.5 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-blue-600" aria-label="缩放比例" />
-          <button type="button" onClick={() => setZoomPercent(zoom * 100 + 10)} className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-gray-500 hover:bg-gray-100 disabled:opacity-30 dark:text-gray-400 dark:hover:bg-gray-800" disabled={zoom >= 4} title="放大"><ZoomIn className="h-3.5 w-3.5" /></button>
+        <div className="inline-flex h-7 justify-self-end items-center gap-0.5" aria-label={tx("页面缩放")}>
+          <button type="button" onClick={() => setZoomPercent(zoom * 100 - 10)} className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-gray-500 hover:bg-gray-100 disabled:opacity-30 dark:text-gray-400 dark:hover:bg-gray-800" disabled={zoom <= 0.25} title={tx("缩小")}><ZoomOut className="h-3.5 w-3.5" /></button>
+          <input type="range" min="25" max="400" step="5" value={Math.round(zoom * 100)} onChange={(event) => setZoomPercent(Number(event.target.value))} className="h-1 w-12 cursor-pointer appearance-none rounded-full bg-gray-300 outline-none sm:w-20 lg:w-28 dark:bg-gray-600 [&::-moz-range-thumb]:h-3.5 [&::-moz-range-thumb]:w-3.5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-blue-600 [&::-webkit-slider-thumb]:h-3.5 [&::-webkit-slider-thumb]:w-3.5 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-blue-600" aria-label={tx("缩放比例")} />
+          <button type="button" onClick={() => setZoomPercent(zoom * 100 + 10)} className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-gray-500 hover:bg-gray-100 disabled:opacity-30 dark:text-gray-400 dark:hover:bg-gray-800" disabled={zoom >= 4} title={tx("放大")}><ZoomIn className="h-3.5 w-3.5" /></button>
           <details className="group relative shrink-0">
-            <summary className="inline-flex h-7 min-w-12 cursor-pointer list-none items-center justify-end gap-0.5 rounded px-1 text-[11px] font-medium tabular-nums hover:bg-gray-100 [&::-webkit-details-marker]:hidden dark:hover:bg-gray-800" title="输入或选择缩放比例"><span>{Math.round(zoom * 100)}%</span><ChevronDown className="h-3 w-3 transition-transform group-open:rotate-180" /></summary>
+            <summary className="inline-flex h-7 min-w-12 cursor-pointer list-none items-center justify-end gap-0.5 rounded px-1 text-[11px] font-medium tabular-nums hover:bg-gray-100 [&::-webkit-details-marker]:hidden dark:hover:bg-gray-800" title={tx("输入或选择缩放比例")}><span>{Math.round(zoom * 100)}%</span><ChevronDown className="h-3 w-3 transition-transform group-open:rotate-180" /></summary>
             <div className="absolute bottom-9 right-0 z-[90] w-56 rounded-lg border border-gray-200 bg-white p-3 shadow-xl dark:border-gray-700 dark:bg-gray-900">
-              <div className="mb-2 text-xs font-medium text-gray-700 dark:text-gray-200">缩放比例</div>
+              <div className="mb-2 text-xs font-medium text-gray-700 dark:text-gray-200">{tx("缩放比例")}</div>
               <div className="flex h-8 items-stretch rounded-md border border-gray-200 bg-white focus-within:border-blue-400 dark:border-gray-700 dark:bg-gray-950">
-                <input type="number" min="25" max="400" step="1" value={zoomInput} onChange={(event) => setZoomInput(event.target.value)} onBlur={commitZoomInput} onKeyDown={(event) => { if (event.key === "Enter") { commitZoomInput(); (event.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open"); } }} className="min-w-0 flex-1 bg-transparent px-2 text-xs tabular-nums outline-none" aria-label="手动输入缩放百分比" />
+                <input type="number" min="25" max="400" step="1" value={zoomInput} onChange={(event) => setZoomInput(event.target.value)} onBlur={commitZoomInput} onKeyDown={(event) => { if (event.key === "Enter") { commitZoomInput(); (event.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open"); } }} className="min-w-0 flex-1 bg-transparent px-2 text-xs tabular-nums outline-none" aria-label={tx("手动输入缩放百分比")} />
                 <span className="inline-flex items-center border-l border-gray-200 px-2 text-xs text-gray-400 dark:border-gray-700">%</span>
-                <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={(event) => { commitZoomInput(); (event.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open"); }} className="border-l border-gray-200 px-2 text-xs font-medium text-blue-600 hover:bg-blue-50 dark:border-gray-700 dark:text-blue-400 dark:hover:bg-blue-950/50">应用</button>
+                <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={(event) => { commitZoomInput(); (event.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open"); }} className="border-l border-gray-200 px-2 text-xs font-medium text-blue-600 hover:bg-blue-50 dark:border-gray-700 dark:text-blue-400 dark:hover:bg-blue-950/50">{tx("应用")}</button>
               </div>
               <div className="mt-2 grid grid-cols-3 gap-1">
                 {[50, 75, 100, 125, 150, 200].map((value) => <button key={value} type="button" onMouseDown={(event) => event.preventDefault()} onClick={(event) => { setZoomPercent(value); (event.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open"); }} className={`h-7 rounded text-[11px] tabular-nums ${Math.round(zoom * 100) === value ? "bg-blue-50 font-medium text-blue-700 dark:bg-blue-950/60 dark:text-blue-300" : "bg-gray-50 text-gray-600 hover:bg-gray-100 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"}`}>{value}%</button>)}
@@ -1063,7 +1065,7 @@ export default function PdfEditorPanel({ sourceUrl, name, onClose, onSave, onNot
           </details>
         </div>
       </div>
-      <Modal open={closeConfirmOpen} title="退出 PDF 编辑" onClose={() => setCloseConfirmOpen(false)} closeOnBackdropClick zIndex={520} panelClassName="max-w-md" footer={<div className="flex justify-end gap-2"><button type="button" onClick={() => setCloseConfirmOpen(false)} className="inline-flex h-9 items-center justify-center rounded-lg border border-gray-200 bg-white px-4 text-sm text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800">继续编辑</button><button type="button" onClick={() => { setCloseConfirmOpen(false); onDirtyChange?.(false); onClose(); }} className="inline-flex h-9 items-center justify-center rounded-lg bg-red-600 px-4 text-sm font-medium text-white hover:bg-red-700">放弃修改并退出</button></div>}><div className="py-1"><p className="text-sm font-medium text-gray-900 dark:text-gray-100">当前修改还没有保存</p><p className="mt-1 text-sm leading-6 text-gray-500 dark:text-gray-400">退出后，本次添加的标注和页面调整都会丢失。</p></div></Modal>
+      <Modal open={closeConfirmOpen} title={tx("退出 PDF 编辑")} onClose={() => setCloseConfirmOpen(false)} closeOnBackdropClick zIndex={520} panelClassName="max-w-md" footer={<div className="flex justify-end gap-2"><button type="button" onClick={() => setCloseConfirmOpen(false)} className="inline-flex h-9 items-center justify-center rounded-lg border border-gray-200 bg-white px-4 text-sm text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800">{tx("继续编辑")}</button><button type="button" onClick={() => { setCloseConfirmOpen(false); onDirtyChange?.(false); onClose(); }} className="inline-flex h-9 items-center justify-center rounded-lg bg-red-600 px-4 text-sm font-medium text-white hover:bg-red-700">{tx("放弃修改并退出")}</button></div>}><div className="py-1"><p className="text-sm font-medium text-gray-900 dark:text-gray-100">{tx("当前修改还没有保存")}</p><p className="mt-1 text-sm leading-6 text-gray-500 dark:text-gray-400">{tx("退出后，本次添加的标注和页面调整都会丢失。")}</p></div></Modal>
     </div>
   );
 }

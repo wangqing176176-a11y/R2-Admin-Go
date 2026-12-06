@@ -42,6 +42,7 @@ import FadeArc from "./loading-ui/FadeArc";
 import CodeEditor, { CODE_LANGUAGE_OPTIONS, detectCodeLanguage, type CodeEditorHandle, type CodeLanguageId } from "./CodeEditor";
 import EditorPresenceMenu from "./EditorPresenceMenu";
 import SlidingTabList from "./SlidingTabList";
+import { useI18n } from "./I18nProvider";
 import type { FileEditorParticipant, FileEditorPresenceStatus } from "./useFileEditorPresence";
 import styles from "./TextPreviewPanel.module.css";
 import { useLoadingTestMode } from "@/lib/loading-test";
@@ -305,6 +306,7 @@ const highlightLine = (line: string, ext: string): HighlightToken[] => {
 };
 
 function CodeBlock({ code, language }: { code: string; language?: string }) {
+  const { tx } = useI18n();
   const [copied, setCopied] = useState(false);
   const languageKey = (language ?? "").toLocaleLowerCase();
   const canHighlight = /^(js|jsx|ts|tsx|css|scss|less|sql|sh|bash|zsh|bat|cmd|html|htm|xml|vue|svelte|yaml|yml|toml|ini|conf|config|properties|env)$/.test(languageKey);
@@ -323,9 +325,9 @@ function CodeBlock({ code, language }: { code: string; language?: string }) {
     <div className="my-4 overflow-hidden rounded-lg border border-slate-700/80 bg-slate-950 text-slate-100 shadow-sm dark:border-slate-700">
       <div className="flex h-8 items-center justify-between border-b border-white/10 bg-slate-900 px-3 text-[11px] text-slate-400">
         <span className="font-mono">{language || "code"}</span>
-        <button type="button" onClick={() => void handleCopy()} className="group/copy inline-flex h-8 items-center gap-1 rounded px-1.5 transition-colors hover:text-white focus-visible:text-white" aria-label="复制代码块">
+        <button type="button" onClick={() => void handleCopy()} className="group/copy inline-flex h-8 items-center gap-1 rounded px-1.5 transition-colors hover:text-white focus-visible:text-white" aria-label={tx("复制代码块")}>
           {copied ? <Check className="h-3.5 w-3.5 text-emerald-400 transition-colors group-hover/copy:text-white group-focus-visible/copy:text-white" /> : <Copy className="h-3.5 w-3.5" />}
-          <span>{copied ? "已复制" : "复制"}</span>
+          <span>{tx(copied ? "已复制" : "复制")}</span>
         </button>
       </div>
       <pre className={`${styles.markdownHorizontalScroll} overflow-x-auto overscroll-x-contain p-4 text-[13px] leading-6`}><code>{canHighlight ? code.split("\n").map((line, index) => <span key={index} className="block min-h-6 whitespace-pre">{highlightLine(line, languageKey).map((token, tokenIndex) => <span key={tokenIndex} className={token.className}>{token.text}</span>)}</span>) : code}</code></pre>
@@ -334,9 +336,10 @@ function CodeBlock({ code, language }: { code: string; language?: string }) {
 }
 
 function HtmlPreviewFrame({ html, name }: { html: string; name: string }) {
+  const { tx } = useI18n();
   return (
     <iframe
-      title={`${name} HTML 预览`}
+      title={tx("{name} HTML 预览", { name })}
       srcDoc={html}
       sandbox="allow-scripts"
       referrerPolicy="no-referrer"
@@ -346,6 +349,7 @@ function HtmlPreviewFrame({ html, name }: { html: string; name: string }) {
 }
 
 export default function TextPreviewPanel({ name, text, size, lastModified, initialEncoding = "utf-8", initialLineEnding = "lf", canEdit = false, showEditAction = canEdit, onEditDenied, onSave, onDirtyChange, onEditingChange, presenceEditors = [], presenceStatus = "idle", currentUserId }: TextPreviewPanelProps) {
+  const { locale, tx } = useI18n();
   const loadingTestMode = useLoadingTestMode();
   const [viewMode, setViewMode] = useState<"preview" | "code" | "edit">(() => {
     const initialExt = getFileExt(name);
@@ -390,9 +394,9 @@ export default function TextPreviewPanel({ name, text, size, lastModified, initi
   const characterCount = Array.from(displayedText).length;
   const nonWhitespaceCharacterCount = Array.from(displayedText.replace(/\s/gu, "")).length;
   const displayedByteSize = dirty ? new Blob([displayedText]).size : (size ?? new Blob([displayedText]).size);
-  const editorLanguageLabel = CODE_LANGUAGE_OPTIONS.find((option) => option.value === editorLanguage)?.label ?? "纯文本";
+  const editorLanguageLabel = tx(CODE_LANGUAGE_OPTIONS.find((option) => option.value === editorLanguage)?.label ?? "纯文本");
   const encodingLabel = TEXT_ENCODING_OPTIONS.find((option) => option.value === textEncoding)?.label ?? "UTF-8";
-  const modifiedLabel = lastModified ? new Date(lastModified).toLocaleString("zh-CN", { hour12: false }) : "未知";
+  const modifiedLabel = lastModified ? new Date(lastModified).toLocaleString(locale, { hour12: false }) : tx("未知");
   const headings = extractMarkdownHeadings(displayedText);
   const findMatchCount = (() => {
     if (!findText) return 0;
@@ -594,7 +598,7 @@ export default function TextPreviewPanel({ name, text, size, lastModified, initi
     try {
       await onSave(normalizedDraft, { encoding: textEncoding, lineEnding });
     } catch (error) {
-      setSaveError(error instanceof Error ? error.message : "保存失败，请稍后重试");
+      setSaveError(error instanceof Error ? error.message : tx("保存失败，请稍后重试"));
     } finally {
       setSaving(false);
     }
@@ -707,23 +711,23 @@ export default function TextPreviewPanel({ name, text, size, lastModified, initi
 
     if (kind === "heading") {
       const level = Math.min(6, Math.max(1, options?.headingLevel ?? 2));
-      if (prefixLines(() => `${"#".repeat(level)} `, "标题", (line) => line.replace(/^\s{0,3}#{1,6}\s+/, ""))) return;
-    } else if (kind === "bold") wrap("**", "**", "粗体文字");
-    else if (kind === "italic") wrap("_", "_", "斜体文字");
-    else if (kind === "strike") wrap("~~", "~~", "删除线文字");
-    else if (kind === "link") wrap("[", "](https://)", "链接文字");
+      if (prefixLines(() => `${"#".repeat(level)} `, tx("标题"), (line) => line.replace(/^\s{0,3}#{1,6}\s+/, ""))) return;
+    } else if (kind === "bold") wrap("**", "**", tx("粗体文字"));
+    else if (kind === "italic") wrap("_", "_", tx("斜体文字"));
+    else if (kind === "strike") wrap("~~", "~~", tx("删除线文字"));
+    else if (kind === "link") wrap("[", "](https://)", tx("链接文字"));
     else if (kind === "quote") {
-      if (prefixLines(() => "> ", "引用内容")) return;
+      if (prefixLines(() => "> ", tx("引用内容"))) return;
     } else if (kind === "list") {
-      if (prefixLines(() => "- ", "列表项")) return;
+      if (prefixLines(() => "- ", tx("列表项"))) return;
     } else if (kind === "ordered") {
-      if (prefixLines((index) => `${index + 1}. `, "列表项")) return;
+      if (prefixLines((index) => `${index + 1}. `, tx("列表项"))) return;
     } else if (kind === "task") {
-      if (prefixLines(() => "- [ ] ", "待办事项")) return;
+      if (prefixLines(() => "- [ ] ", tx("待办事项"))) return;
     } else if (kind === "code") {
-      if (options && Object.prototype.hasOwnProperty.call(options, "codeLanguage")) wrap(`\`\`\`${options.codeLanguage ?? ""}\n`, "\n```", "代码");
-      else if (selected.includes("\n")) wrap("```\n", "\n```", "代码");
-      else wrap("`", "`", "代码");
+      if (options && Object.prototype.hasOwnProperty.call(options, "codeLanguage")) wrap(`\`\`\`${options.codeLanguage ?? ""}\n`, "\n```", tx("代码"));
+      else if (selected.includes("\n")) wrap("```\n", "\n```", tx("代码"));
+      else wrap("`", "`", tx("代码"));
     } else if (kind === "table") {
       const columns = Math.min(8, Math.max(1, options?.tableColumns ?? 2));
       const rows = Math.min(8, Math.max(1, options?.tableRows ?? 2));
@@ -731,7 +735,7 @@ export default function TextPreviewPanel({ name, text, size, lastModified, initi
       const separator = alignment === "center" ? ":---:" : alignment === "right" ? "---:" : ":---";
       const header = `| ${Array.from({ length: columns }, (_, index) => `列 ${index + 1}`).join(" | ")} |`;
       const divider = `| ${Array.from({ length: columns }, () => separator).join(" | ")} |`;
-      const body = Array.from({ length: Math.max(0, rows - 1) }, () => `| ${Array.from({ length: columns }, () => "内容").join(" | ")} |`);
+      const body = Array.from({ length: Math.max(0, rows - 1) }, () => `| ${Array.from({ length: columns }, () => tx("内容")).join(" | ")} |`);
       replacement = [header, divider, ...body].join("\n");
       selectionEnd = start + replacement.length;
     } else if (kind === "rule") {
@@ -818,16 +822,16 @@ export default function TextPreviewPanel({ name, text, size, lastModified, initi
 
   const mobileActions = [
     ...(hasRenderedPreview ? [
-      { id: "preview", label: isMarkdown ? "预览 Markdown" : "预览 HTML", shortLabel: "预览", icon: <Eye className="h-3.5 w-3.5" />, active: viewMode === "preview", disabled: false, run: () => setViewMode("preview" as const) },
+      { id: "preview", label: tx(isMarkdown ? "预览 Markdown" : "预览 HTML"), shortLabel: tx("预览"), icon: <Eye className="h-3.5 w-3.5" />, active: viewMode === "preview", disabled: false, run: () => setViewMode("preview" as const) },
       showEditAction
-        ? { id: "edit", label: isMarkdown ? "编辑 Markdown" : "编辑 HTML", shortLabel: "编辑", icon: <Pencil className="h-3.5 w-3.5" />, active: viewMode === "edit", disabled: isLoading, run: requestEdit }
-        : { id: "code", label: isMarkdown ? "查看 Markdown 源文" : "查看 HTML 源码", shortLabel: "源码", icon: <Code2 className="h-3.5 w-3.5" />, active: viewMode === "code", disabled: false, run: () => setViewMode("code" as const) },
+        ? { id: "edit", label: tx(isMarkdown ? "编辑 Markdown" : "编辑 HTML"), shortLabel: tx("编辑"), icon: <Pencil className="h-3.5 w-3.5" />, active: viewMode === "edit", disabled: isLoading, run: requestEdit }
+        : { id: "code", label: tx(isMarkdown ? "查看 Markdown 源文" : "查看 HTML 源码"), shortLabel: tx("源码"), icon: <Code2 className="h-3.5 w-3.5" />, active: viewMode === "code", disabled: false, run: () => setViewMode("code" as const) },
     ] : showEditAction ? [
-      { id: "view", label: "只读查看", shortLabel: "查看", icon: <Eye className="h-3.5 w-3.5" />, active: viewMode === "code", disabled: false, run: () => setViewMode("code" as const) },
-      { id: "edit", label: "编辑文件", shortLabel: "编辑", icon: <Pencil className="h-3.5 w-3.5" />, active: viewMode === "edit", disabled: isLoading, run: requestEdit },
+      { id: "view", label: tx("只读查看"), shortLabel: tx("查看"), icon: <Eye className="h-3.5 w-3.5" />, active: viewMode === "code", disabled: false, run: () => setViewMode("code" as const) },
+      { id: "edit", label: tx("编辑文件"), shortLabel: tx("编辑"), icon: <Pencil className="h-3.5 w-3.5" />, active: viewMode === "edit", disabled: isLoading, run: requestEdit },
     ] : []),
   ];
-  const mobileSaveAction = canEdit && onSave ? { id: "save", label: savingVisual ? "正在保存" : "保存修改", shortLabel: savingVisual ? "保存中" : "保存", icon: savingVisual ? <FadeArc aria-hidden="true" className="h-3.5 w-3.5" /> : <Save className="h-3.5 w-3.5" />, active: dirty || savingVisual, disabled: !dirty || savingVisual, run: () => { void handleSave(); } } : null;
+  const mobileSaveAction = canEdit && onSave ? { id: "save", label: tx(savingVisual ? "正在保存" : "保存修改"), shortLabel: tx(savingVisual ? "保存中" : "保存"), icon: savingVisual ? <FadeArc aria-hidden="true" className="h-3.5 w-3.5" /> : <Save className="h-3.5 w-3.5" />, active: dirty || savingVisual, disabled: !dirty || savingVisual, run: () => { void handleSave(); } } : null;
   const { measureRef: mobileToolbarMeasureRef, visibleCount: mobileVisibleActionCount } = useResponsivePreviewToolbar({
     fixedWidths: [96, 142, ...(mobileSaveAction ? [44] : [])],
     actionWidths: mobileActions.map(() => 44),
@@ -837,22 +841,22 @@ export default function TextPreviewPanel({ name, text, size, lastModified, initi
   });
   const mobileOverflowActions = mobileActions.slice(mobileVisibleActionCount);
   const mobileMarkdownFormatActions = [
-    { id: "undo", label: "撤销", icon: <Undo2 className="h-4 w-4" />, disabled: !historyState.undo, run: handleUndo },
-    { id: "redo", label: "重做", icon: <Redo2 className="h-4 w-4" />, disabled: !historyState.redo, run: handleRedo },
-    { id: "heading", label: "二级标题", icon: <Heading2 className="h-4 w-4" />, disabled: false, run: () => applyMarkdownFormat("heading", { headingLevel: 2 }) },
-    { id: "bold", label: "粗体", icon: <Bold className="h-4 w-4" />, disabled: false, run: () => applyMarkdownFormat("bold") },
-    { id: "italic", label: "斜体", icon: <Italic className="h-4 w-4" />, disabled: false, run: () => applyMarkdownFormat("italic") },
-    { id: "link", label: "链接", icon: <Link className="h-4 w-4" />, disabled: false, run: () => applyMarkdownFormat("link") },
-    { id: "strike", label: "删除线", icon: <Strikethrough className="h-4 w-4" />, disabled: false, run: () => applyMarkdownFormat("strike") },
-    { id: "quote", label: "引用", icon: <Quote className="h-4 w-4" />, disabled: false, run: () => applyMarkdownFormat("quote") },
-    { id: "list", label: "无序列表", icon: <List className="h-4 w-4" />, disabled: false, run: () => applyMarkdownFormat("list") },
-    { id: "ordered", label: "有序列表", icon: <ListOrdered className="h-4 w-4" />, disabled: false, run: () => applyMarkdownFormat("ordered") },
-    { id: "task", label: "任务列表", icon: <ListChecks className="h-4 w-4" />, disabled: false, run: () => applyMarkdownFormat("task") },
-    { id: "code", label: "行内代码", icon: <Code2 className="h-4 w-4" />, disabled: false, run: () => applyMarkdownFormat("code") },
-    { id: "code-block", label: "代码块", icon: <FileCode2 className="h-4 w-4" />, disabled: false, run: () => applyMarkdownFormat("code", { codeLanguage: "" }) },
-    { id: "table", label: "表格", icon: <Table2 className="h-4 w-4" />, disabled: false, run: () => applyMarkdownFormat("table", { tableRows: 3, tableColumns: 3 }) },
-    { id: "rule", label: "分隔线", icon: <Minus className="h-4 w-4" />, disabled: false, run: () => applyMarkdownFormat("rule") },
-    { id: "find", label: "查找替换", icon: <Search className="h-4 w-4" />, disabled: false, run: () => setFindOpen(true) },
+    { id: "undo", label: tx("撤销"), icon: <Undo2 className="h-4 w-4" />, disabled: !historyState.undo, run: handleUndo },
+    { id: "redo", label: tx("重做"), icon: <Redo2 className="h-4 w-4" />, disabled: !historyState.redo, run: handleRedo },
+    { id: "heading", label: tx("二级标题"), icon: <Heading2 className="h-4 w-4" />, disabled: false, run: () => applyMarkdownFormat("heading", { headingLevel: 2 }) },
+    { id: "bold", label: tx("粗体"), icon: <Bold className="h-4 w-4" />, disabled: false, run: () => applyMarkdownFormat("bold") },
+    { id: "italic", label: tx("斜体"), icon: <Italic className="h-4 w-4" />, disabled: false, run: () => applyMarkdownFormat("italic") },
+    { id: "link", label: tx("链接"), icon: <Link className="h-4 w-4" />, disabled: false, run: () => applyMarkdownFormat("link") },
+    { id: "strike", label: tx("删除线"), icon: <Strikethrough className="h-4 w-4" />, disabled: false, run: () => applyMarkdownFormat("strike") },
+    { id: "quote", label: tx("引用"), icon: <Quote className="h-4 w-4" />, disabled: false, run: () => applyMarkdownFormat("quote") },
+    { id: "list", label: tx("无序列表"), icon: <List className="h-4 w-4" />, disabled: false, run: () => applyMarkdownFormat("list") },
+    { id: "ordered", label: tx("有序列表"), icon: <ListOrdered className="h-4 w-4" />, disabled: false, run: () => applyMarkdownFormat("ordered") },
+    { id: "task", label: tx("任务列表"), icon: <ListChecks className="h-4 w-4" />, disabled: false, run: () => applyMarkdownFormat("task") },
+    { id: "code", label: tx("行内代码"), icon: <Code2 className="h-4 w-4" />, disabled: false, run: () => applyMarkdownFormat("code") },
+    { id: "code-block", label: tx("代码块"), icon: <FileCode2 className="h-4 w-4" />, disabled: false, run: () => applyMarkdownFormat("code", { codeLanguage: "" }) },
+    { id: "table", label: tx("表格"), icon: <Table2 className="h-4 w-4" />, disabled: false, run: () => applyMarkdownFormat("table", { tableRows: 3, tableColumns: 3 }) },
+    { id: "rule", label: tx("分隔线"), icon: <Minus className="h-4 w-4" />, disabled: false, run: () => applyMarkdownFormat("rule") },
+    { id: "find", label: tx("查找替换"), icon: <Search className="h-4 w-4" />, disabled: false, run: () => setFindOpen(true) },
   ];
   const { measureRef: mobileMarkdownToolbarMeasureRef, visibleCount: mobileMarkdownVisibleCount } = useResponsivePreviewToolbar({
     actionWidths: mobileMarkdownFormatActions.map(() => 32),
@@ -902,7 +906,7 @@ export default function TextPreviewPanel({ name, text, size, lastModified, initi
       },
       img: ({ src, alt }) => {
         const safeSrc = safeMarkdownUrl(typeof src === "string" ? src : "");
-        if (!safeSrc) return <span className="my-2 inline-flex items-center gap-1.5 rounded-md border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400"><ImageIcon className="h-3.5 w-3.5" />{alt || "图片"}（地址不可用）</span>;
+        if (!safeSrc) return <span className="my-2 inline-flex items-center gap-1.5 rounded-md border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400"><ImageIcon className="h-3.5 w-3.5" />{tx("{name}（地址不可用）", { name: alt || tx("图片") })}</span>;
         // Markdown may point to arbitrary user-provided image URLs, so next/image cannot be configured safely here.
         // eslint-disable-next-line @next/next/no-img-element
         return <img src={safeSrc} alt={alt ?? ""} loading="lazy" referrerPolicy="no-referrer" className="my-4 max-h-[70vh] max-w-full rounded-lg border border-slate-200 object-contain shadow-sm dark:border-slate-700" onError={(event) => { event.currentTarget.style.display = "none"; }} />;
@@ -925,60 +929,60 @@ export default function TextPreviewPanel({ name, text, size, lastModified, initi
         onClick={() => setEditorInfoOpen((open) => !open)}
         className={`inline-flex items-center gap-1 rounded-md transition ${compact ? "h-6 px-1.5 text-[10px]" : "h-8 px-2 text-[11px]"} ${editorInfoOpen ? "bg-blue-50 font-medium text-blue-700 dark:bg-blue-950/50 dark:text-blue-300" : "text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"}`}
         aria-expanded={editorInfoOpen}
-        title="更多文件信息"
+        title={tx("更多文件信息")}
       >
         <Info className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} />
-        <span className="hidden sm:inline">{compact ? "更多" : "信息"}</span>
+        <span className="hidden sm:inline">{tx(compact ? "更多" : "信息")}</span>
       </button>
       {editorInfoOpen ? <div className={`absolute right-0 z-[70] w-72 rounded-lg border border-slate-200 bg-white p-3 text-[11px] text-slate-600 shadow-xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 ${placement === "above" ? "bottom-7" : "top-9"}`}>
-        <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-100"><FileCode2 className="h-4 w-4 text-blue-600 dark:text-blue-300" />文件与内容信息</div>
+        <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-100"><FileCode2 className="h-4 w-4 text-blue-600 dark:text-blue-300" />{tx("文件与内容信息")}</div>
         <dl className="grid grid-cols-[5.5rem_1fr] gap-x-2 gap-y-1.5">
-          <dt className="text-slate-400">文件名</dt><dd className="truncate" title={name}>{name}</dd>
-          <dt className="text-slate-400">语法类型</dt><dd>{editorLanguageLabel}</dd>
-          <dt className="text-slate-400">编码</dt><dd>{encodingLabel}</dd>
-          <dt className="text-slate-400">换行符</dt><dd>{lineEnding.toUpperCase()}</dd>
-          <dt className="text-slate-400">总行数</dt><dd className="tabular-nums">{contentLineCount}</dd>
-          <dt className="text-slate-400">字符数</dt><dd className="tabular-nums">{characterCount}</dd>
-          <dt className="text-slate-400">非空白字符</dt><dd className="tabular-nums">{nonWhitespaceCharacterCount}</dd>
-          <dt className="text-slate-400">文件大小</dt><dd>{formatByteSize(displayedByteSize)}</dd>
-          <dt className="text-slate-400">更新时间</dt><dd>{modifiedLabel}</dd>
+          <dt className="text-slate-400">{tx("文件名")}</dt><dd className="truncate" title={name}>{name}</dd>
+          <dt className="text-slate-400">{tx("语法类型")}</dt><dd>{editorLanguageLabel}</dd>
+          <dt className="text-slate-400">{tx("编码")}</dt><dd>{encodingLabel}</dd>
+          <dt className="text-slate-400">{tx("换行符")}</dt><dd>{lineEnding.toUpperCase()}</dd>
+          <dt className="text-slate-400">{tx("总行数")}</dt><dd className="tabular-nums">{contentLineCount}</dd>
+          <dt className="text-slate-400">{tx("字符数")}</dt><dd className="tabular-nums">{characterCount}</dd>
+          <dt className="text-slate-400">{tx("非空白字符")}</dt><dd className="tabular-nums">{nonWhitespaceCharacterCount}</dd>
+          <dt className="text-slate-400">{tx("文件大小")}</dt><dd>{tx(formatByteSize(displayedByteSize))}</dd>
+          <dt className="text-slate-400">{tx("更新时间")}</dt><dd>{modifiedLabel}</dd>
         </dl>
       </div> : null}
     </div>
   );
 
   const renderEditorStatusBar = () => (
-    <div className="relative flex h-7 shrink-0 items-center gap-3 border-t border-slate-200 bg-white px-3 text-[10px] text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400" aria-label="文件信息栏">
+    <div className="relative flex h-7 shrink-0 items-center gap-3 border-t border-slate-200 bg-white px-3 text-[10px] text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400" aria-label={tx("文件信息栏")}>
       <div className="flex min-w-0 items-center gap-3 whitespace-nowrap sm:gap-5">
         <span className="tabular-nums">Ln {editorCursor.line}, Col {editorCursor.column}</span>
-        <label className="relative hidden cursor-pointer items-center gap-0.5 transition hover:text-slate-700 focus-within:text-blue-600 sm:inline-flex dark:hover:text-slate-200 dark:focus-within:text-blue-300" title="选择语法类型和高亮">
+        <label className="relative hidden cursor-pointer items-center gap-0.5 transition hover:text-slate-700 focus-within:text-blue-600 sm:inline-flex dark:hover:text-slate-200 dark:focus-within:text-blue-300" title={tx("选择语法类型和高亮")}>
           <span aria-hidden="true">{editorLanguageLabel}</span>
           <ChevronDown className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
-          <select aria-label="语法类型" value={editorLanguage} onChange={(event) => setEditorLanguage(event.target.value as CodeLanguageId)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0 outline-none">
-            {CODE_LANGUAGE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          <select aria-label={tx("语法类型")} value={editorLanguage} onChange={(event) => setEditorLanguage(event.target.value as CodeLanguageId)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0 outline-none">
+            {CODE_LANGUAGE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{tx(option.label)}</option>)}
           </select>
         </label>
-        <label className="relative inline-flex cursor-pointer items-center gap-0.5 transition hover:text-slate-700 focus-within:text-blue-600 dark:hover:text-slate-200 dark:focus-within:text-blue-300" title="保存编码">
+        <label className="relative inline-flex cursor-pointer items-center gap-0.5 transition hover:text-slate-700 focus-within:text-blue-600 dark:hover:text-slate-200 dark:focus-within:text-blue-300" title={tx("保存编码")}>
           <span aria-hidden="true">{encodingLabel}</span>
           <ChevronDown className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
-          <select aria-label="文件编码" value={textEncoding} onChange={(event) => setTextEncoding(event.target.value as TextFileEncoding)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0 outline-none">
+          <select aria-label={tx("文件编码")} value={textEncoding} onChange={(event) => setTextEncoding(event.target.value as TextFileEncoding)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0 outline-none">
             {TEXT_ENCODING_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
         </label>
-        <label className="relative hidden cursor-pointer items-center gap-0.5 transition hover:text-slate-700 focus-within:text-blue-600 sm:inline-flex dark:hover:text-slate-200 dark:focus-within:text-blue-300" title="换行符">
+        <label className="relative hidden cursor-pointer items-center gap-0.5 transition hover:text-slate-700 focus-within:text-blue-600 sm:inline-flex dark:hover:text-slate-200 dark:focus-within:text-blue-300" title={tx("换行符")}>
           <span aria-hidden="true">{lineEnding.toUpperCase()}</span>
           <ChevronDown className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
-          <select aria-label="换行符" value={lineEnding} onChange={(event) => setLineEnding(event.target.value as TextLineEnding)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0 outline-none">
+          <select aria-label={tx("换行符")} value={lineEnding} onChange={(event) => setLineEnding(event.target.value as TextLineEnding)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0 outline-none">
             <option value="lf">LF</option>
             <option value="crlf">CRLF</option>
           </select>
         </label>
-        <button type="button" onClick={() => setLineWrapping((value) => !value)} className={`inline-flex shrink-0 items-center gap-1 transition ${lineWrapping ? "font-medium text-blue-600 dark:text-blue-300" : "text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"}`} aria-pressed={lineWrapping} title="自动换行"><WrapText className="h-3.5 w-3.5" />换行</button>
+        <button type="button" onClick={() => setLineWrapping((value) => !value)} className={`inline-flex shrink-0 items-center gap-1 transition ${lineWrapping ? "font-medium text-blue-600 dark:text-blue-300" : "text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"}`} aria-pressed={lineWrapping} title={tx("自动换行")}><WrapText className="h-3.5 w-3.5" />{tx("换行")}</button>
       </div>
       <div className="ml-auto flex shrink-0 items-center gap-2 whitespace-nowrap tabular-nums">
-        <span>{contentLineCount} 行</span>
-        <span className="hidden sm:inline">{characterCount} 字符</span>
-        <span className="hidden md:inline">{formatByteSize(displayedByteSize)}</span>
+        <span>{tx("{count} 行", { count: contentLineCount })}</span>
+        <span className="hidden sm:inline">{tx("{count} 字符", { count: characterCount })}</span>
+        <span className="hidden md:inline">{tx(formatByteSize(displayedByteSize))}</span>
         {renderFileInfoControl("above", true)}
       </div>
     </div>
@@ -998,39 +1002,39 @@ export default function TextPreviewPanel({ name, text, size, lastModified, initi
             className="inline-flex shrink-0 items-center rounded-md border border-slate-200 bg-white p-0.5 dark:border-slate-700 dark:bg-slate-950"
             indicatorClassName="bg-slate-100 dark:bg-slate-800"
             role="tablist"
-            aria-label={hasRenderedPreview ? `${isMarkdown ? "Markdown" : "HTML"} 显示模式` : "文本显示模式"}
+            aria-label={hasRenderedPreview ? tx("{type} 显示模式", { type: isMarkdown ? "Markdown" : "HTML" }) : tx("文本显示模式")}
           >
-            {hasRenderedPreview ? <button type="button" role="tab" aria-selected={viewMode === "preview"} onClick={() => setViewMode("preview")} className={`relative z-[1] inline-flex h-7 items-center gap-1.5 rounded px-2.5 transition-colors ${viewMode === "preview" ? "font-medium text-slate-900 dark:text-white" : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100"}`}><Eye className="h-3.5 w-3.5" />预览</button> : <button type="button" role="tab" aria-selected={viewMode === "code"} onClick={() => setViewMode("code")} className={`relative z-[1] inline-flex h-7 items-center gap-1.5 rounded px-2.5 transition-colors ${viewMode === "code" ? "font-medium text-slate-900 dark:text-white" : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100"}`}><Eye className="h-3.5 w-3.5" />查看</button>}
-            {showEditAction ? <button type="button" role="tab" aria-selected={viewMode === "edit"} onClick={requestEdit} className={`relative z-[1] inline-flex h-7 items-center gap-1.5 rounded px-2.5 transition-colors ${viewMode === "edit" ? "font-medium text-slate-900 dark:text-white" : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100"}`}><Pencil className="h-3.5 w-3.5" />编辑</button> : hasRenderedPreview ? <button type="button" role="tab" aria-selected={viewMode === "code"} onClick={() => setViewMode("code")} className={`relative z-[1] inline-flex h-7 items-center gap-1.5 rounded px-2.5 transition-colors ${viewMode === "code" ? "font-medium text-slate-900 dark:text-white" : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100"}`}><Code2 className="h-3.5 w-3.5" />源码</button> : null}
+            {hasRenderedPreview ? <button type="button" role="tab" aria-selected={viewMode === "preview"} onClick={() => setViewMode("preview")} className={`relative z-[1] inline-flex h-7 items-center gap-1.5 rounded px-2.5 transition-colors ${viewMode === "preview" ? "font-medium text-slate-900 dark:text-white" : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100"}`}><Eye className="h-3.5 w-3.5" />{tx("预览")}</button> : <button type="button" role="tab" aria-selected={viewMode === "code"} onClick={() => setViewMode("code")} className={`relative z-[1] inline-flex h-7 items-center gap-1.5 rounded px-2.5 transition-colors ${viewMode === "code" ? "font-medium text-slate-900 dark:text-white" : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100"}`}><Eye className="h-3.5 w-3.5" />{tx("查看")}</button>}
+            {showEditAction ? <button type="button" role="tab" aria-selected={viewMode === "edit"} onClick={requestEdit} className={`relative z-[1] inline-flex h-7 items-center gap-1.5 rounded px-2.5 transition-colors ${viewMode === "edit" ? "font-medium text-slate-900 dark:text-white" : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100"}`}><Pencil className="h-3.5 w-3.5" />{tx("编辑")}</button> : hasRenderedPreview ? <button type="button" role="tab" aria-selected={viewMode === "code"} onClick={() => setViewMode("code")} className={`relative z-[1] inline-flex h-7 items-center gap-1.5 rounded px-2.5 transition-colors ${viewMode === "code" ? "font-medium text-slate-900 dark:text-white" : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100"}`}><Code2 className="h-3.5 w-3.5" />{tx("源码")}</button> : null}
           </SlidingTabList>
-          {canEdit && onSave ? <button type="button" onClick={() => void handleSave()} disabled={!dirty || savingVisual} className={`ml-1 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-3 font-medium transition ${dirty || savingVisual ? "bg-blue-600 text-white hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-500" : "border border-slate-200 bg-slate-50 text-slate-400 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-500"} disabled:cursor-not-allowed`}>{savingVisual ? <FadeArc aria-hidden="true" className="h-3.5 w-3.5" /> : <Save className="h-3.5 w-3.5" />}{savingVisual ? "保存中" : dirty ? "保存修改" : "已保存"}</button> : null}
+          {canEdit && onSave ? <button type="button" onClick={() => void handleSave()} disabled={!dirty || savingVisual} className={`ml-1 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-3 font-medium transition ${dirty || savingVisual ? "bg-blue-600 text-white hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-500" : "border border-slate-200 bg-slate-50 text-slate-400 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-500"} disabled:cursor-not-allowed`}>{savingVisual ? <FadeArc aria-hidden="true" className="h-3.5 w-3.5" /> : <Save className="h-3.5 w-3.5" />}{tx(savingVisual ? "保存中" : dirty ? "保存修改" : "已保存")}</button> : null}
           <EditorPresenceMenu editors={presenceEditors} status={presenceStatus} currentUserId={currentUserId} className="ml-1" />
         </div>
         <div className="flex shrink-0 items-center gap-0.5 text-slate-500 dark:text-slate-400 md:hidden">
           {mobileActions.slice(0, mobileVisibleActionCount).map((action) => <button key={action.id} type="button" onClick={action.run} disabled={action.disabled} className={`inline-flex h-10 w-11 shrink-0 flex-col items-center justify-center gap-1 rounded-md leading-none disabled:opacity-40 ${action.active ? "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300" : "hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/40 dark:hover:text-blue-300"}`} title={action.label} aria-label={action.label}>{action.icon}<span className="text-[9px] leading-[0.75rem]">{action.shortLabel}</span></button>)}
-          {mobileOverflowActions.length ? <div ref={mobileMoreRef} className="relative shrink-0"><button type="button" onClick={() => setMobileMoreOpen((open) => !open)} className={`inline-flex h-10 w-11 flex-col items-center justify-center gap-1 rounded-md leading-none ${mobileMoreOpen ? "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300" : "hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/40 dark:hover:text-blue-300"}`} title="更多文本工具" aria-label="更多文本工具" aria-expanded={mobileMoreOpen}><MoreHorizontal className="h-4 w-4" /><span className="text-[9px] leading-[0.75rem]">更多</span></button>{mobileMoreOpen ? <div className="absolute right-0 top-11 z-40 grid w-40 gap-0.5 rounded-lg border border-slate-200 bg-white p-1.5 text-slate-700 shadow-xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">{mobileOverflowActions.map((action) => <button key={action.id} type="button" disabled={action.disabled} onClick={() => { action.run(); setMobileMoreOpen(false); }} className={`flex h-9 items-center gap-2 rounded-md px-2.5 text-left text-xs disabled:opacity-40 ${action.active ? "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300" : "hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/40 dark:hover:text-blue-300"}`}>{action.icon}<span>{action.label}</span></button>)}</div> : null}</div> : null}
+          {mobileOverflowActions.length ? <div ref={mobileMoreRef} className="relative shrink-0"><button type="button" onClick={() => setMobileMoreOpen((open) => !open)} className={`inline-flex h-10 w-11 flex-col items-center justify-center gap-1 rounded-md leading-none ${mobileMoreOpen ? "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300" : "hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/40 dark:hover:text-blue-300"}`} title={tx("更多文本工具")} aria-label={tx("更多文本工具")} aria-expanded={mobileMoreOpen}><MoreHorizontal className="h-4 w-4" /><span className="text-[9px] leading-[0.75rem]">{tx("更多")}</span></button>{mobileMoreOpen ? <div className="absolute right-0 top-11 z-40 grid w-40 gap-0.5 rounded-lg border border-slate-200 bg-white p-1.5 text-slate-700 shadow-xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">{mobileOverflowActions.map((action) => <button key={action.id} type="button" disabled={action.disabled} onClick={() => { action.run(); setMobileMoreOpen(false); }} className={`flex h-9 items-center gap-2 rounded-md px-2.5 text-left text-xs disabled:opacity-40 ${action.active ? "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300" : "hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/40 dark:hover:text-blue-300"}`}>{action.icon}<span>{action.label}</span></button>)}</div> : null}</div> : null}
           <EditorPresenceMenu editors={presenceEditors} status={presenceStatus} currentUserId={currentUserId} />
           {mobileSaveAction ? <button type="button" onClick={mobileSaveAction.run} disabled={mobileSaveAction.disabled} className={`inline-flex h-10 w-11 shrink-0 flex-col items-center justify-center gap-1 rounded-md leading-none disabled:opacity-40 ${mobileSaveAction.active ? "bg-blue-600 text-white hover:bg-blue-700" : "bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300"}`} title={mobileSaveAction.label} aria-label={mobileSaveAction.label}>{mobileSaveAction.icon}<span className="text-[9px] leading-[0.75rem]">{mobileSaveAction.shortLabel}</span></button> : null}
         </div>
       </div>
-      {saveError ? <div role="alert" className="shrink-0 border-b border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/70 dark:bg-red-950/40 dark:text-red-200">{saveError}</div> : null}
-      {isLoading ? <LoadingState variant="preview" label="正在加载文本内容…" className="min-h-0 flex-1 bg-[#fbfcfe] dark:bg-gray-950" /> : viewMode === "edit" ? (
+      {saveError ? <div role="alert" className="shrink-0 border-b border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/70 dark:bg-red-950/40 dark:text-red-200">{tx(saveError)}</div> : null}
+      {isLoading ? <LoadingState variant="preview" label={tx("正在加载文本内容…")} className="min-h-0 flex-1 bg-[#fbfcfe] dark:bg-gray-950" /> : viewMode === "edit" ? (
         <div ref={editorShellRef} className="relative flex min-h-0 flex-1 flex-col bg-[#fbfcfe] dark:bg-gray-950">
           {isMarkdown ? <>
-          <div ref={mobileMarkdownToolbarMeasureRef} className="flex h-10 shrink-0 items-center gap-0.5 border-b border-slate-200 bg-white px-1.5 md:hidden dark:border-slate-800 dark:bg-slate-900" role="toolbar" aria-label="Markdown 常用格式工具栏">
+          <div ref={mobileMarkdownToolbarMeasureRef} className="flex h-10 shrink-0 items-center gap-0.5 border-b border-slate-200 bg-white px-1.5 md:hidden dark:border-slate-800 dark:bg-slate-900" role="toolbar" aria-label={tx("Markdown 常用格式工具栏")}>
             {mobileMarkdownFormatActions.slice(0, mobileMarkdownVisibleCount).map((action) => <button key={action.id} type="button" onClick={action.run} disabled={action.disabled} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 disabled:opacity-35 dark:text-slate-300 dark:hover:bg-slate-800" title={action.label} aria-label={action.label}>{action.icon}</button>)}
             {mobileMarkdownOverflowActions.length ? <div ref={mobileFormatMoreRef} className="relative shrink-0">
-              <button type="button" onClick={() => setMobileFormatMoreOpen((open) => !open)} className={`inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs ${mobileFormatMoreOpen ? "bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300" : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"}`} aria-expanded={mobileFormatMoreOpen}><MoreHorizontal className="h-4 w-4" />更多</button>
+              <button type="button" onClick={() => setMobileFormatMoreOpen((open) => !open)} className={`inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs ${mobileFormatMoreOpen ? "bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300" : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"}`} aria-expanded={mobileFormatMoreOpen}><MoreHorizontal className="h-4 w-4" />{tx("更多")}</button>
               {mobileFormatMoreOpen ? <div className="absolute right-0 top-9 z-[70] grid w-52 grid-cols-2 gap-1 rounded-lg border border-slate-200 bg-white p-1.5 shadow-xl dark:border-slate-700 dark:bg-slate-900">
                 {mobileMarkdownOverflowActions.map((action) => <button key={action.id} type="button" disabled={action.disabled} onClick={() => { action.run(); setMobileFormatMoreOpen(false); }} className="flex h-9 items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-left text-[11px] text-slate-600 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-35 dark:text-slate-300 dark:hover:bg-blue-950/50 dark:hover:text-blue-300">{action.icon}{action.label}</button>)}
               </div> : null}
             </div> : null}
           </div>
-          <div ref={formatToolbarRef} className="hidden h-10 shrink-0 items-center gap-0.5 overflow-x-auto border-b border-slate-200 bg-white px-2 [scrollbar-width:none] md:flex [&::-webkit-scrollbar]:hidden dark:border-slate-800 dark:bg-slate-900" role="toolbar" aria-label="Markdown 格式工具栏">
-            <button type="button" onClick={handleUndo} disabled={!historyState.undo} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs text-slate-600 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-35 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white" title="撤销（Ctrl/⌘+Z）"><Undo2 className="h-4 w-4" /><span className="hidden lg:inline">撤销</span></button>
-            <button type="button" onClick={handleRedo} disabled={!historyState.redo} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs text-slate-600 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-35 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white" title="重做（Ctrl/⌘+Shift+Z）"><Redo2 className="h-4 w-4" /><span className="hidden lg:inline">重做</span></button>
+          <div ref={formatToolbarRef} className="hidden h-10 shrink-0 items-center gap-0.5 overflow-x-auto border-b border-slate-200 bg-white px-2 [scrollbar-width:none] md:flex [&::-webkit-scrollbar]:hidden dark:border-slate-800 dark:bg-slate-900" role="toolbar" aria-label={tx("Markdown 格式工具栏")}>
+            <button type="button" onClick={handleUndo} disabled={!historyState.undo} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs text-slate-600 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-35 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white" title={tx("撤销（Ctrl/⌘+Z）")}><Undo2 className="h-4 w-4" /><span className="hidden lg:inline">{tx("撤销")}</span></button>
+            <button type="button" onClick={handleRedo} disabled={!historyState.redo} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs text-slate-600 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-35 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white" title={tx("重做（Ctrl/⌘+Shift+Z）")}><Redo2 className="h-4 w-4" /><span className="hidden lg:inline">{tx("重做")}</span></button>
             <span className="mx-1 h-5 w-px shrink-0 bg-slate-200 dark:bg-slate-700" />
-            <button ref={(node) => { formatTriggerRefs.current.heading = node; }} type="button" onClick={(event) => toggleFormatMenu("heading", event.currentTarget)} className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-xs ${formatMenu === "heading" ? "bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"}`} title="选择标题级别"><Heading2 className="h-4 w-4" /><span className="hidden lg:inline">标题</span><ChevronDown className="h-3 w-3" /></button>
+            <button ref={(node) => { formatTriggerRefs.current.heading = node; }} type="button" onClick={(event) => toggleFormatMenu("heading", event.currentTarget)} className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-xs ${formatMenu === "heading" ? "bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"}`} title={tx("选择标题级别")}><Heading2 className="h-4 w-4" /><span className="hidden lg:inline">{tx("标题")}</span><ChevronDown className="h-3 w-3" /></button>
             {[
               { id: "bold", label: "粗体", icon: <Bold className="h-4 w-4" /> },
               { id: "italic", label: "斜体", icon: <Italic className="h-4 w-4" /> },
@@ -1040,42 +1044,42 @@ export default function TextPreviewPanel({ name, text, size, lastModified, initi
               { id: "list", label: "无序列表", icon: <List className="h-4 w-4" /> },
               { id: "ordered", label: "有序列表", icon: <ListOrdered className="h-4 w-4" /> },
               { id: "task", label: "任务列表", icon: <ListChecks className="h-4 w-4" /> },
-            ].map((action) => <button key={action.id} type="button" onClick={() => applyMarkdownFormat(action.id as "bold" | "italic" | "strike" | "link" | "quote" | "list" | "ordered" | "task")} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white" title={action.label} aria-label={action.label}>{action.icon}<span className="hidden lg:inline">{action.label}</span></button>)}
-            <button ref={(node) => { formatTriggerRefs.current.code = node; }} type="button" onClick={(event) => toggleFormatMenu("code", event.currentTarget)} className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-xs ${formatMenu === "code" ? "bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"}`} title="选择代码格式"><Code2 className="h-4 w-4" /><span className="hidden lg:inline">代码</span><ChevronDown className="h-3 w-3" /></button>
-            <button ref={(node) => { formatTriggerRefs.current.table = node; }} type="button" onClick={(event) => toggleFormatMenu("table", event.currentTarget)} className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-xs ${formatMenu === "table" ? "bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"}`} title="插入表格"><Table2 className="h-4 w-4" /><span className="hidden lg:inline">表格</span><ChevronDown className="h-3 w-3" /></button>
-            <button type="button" onClick={() => applyMarkdownFormat("rule")} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white" title="分隔线"><Minus className="h-4 w-4" /><span className="hidden lg:inline">分隔线</span></button>
+            ].map((action) => <button key={action.id} type="button" onClick={() => applyMarkdownFormat(action.id as "bold" | "italic" | "strike" | "link" | "quote" | "list" | "ordered" | "task")} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white" title={tx(action.label)} aria-label={tx(action.label)}>{action.icon}<span className="hidden lg:inline">{tx(action.label)}</span></button>)}
+            <button ref={(node) => { formatTriggerRefs.current.code = node; }} type="button" onClick={(event) => toggleFormatMenu("code", event.currentTarget)} className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-xs ${formatMenu === "code" ? "bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"}`} title={tx("选择代码格式")}><Code2 className="h-4 w-4" /><span className="hidden lg:inline">{tx("代码")}</span><ChevronDown className="h-3 w-3" /></button>
+            <button ref={(node) => { formatTriggerRefs.current.table = node; }} type="button" onClick={(event) => toggleFormatMenu("table", event.currentTarget)} className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-xs ${formatMenu === "table" ? "bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"}`} title={tx("插入表格")}><Table2 className="h-4 w-4" /><span className="hidden lg:inline">{tx("表格")}</span><ChevronDown className="h-3 w-3" /></button>
+            <button type="button" onClick={() => applyMarkdownFormat("rule")} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white" title={tx("分隔线")}><Minus className="h-4 w-4" /><span className="hidden lg:inline">{tx("分隔线")}</span></button>
             <span className="mx-1 h-5 w-px shrink-0 bg-slate-200 dark:bg-slate-700" />
-            <button type="button" onClick={() => { setFindOpen((open) => !open); setFormatMenu(null); }} className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs ${findOpen ? "bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"}`} title="查找替换（Ctrl/⌘+F）"><Search className="h-4 w-4" /><span className="hidden lg:inline">查找替换</span></button>
+            <button type="button" onClick={() => { setFindOpen((open) => !open); setFormatMenu(null); }} className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs ${findOpen ? "bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"}`} title={tx("查找替换（Ctrl/⌘+F）")}><Search className="h-4 w-4" /><span className="hidden lg:inline">{tx("查找替换")}</span></button>
           </div></> : null}
           {formatMenu ? <div ref={formatMenuRef} style={{ left: formatMenuPosition.left, top: formatMenuPosition.top }} className={`absolute z-50 max-w-[calc(100%_-_1rem)] origin-top-left rounded-lg border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900 ${formatMenu === "table" ? "w-52" : formatMenu === "code" ? "w-72" : "w-56"}`}>
-            {formatMenu === "heading" ? <><div className="mb-1.5 px-1 text-xs font-medium text-slate-500 dark:text-slate-400">标题级别</div><div className="grid grid-cols-3 gap-1">{[1, 2, 3, 4, 5, 6].map((level) => <button key={level} type="button" onClick={() => { applyMarkdownFormat("heading", { headingLevel: level }); setFormatMenu(null); }} className="flex h-9 items-center justify-center rounded-md text-xs font-medium text-slate-600 hover:bg-blue-50 hover:text-blue-700 dark:text-slate-300 dark:hover:bg-blue-950/50 dark:hover:text-blue-300">H{level}</button>)}</div></> : null}
-            {formatMenu === "code" ? <><button type="button" onClick={() => { applyMarkdownFormat("code"); setFormatMenu(null); }} className="mb-1 flex h-9 w-full items-center gap-2 rounded-md px-2 text-xs text-slate-600 hover:bg-blue-50 hover:text-blue-700 dark:text-slate-300 dark:hover:bg-blue-950/50 dark:hover:text-blue-300"><Code2 className="h-3.5 w-3.5" />行内代码</button><div className="mb-1.5 mt-2 px-1 text-xs font-medium text-slate-500 dark:text-slate-400">代码块语言</div><div className="grid grid-cols-3 gap-1">{codeLanguagePresets.map((language) => <button key={language.label} type="button" onClick={() => { applyMarkdownFormat("code", { codeLanguage: language.value }); setFormatMenu(null); }} className="h-8 rounded-md px-1 text-[11px] text-slate-600 hover:bg-blue-50 hover:text-blue-700 dark:text-slate-300 dark:hover:bg-blue-950/50 dark:hover:text-blue-300">{language.label}</button>)}</div></> : null}
+            {formatMenu === "heading" ? <><div className="mb-1.5 px-1 text-xs font-medium text-slate-500 dark:text-slate-400">{tx("标题级别")}</div><div className="grid grid-cols-3 gap-1">{[1, 2, 3, 4, 5, 6].map((level) => <button key={level} type="button" onClick={() => { applyMarkdownFormat("heading", { headingLevel: level }); setFormatMenu(null); }} className="flex h-9 items-center justify-center rounded-md text-xs font-medium text-slate-600 hover:bg-blue-50 hover:text-blue-700 dark:text-slate-300 dark:hover:bg-blue-950/50 dark:hover:text-blue-300">H{level}</button>)}</div></> : null}
+            {formatMenu === "code" ? <><button type="button" onClick={() => { applyMarkdownFormat("code"); setFormatMenu(null); }} className="mb-1 flex h-9 w-full items-center gap-2 rounded-md px-2 text-xs text-slate-600 hover:bg-blue-50 hover:text-blue-700 dark:text-slate-300 dark:hover:bg-blue-950/50 dark:hover:text-blue-300"><Code2 className="h-3.5 w-3.5" />{tx("行内代码")}</button><div className="mb-1.5 mt-2 px-1 text-xs font-medium text-slate-500 dark:text-slate-400">{tx("代码块语言")}</div><div className="grid grid-cols-3 gap-1">{codeLanguagePresets.map((language) => <button key={language.label} type="button" onClick={() => { applyMarkdownFormat("code", { codeLanguage: language.value }); setFormatMenu(null); }} className="h-8 rounded-md px-1 text-[11px] text-slate-600 hover:bg-blue-50 hover:text-blue-700 dark:text-slate-300 dark:hover:bg-blue-950/50 dark:hover:text-blue-300">{tx(language.label)}</button>)}</div></> : null}
             {formatMenu === "table" ? <>
-              <div className="flex items-center justify-between px-0.5 text-[11px]"><span className="font-medium text-slate-500 dark:text-slate-400">表格大小</span><span className="tabular-nums text-blue-600 dark:text-blue-300">{tableSize.rows} 行 × {tableSize.columns} 列</span></div>
+              <div className="flex items-center justify-between px-0.5 text-[11px]"><span className="font-medium text-slate-500 dark:text-slate-400">{tx("表格大小")}</span><span className="tabular-nums text-blue-600 dark:text-blue-300">{tx("{rows} 行 × {columns} 列", { rows: tableSize.rows, columns: tableSize.columns })}</span></div>
               <div className="mt-1.5 grid grid-cols-10 gap-px">
                 {Array.from({ length: 8 }, (_, rowIndex) => Array.from({ length: 10 }, (_, columnIndex) => {
                   const rows = rowIndex + 1;
                   const columns = columnIndex + 1;
                   const active = rows <= tableSize.rows && columns <= tableSize.columns;
-                  return <button key={`${rows}-${columns}`} type="button" onMouseEnter={() => setTableSize({ rows, columns })} onFocus={() => setTableSize({ rows, columns })} onClick={() => { applyMarkdownFormat("table", { tableRows: rows, tableColumns: columns, tableAlignment }); setFormatMenu(null); }} className={`aspect-square rounded-none border ${active ? "border-blue-400 bg-blue-100 dark:border-blue-600 dark:bg-blue-950/70" : "border-slate-200 bg-slate-50 hover:border-blue-300 dark:border-slate-700 dark:bg-slate-800"}`} aria-label={`插入 ${rows} 行 ${columns} 列表格`} />;
+                  return <button key={`${rows}-${columns}`} type="button" onMouseEnter={() => setTableSize({ rows, columns })} onFocus={() => setTableSize({ rows, columns })} onClick={() => { applyMarkdownFormat("table", { tableRows: rows, tableColumns: columns, tableAlignment }); setFormatMenu(null); }} className={`aspect-square rounded-none border ${active ? "border-blue-400 bg-blue-100 dark:border-blue-600 dark:bg-blue-950/70" : "border-slate-200 bg-slate-50 hover:border-blue-300 dark:border-slate-700 dark:bg-slate-800"}`} aria-label={tx("插入 {rows} 行 {columns} 列表格", { rows, columns })} />;
                 }))}
               </div>
-              <div className="mb-1 mt-2 px-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">内容对齐</div>
-              <div className="grid grid-cols-3 gap-0.5">{(["left", "center", "right"] as const).map((alignment) => <button key={alignment} type="button" onClick={() => setTableAlignment(alignment)} className={`h-7 rounded-md text-[11px] ${tableAlignment === alignment ? "bg-blue-50 font-medium text-blue-700 dark:bg-blue-950/50 dark:text-blue-300" : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"}`}>{alignment === "left" ? "左对齐" : alignment === "center" ? "居中" : "右对齐"}</button>)}</div>
+              <div className="mb-1 mt-2 px-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">{tx("内容对齐")}</div>
+              <div className="grid grid-cols-3 gap-0.5">{(["left", "center", "right"] as const).map((alignment) => <button key={alignment} type="button" onClick={() => setTableAlignment(alignment)} className={`h-7 rounded-md text-[11px] ${tableAlignment === alignment ? "bg-blue-50 font-medium text-blue-700 dark:bg-blue-950/50 dark:text-blue-300" : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"}`}>{tx(alignment === "left" ? "左对齐" : alignment === "center" ? "居中" : "右对齐")}</button>)}</div>
             </> : null}
           </div> : null}
           {findOpen ? <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-slate-200 bg-slate-50 px-2 py-1.5 text-xs dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex h-8 min-w-44 flex-1 items-center rounded-md border border-slate-200 bg-white focus-within:border-blue-400 dark:border-slate-700 dark:bg-slate-950"><Search className="ml-2 h-3.5 w-3.5 shrink-0 text-slate-400" /><input ref={findInputRef} value={findText} onChange={(event) => setFindText(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") findNextMatch(event.shiftKey ? -1 : 1); if (event.key === "Escape") setFindOpen(false); }} placeholder="查找" className="min-w-0 flex-1 bg-transparent px-2 outline-none" /><span className="pr-2 text-[10px] tabular-nums text-slate-400">{findMatchCount}</span></div>
-            <button type="button" onClick={() => findNextMatch(-1)} disabled={!findText} className="h-8 rounded-md px-2 text-slate-600 hover:bg-white disabled:opacity-35 dark:text-slate-300 dark:hover:bg-slate-800">上一个</button>
-            <button type="button" onClick={() => findNextMatch(1)} disabled={!findText} className="h-8 rounded-md px-2 text-slate-600 hover:bg-white disabled:opacity-35 dark:text-slate-300 dark:hover:bg-slate-800">下一个</button>
-            <div className="flex h-8 min-w-40 flex-1 items-center rounded-md border border-slate-200 bg-white focus-within:border-blue-400 dark:border-slate-700 dark:bg-slate-950"><input value={replaceText} onChange={(event) => setReplaceText(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") replaceCurrentMatch(); }} placeholder="替换为" className="min-w-0 flex-1 bg-transparent px-2 outline-none" /></div>
-            <button type="button" onClick={replaceCurrentMatch} disabled={!findText} className="h-8 rounded-md px-2 text-slate-600 hover:bg-white disabled:opacity-35 dark:text-slate-300 dark:hover:bg-slate-800">替换</button>
-            <button type="button" onClick={replaceAllMatches} disabled={!findText || !findMatchCount} className="h-8 rounded-md px-2 text-slate-600 hover:bg-white disabled:opacity-35 dark:text-slate-300 dark:hover:bg-slate-800">全部替换</button>
-            <button type="button" onClick={() => setMatchCase((value) => !value)} className={`h-8 rounded-md px-2 ${matchCase ? "bg-blue-50 font-medium text-blue-700 dark:bg-blue-950/50 dark:text-blue-300" : "text-slate-500 hover:bg-white dark:text-slate-400 dark:hover:bg-slate-800"}`} aria-pressed={matchCase}>区分大小写</button>
-            <button type="button" onClick={() => setFindOpen(false)} className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:bg-white hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200" aria-label="关闭查找替换"><X className="h-4 w-4" /></button>
+            <div className="flex h-8 min-w-44 flex-1 items-center rounded-md border border-slate-200 bg-white focus-within:border-blue-400 dark:border-slate-700 dark:bg-slate-950"><Search className="ml-2 h-3.5 w-3.5 shrink-0 text-slate-400" /><input ref={findInputRef} value={findText} onChange={(event) => setFindText(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") findNextMatch(event.shiftKey ? -1 : 1); if (event.key === "Escape") setFindOpen(false); }} placeholder={tx("查找")} className="min-w-0 flex-1 bg-transparent px-2 outline-none" /><span className="pr-2 text-[10px] tabular-nums text-slate-400">{findMatchCount}</span></div>
+            <button type="button" onClick={() => findNextMatch(-1)} disabled={!findText} className="h-8 rounded-md px-2 text-slate-600 hover:bg-white disabled:opacity-35 dark:text-slate-300 dark:hover:bg-slate-800">{tx("上一个")}</button>
+            <button type="button" onClick={() => findNextMatch(1)} disabled={!findText} className="h-8 rounded-md px-2 text-slate-600 hover:bg-white disabled:opacity-35 dark:text-slate-300 dark:hover:bg-slate-800">{tx("下一个")}</button>
+            <div className="flex h-8 min-w-40 flex-1 items-center rounded-md border border-slate-200 bg-white focus-within:border-blue-400 dark:border-slate-700 dark:bg-slate-950"><input value={replaceText} onChange={(event) => setReplaceText(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") replaceCurrentMatch(); }} placeholder={tx("替换为")} className="min-w-0 flex-1 bg-transparent px-2 outline-none" /></div>
+            <button type="button" onClick={replaceCurrentMatch} disabled={!findText} className="h-8 rounded-md px-2 text-slate-600 hover:bg-white disabled:opacity-35 dark:text-slate-300 dark:hover:bg-slate-800">{tx("替换")}</button>
+            <button type="button" onClick={replaceAllMatches} disabled={!findText || !findMatchCount} className="h-8 rounded-md px-2 text-slate-600 hover:bg-white disabled:opacity-35 dark:text-slate-300 dark:hover:bg-slate-800">{tx("全部替换")}</button>
+            <button type="button" onClick={() => setMatchCase((value) => !value)} className={`h-8 rounded-md px-2 ${matchCase ? "bg-blue-50 font-medium text-blue-700 dark:bg-blue-950/50 dark:text-blue-300" : "text-slate-500 hover:bg-white dark:text-slate-400 dark:hover:bg-slate-800"}`} aria-pressed={matchCase}>{tx("区分大小写")}</button>
+            <button type="button" onClick={() => setFindOpen(false)} className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:bg-white hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200" aria-label={tx("关闭查找替换")}><X className="h-4 w-4" /></button>
           </div> : null}
           <div className={`relative grid min-h-0 flex-1 ${hasRenderedPreview ? "md:grid-cols-2" : "grid-cols-1"}`}>
-            <section className={`relative min-h-0 min-w-0 ${hasRenderedPreview ? "md:border-r md:border-slate-200 md:dark:border-slate-800" : ""}`} aria-label={isMarkdown ? "Markdown 源文编辑" : isHtmlDocument ? "HTML 源码编辑" : "文本编辑"}>
+            <section className={`relative min-h-0 min-w-0 ${hasRenderedPreview ? "md:border-r md:border-slate-200 md:dark:border-slate-800" : ""}`} aria-label={tx(isMarkdown ? "Markdown 源文编辑" : isHtmlDocument ? "HTML 源码编辑" : "文本编辑")}>
               <div className="h-full min-h-0">
                 <CodeEditor
                   ref={editorRef}
@@ -1092,26 +1096,26 @@ export default function TextPreviewPanel({ name, text, size, lastModified, initi
                   onScroll={isMarkdown ? syncLivePreviewToEditorScroll : undefined}
                 />
               </div>
-              {isMarkdown ? <div className="pointer-events-none absolute bottom-3 right-4 rounded-md border border-slate-200 bg-white/90 px-2 py-1 text-[10px] text-slate-500 shadow-sm backdrop-blur dark:border-slate-700 dark:bg-slate-900/90 dark:text-slate-400">{dirty ? "有未保存修改 · Ctrl/⌘+S 保存" : "已保存"}</div> : null}
+              {isMarkdown ? <div className="pointer-events-none absolute bottom-3 right-4 rounded-md border border-slate-200 bg-white/90 px-2 py-1 text-[10px] text-slate-500 shadow-sm backdrop-blur dark:border-slate-700 dark:bg-slate-900/90 dark:text-slate-400">{tx(dirty ? "有未保存修改 · Ctrl/⌘+S 保存" : "已保存")}</div> : null}
             </section>
-            {isMarkdown ? <section className="hidden min-h-0 min-w-0 flex-col bg-white md:flex dark:bg-slate-950" aria-label="Markdown 实时预览">
+            {isMarkdown ? <section className="hidden min-h-0 min-w-0 flex-col bg-white md:flex dark:bg-slate-950" aria-label={tx("Markdown 实时预览")}>
               <div ref={(node) => { livePreviewRef.current = node; renderedContentRef.current = node; }} className={`${styles.markdownPaneScrollbar} min-h-0 flex-1 overflow-auto overscroll-contain px-6 py-5`}><div className="mx-auto max-w-3xl text-[15px]">
                 <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks]} rehypePlugins={[rehypeSanitize]} urlTransform={safeMarkdownUrl} components={markdownComponents}>{displayedText}</ReactMarkdown>
               </div></div>
-            </section> : isHtmlDocument ? <section className="hidden min-h-0 min-w-0 bg-white md:block" aria-label="HTML 实时预览"><HtmlPreviewFrame html={displayedText} name={name} /></section> : null}
+            </section> : isHtmlDocument ? <section className="hidden min-h-0 min-w-0 bg-white md:block" aria-label={tx("HTML 实时预览")}><HtmlPreviewFrame html={displayedText} name={name} /></section> : null}
           </div>
           {!isMarkdown ? renderEditorStatusBar() : null}
         </div>
       ) : isMarkdown && viewMode === "preview" ? (
         <div className="relative flex min-h-0 flex-1 overscroll-contain bg-[#fbfcfe] dark:bg-gray-950">
           <aside className={`${outlineOpen ? "md:w-56 md:opacity-100" : "pointer-events-none md:w-0 md:border-r-0 md:opacity-0"} hidden shrink-0 flex-col overflow-hidden border-r border-slate-200 bg-white transition-[width,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none md:flex dark:border-slate-800 dark:bg-slate-950`}>
-            <div className="flex h-11 w-56 shrink-0 items-center gap-1.5 border-b border-slate-200 px-3 text-xs font-semibold text-slate-600 dark:border-slate-800 dark:text-slate-300"><List className="h-3.5 w-3.5" />文档大纲</div>
+            <div className="flex h-11 w-56 shrink-0 items-center gap-1.5 border-b border-slate-200 px-3 text-xs font-semibold text-slate-600 dark:border-slate-800 dark:text-slate-300"><List className="h-3.5 w-3.5" />{tx("文档大纲")}</div>
             <nav className="min-h-0 w-56 flex-1 space-y-0.5 overflow-y-auto p-3">{headings.map((heading) => <button type="button" key={heading.id} onClick={() => scrollToHeading(heading)} className="block w-full rounded px-2 py-1.5 text-left text-xs leading-5 text-slate-500 transition hover:bg-blue-50 hover:text-blue-700 dark:text-slate-400 dark:hover:bg-blue-950/40 dark:hover:text-blue-300" style={{ paddingLeft: `${8 + Math.max(0, heading.level - 1) * 10}px` }}>{heading.text}</button>)}</nav>
           </aside>
           <div aria-hidden={!outlineOpen} className={`${outlineOpen ? "pointer-events-auto" : "pointer-events-none"} absolute inset-0 z-20 md:hidden`}>
-            <button type="button" className={`${outlineOpen ? "opacity-100" : "opacity-0"} absolute inset-0 bg-slate-950/25 transition-opacity duration-300 ease-out motion-reduce:transition-none`} onClick={() => setOutlineOpen(false)} aria-label="关闭文档大纲" />
+            <button type="button" className={`${outlineOpen ? "opacity-100" : "opacity-0"} absolute inset-0 bg-slate-950/25 transition-opacity duration-300 ease-out motion-reduce:transition-none`} onClick={() => setOutlineOpen(false)} aria-label={tx("关闭文档大纲")} />
             <aside className={`${outlineOpen ? "translate-x-0 opacity-100" : "-translate-x-full opacity-0"} absolute inset-y-0 left-0 flex w-[min(18rem,84vw)] flex-col border-r border-slate-200 bg-white shadow-xl transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform motion-reduce:transition-none dark:border-slate-700 dark:bg-slate-950`}>
-              <div className="flex h-11 shrink-0 items-center justify-between border-b border-slate-200 px-3 dark:border-slate-800"><span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200"><List className="h-3.5 w-3.5" />文档大纲</span><button type="button" onClick={() => setOutlineOpen(false)} className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-200" aria-label="关闭大纲"><X className="h-4 w-4" /></button></div>
+              <div className="flex h-11 shrink-0 items-center justify-between border-b border-slate-200 px-3 dark:border-slate-800"><span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200"><List className="h-3.5 w-3.5" />{tx("文档大纲")}</span><button type="button" onClick={() => setOutlineOpen(false)} className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-200" aria-label={tx("关闭大纲")}><X className="h-4 w-4" /></button></div>
               <nav className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-2">{headings.map((heading) => <button type="button" key={heading.id} onClick={() => scrollToHeading(heading)} className="block w-full rounded px-2 py-2 text-left text-xs leading-5 text-slate-500 transition hover:bg-blue-50 hover:text-blue-700 dark:text-slate-400 dark:hover:bg-blue-950/40 dark:hover:text-blue-300" style={{ paddingLeft: `${8 + Math.max(0, heading.level - 1) * 10}px` }}>{heading.text}</button>)}</nav>
             </aside>
           </div>

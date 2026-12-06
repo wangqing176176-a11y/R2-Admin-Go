@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, Search, X } from "lucide-react";
+import { useI18n } from "./I18nProvider";
 
 type Member = {
   userId: string;
@@ -21,7 +22,6 @@ type Props = {
   onToggle: (userId: string) => void;
 };
 
-const roleLabels = { super_admin: "超级管理员", admin: "管理员", member: "协作成员" };
 const focusableSelector = 'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])';
 
 function positionPanel(anchor: HTMLElement, preferredHeight: number): CSSProperties {
@@ -58,6 +58,8 @@ function focusableElements(container: ParentNode): HTMLElement[] {
 }
 
 export default function FolderMemberPicker({ members, selectedIds, reservedIds, excludedIds = [], currentUserId, disabled = false, onToggle }: Props) {
+  const { t, tx } = useI18n();
+  const roleLabels = { super_admin: t("role.superAdmin"), admin: t("role.admin"), member: t("role.member") };
   const panelId = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -175,7 +177,7 @@ export default function FolderMemberPicker({ members, selectedIds, reservedIds, 
       }}
       className="inline-flex min-h-8 items-center gap-1 text-sm font-medium text-blue-600 outline-none transition-colors hover:text-blue-700 focus-visible:rounded focus-visible:ring-2 focus-visible:ring-blue-500/30 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:text-blue-400 dark:hover:text-blue-300 dark:focus-visible:ring-offset-gray-900"
     >
-      已授予 {selectedCount} 名成员访问权限
+      {tx("已授予 {count} 名成员访问权限", { count: selectedCount })}
       <ChevronDown aria-hidden="true" className={"h-4 w-4 transition-transform " + (visible ? "rotate-180" : "")} />
     </button>
     {visible && typeof document !== "undefined" ? createPortal(
@@ -183,7 +185,7 @@ export default function FolderMemberPicker({ members, selectedIds, reservedIds, 
         id={panelId}
         ref={panelRef}
         role="group"
-        aria-label="选择成员"
+        aria-label={tx("选择成员")}
         onKeyDown={handlePanelKeyDown}
         className="flex flex-col overflow-hidden rounded-lg border border-gray-200 bg-white shadow-[0_12px_32px_rgba(15,23,42,0.14)] dark:border-gray-700 dark:bg-gray-900"
         style={position}
@@ -193,13 +195,13 @@ export default function FolderMemberPicker({ members, selectedIds, reservedIds, 
           <input
             ref={searchRef}
             type="search"
-            aria-label="搜索成员"
+            aria-label={tx("搜索成员")}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="搜索成员"
+            placeholder={tx("搜索成员")}
             className="h-11 w-full bg-transparent pl-9 pr-10 text-sm text-gray-800 outline-none focus:bg-blue-50/40 dark:text-gray-100 dark:focus:bg-blue-950/20 [&::-webkit-search-cancel-button]:appearance-none"
           />
-          {search ? <button type="button" aria-label="清除搜索" onClick={() => { setSearch(""); searchRef.current?.focus(); }} className="absolute right-2 top-2 rounded-md p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-blue-500 dark:hover:bg-gray-800 dark:hover:text-gray-200"><X aria-hidden="true" className="h-4 w-4" /></button> : null}
+          {search ? <button type="button" aria-label={tx("清除搜索")} onClick={() => { setSearch(""); searchRef.current?.focus(); }} className="absolute right-2 top-2 rounded-md p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-blue-500 dark:hover:bg-gray-800 dark:hover:text-gray-200"><X aria-hidden="true" className="h-4 w-4" /></button> : null}
         </div>
         <div className="folder-access-member-list min-h-0 overflow-y-auto overscroll-contain p-1.5">
           {filteredMembers.map((member) => {
@@ -207,7 +209,7 @@ export default function FolderMemberPicker({ members, selectedIds, reservedIds, 
             const fixed = reserved.has(member.userId);
             const restricted = excluded.has(member.userId);
             const checked = active && !restricted && selected.has(member.userId);
-            const status = restricted ? "已限制访问" : !active ? "已停用" : fixed ? (member.userId === currentUserId ? "你" : "创建者") : roleLabels[member.role];
+            const status = restricted ? tx("已限制访问") : !active ? tx("已停用") : fixed ? tx(member.userId === currentUserId ? "你" : "创建者") : roleLabels[member.role];
             return <label key={member.userId} className={[
               "flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
               fixed || !active || restricted ? "cursor-default" : "cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800",
@@ -215,7 +217,7 @@ export default function FolderMemberPicker({ members, selectedIds, reservedIds, 
             ].join(" ")}>
               <input
                 type="checkbox"
-                aria-label={member.displayName + (restricted ? "，已限制访问" : fixed && active ? "，" + status + "，保留访问权限" : !active ? "，已停用" : "")}
+                aria-label={fixed && active && !restricted ? tx("{name}，{status}，保留访问权限", { name: member.displayName, status }) : restricted || !active ? tx("{name}，{status}", { name: member.displayName, status }) : member.displayName}
                 checked={checked}
                 disabled={fixed || !active || restricted || disabled}
                 onChange={() => onToggle(member.userId)}
@@ -225,9 +227,9 @@ export default function FolderMemberPicker({ members, selectedIds, reservedIds, 
               <span className="shrink-0 text-xs text-gray-400">{status}</span>
             </label>;
           })}
-          {!filteredMembers.length ? <div className="py-7 text-center text-sm text-gray-400">{query ? "没有匹配的成员" : "暂无可选成员"}</div> : null}
+          {!filteredMembers.length ? <div className="py-7 text-center text-sm text-gray-400">{tx(query ? "没有匹配的成员" : "暂无可选成员")}</div> : null}
         </div>
-        {hasReservedMembers ? <div className="shrink-0 border-t border-gray-100 px-4 py-2 text-xs text-gray-400 dark:border-gray-800">你和创建者保留访问权限</div> : null}
+        {hasReservedMembers ? <div className="shrink-0 border-t border-gray-100 px-4 py-2 text-xs text-gray-400 dark:border-gray-800">{tx("你和创建者保留访问权限")}</div> : null}
       </div>,
       document.body,
     ) : null}

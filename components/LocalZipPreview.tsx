@@ -16,6 +16,7 @@ import { getFileIconSrc } from "@/lib/file-icons";
 import { SAFE_PREVIEW_SETTINGS, resolvePreviewKind } from "@/lib/preview-policy";
 import { useResponsivePreviewToolbar } from "./useResponsivePreviewToolbar";
 import LoadingState from "./LoadingState";
+import { useI18n } from "./I18nProvider";
 
 type ArchiveNode = {
   name: string;
@@ -191,6 +192,7 @@ const nodeIcon = (node: ArchiveNode) => {
 };
 
 export default function LocalZipPreview({ sourceUrl, name = "压缩包", size, onNotify }: { sourceUrl: string; name?: string; size?: number; onNotify?: (notice: OperationNotice) => void }) {
+  const { tx } = useI18n();
   const mobileActionsRef = useRef<HTMLDivElement>(null);
   const searchHeaderRef = useRef<HTMLDivElement>(null);
   const archiveReaderRef = useRef<LibarchiveReader | null>(null);
@@ -486,32 +488,32 @@ export default function LocalZipPreview({ sourceUrl, name = "压缩包", size, o
   const breadcrumbs = selectedNode?.path ? selectedNode.path.split("/") : [];
   const renderPreview = () => {
     if (!selectedNode || preview.kind === "empty") return <EmptyArchiveState onOpenDirectory={() => setMobileTreeOpen(true)} />;
-    if (preview.kind === "loading") return <LoadingState variant="preview" label="正在解压文件…" className="bg-white dark:bg-gray-950" />;
+    if (preview.kind === "loading") return <LoadingState variant="preview" label={tx("正在解压文件…")} className="bg-white dark:bg-gray-950" />;
     if (preview.kind === "folder") {
       const totals = countArchiveDescendants(preview.node);
-      return <div className="flex h-full items-center justify-center p-6"><div className="w-full max-w-sm rounded-xl border border-blue-100 bg-blue-50/60 p-6 text-center dark:border-blue-900 dark:bg-blue-950/20"><FolderOpen className="mx-auto h-12 w-12 text-blue-500" /><div className="mt-3 truncate font-medium text-gray-900 dark:text-gray-100">{preview.node.name}</div><div className="mt-1 text-sm text-gray-500 dark:text-gray-400">包含 {totals.folders} 个文件夹、{totals.files} 个文件</div><button type="button" onClick={() => setMobileTreeOpen(true)} className="mx-auto mt-5 inline-flex h-9 items-center gap-2 rounded-md bg-blue-600 px-4 text-sm font-medium text-white hover:bg-blue-700 md:hidden dark:bg-blue-600 dark:hover:bg-blue-500"><FolderOpen className="h-4 w-4" />打开文件目录<ChevronRight className="h-4 w-4" /></button><div className="mt-4 hidden text-xs text-blue-700 md:block dark:text-blue-300">从左侧目录选择文件即可在此处预览</div></div></div>;
+      return <div className="flex h-full items-center justify-center p-6"><div className="w-full max-w-sm rounded-xl border border-blue-100 bg-blue-50/60 p-6 text-center dark:border-blue-900 dark:bg-blue-950/20"><FolderOpen className="mx-auto h-12 w-12 text-blue-500" /><div className="mt-3 truncate font-medium text-gray-900 dark:text-gray-100">{preview.node.name}</div><div className="mt-1 text-sm text-gray-500 dark:text-gray-400">{tx("包含 {folders} 个文件夹、{files} 个文件", { folders: totals.folders, files: totals.files })}</div><button type="button" onClick={() => setMobileTreeOpen(true)} className="mx-auto mt-5 inline-flex h-9 items-center gap-2 rounded-md bg-blue-600 px-4 text-sm font-medium text-white hover:bg-blue-700 md:hidden dark:bg-blue-600 dark:hover:bg-blue-500"><FolderOpen className="h-4 w-4" />{tx("打开文件目录")}<ChevronRight className="h-4 w-4" /></button><div className="mt-4 hidden text-xs text-blue-700 md:block dark:text-blue-300">{tx("从左侧目录选择文件即可在此处预览")}</div></div></div>;
     }
-    if (preview.kind === "unsupported" || preview.kind === "error") return <div className="flex h-full items-center justify-center bg-white p-6 text-center dark:bg-gray-950"><div className="max-w-md"><FileIcon className="mx-auto h-12 w-12 text-gray-300 dark:text-gray-600" /><div className="mt-4 font-medium text-gray-800 dark:text-gray-100">{preview.kind === "unsupported" ? "暂不支持本地预览" : "文件读取失败"}</div><div className={`mt-2 text-sm leading-6 ${preview.kind === "error" ? "text-red-600 dark:text-red-300" : "text-gray-500 dark:text-gray-400"}`}>{preview.message}</div>{selectedNode.entry ? <button type="button" onClick={() => void downloadEntry()} className="mt-5 inline-flex h-9 items-center gap-2 rounded-md bg-blue-600 px-4 text-sm text-white hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-500"><Download className="h-4 w-4" />下载此文件</button> : null}</div></div>;
+    if (preview.kind === "unsupported" || preview.kind === "error") return <div className="flex h-full items-center justify-center bg-white p-6 text-center dark:bg-gray-950"><div className="max-w-md"><FileIcon className="mx-auto h-12 w-12 text-gray-300 dark:text-gray-600" /><div className="mt-4 font-medium text-gray-800 dark:text-gray-100">{tx(preview.kind === "unsupported" ? "暂不支持本地预览" : "文件读取失败")}</div><div className={`mt-2 text-sm leading-6 ${preview.kind === "error" ? "text-red-600 dark:text-red-300" : "text-gray-500 dark:text-gray-400"}`}>{tx(preview.message)}</div>{selectedNode.entry ? <button type="button" onClick={() => void downloadEntry()} className="mt-5 inline-flex h-9 items-center gap-2 rounded-md bg-blue-600 px-4 text-sm text-white hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-500"><Download className="h-4 w-4" />{tx("下载此文件")}</button> : null}</div></div>;
     if (preview.kind === "text") return <TextPreviewPanel key={selectedNode.name} name={selectedNode.name} text={preview.text} />;
     if (preview.kind === "image") return <LocalImagePreview sourceUrl={preview.url} name={selectedNode.name} onNotify={onNotify} />;
     if (preview.kind === "pdf") return <LocalPdfPreview sourceUrl={preview.url} name={selectedNode.name} onNotify={onNotify} />;
-    if (preview.kind === "office") return <ZiziyiOfficeFrame key={selectedNode.path} sourceUrl={preview.url} fileName={selectedNode.name} userId="archive-viewer" userName="压缩包预览" mode="view" className="bg-white dark:bg-gray-950" />;
+    if (preview.kind === "office") return <ZiziyiOfficeFrame key={selectedNode.path} sourceUrl={preview.url} fileName={selectedNode.name} userId="archive-viewer" userName={tx("压缩包预览")} mode="view" className="bg-white dark:bg-gray-950" />;
     if (preview.kind === "ebook") return <LocalEpubPreview sourceUrl={preview.url} name={selectedNode.name} size={selectedNode.size} />;
     if (preview.kind === "model") return <LocalModelPreview sourceUrl={preview.url} name={selectedNode.name} onNotify={onNotify} />;
     if (preview.kind === "cad") {
       const cadUrl = buildMlightCadPreviewUrl(preview.url, selectedNode.name);
-      return cadUrl ? <iframe src={cadUrl} className="h-full w-full border-0 bg-white dark:bg-gray-950" title={`CAD 预览：${selectedNode.name}`} allowFullScreen /> : <div className="flex h-full items-center justify-center bg-white px-6 text-center text-sm text-red-600 dark:bg-gray-950 dark:text-red-300">CAD 预览器地址未配置</div>;
+      return cadUrl ? <iframe src={cadUrl} className="h-full w-full border-0 bg-white dark:bg-gray-950" title={tx("CAD 预览：{name}", { name: selectedNode.name })} allowFullScreen /> : <div className="flex h-full items-center justify-center bg-white px-6 text-center text-sm text-red-600 dark:bg-gray-950 dark:text-red-300">{tx("CAD 预览器地址未配置")}</div>;
     }
     if (preview.kind === "audio") return <div className="h-full overflow-hidden bg-white dark:bg-gray-900"><AudioPreviewPlayer name={selectedNode.name} keyPath={selectedNode.path} url={preview.url} size={selectedNode.size} onDownload={() => downloadEntry()} /></div>;
     return <div className="h-full overflow-hidden bg-black"><ArtVideoPlayer url={preview.url} title={selectedNode.name} /></div>;
   };
 
   const mobileActions = [
-    ...(selectedNode?.entry ? [{ id: "download", label: "下载当前文件", shortLabel: "下载", icon: <Download className="h-4 w-4" />, disabled: false, run: () => { void downloadEntry(); } }] : []),
-    ...(selectedNode?.path ? [{ id: "parent", label: "返回上级目录", shortLabel: "上级", icon: <FolderOpen className="h-4 w-4" />, disabled: false, run: () => { const parts = selectedNode.path.split("/"); parts.pop(); setSelectedPath(parts.join("/")); } }] : []),
-    ...(selectedNode?.path ? [{ id: "root", label: "返回压缩包根目录", shortLabel: "根目录", icon: <Archive className="h-4 w-4" />, disabled: false, run: () => setSelectedPath("") }] : []),
-    { id: "expand", label: "展开全部目录", shortLabel: "展开", icon: <ChevronsDownUp className="h-4 w-4" />, disabled: false, run: () => setExpanded(new Set(nodes.filter((node) => node.directory).map((node) => node.path))) },
-    { id: "collapse", label: "折叠全部目录", shortLabel: "折叠", icon: <ChevronsDownUp className="h-4 w-4 rotate-180" />, disabled: false, run: () => setExpanded(new Set()) },
+    ...(selectedNode?.entry ? [{ id: "download", label: tx("下载当前文件"), shortLabel: tx("下载"), icon: <Download className="h-4 w-4" />, disabled: false, run: () => { void downloadEntry(); } }] : []),
+    ...(selectedNode?.path ? [{ id: "parent", label: tx("返回上级目录"), shortLabel: tx("上级"), icon: <FolderOpen className="h-4 w-4" />, disabled: false, run: () => { const parts = selectedNode.path.split("/"); parts.pop(); setSelectedPath(parts.join("/")); } }] : []),
+    ...(selectedNode?.path ? [{ id: "root", label: tx("返回压缩包根目录"), shortLabel: tx("根目录"), icon: <Archive className="h-4 w-4" />, disabled: false, run: () => setSelectedPath("") }] : []),
+    { id: "expand", label: tx("展开全部目录"), shortLabel: tx("展开"), icon: <ChevronsDownUp className="h-4 w-4" />, disabled: false, run: () => setExpanded(new Set(nodes.filter((node) => node.directory).map((node) => node.path))) },
+    { id: "collapse", label: tx("折叠全部目录"), shortLabel: tx("折叠"), icon: <ChevronsDownUp className="h-4 w-4 rotate-180" />, disabled: false, run: () => setExpanded(new Set()) },
   ];
   const { measureRef: mobileToolbarMeasureRef, visibleCount: mobileVisibleActionCount } = useResponsivePreviewToolbar({
     fixedWidths: [32, 96],
@@ -522,7 +524,7 @@ export default function LocalZipPreview({ sourceUrl, name = "压缩包", size, o
   });
   const mobileOverflowActions = mobileActions.slice(mobileVisibleActionCount);
 
-  if (tooLarge) return <div className="flex h-full items-center justify-center bg-white px-6 text-center text-sm text-amber-700 dark:bg-gray-950 dark:text-amber-300">压缩包超过 250 MB。为避免浏览器内存占用过高，请下载后在本地解压。</div>;
+  if (tooLarge) return <div className="flex h-full items-center justify-center bg-white px-6 text-center text-sm text-amber-700 dark:bg-gray-950 dark:text-amber-300">{tx("压缩包超过 250 MB。为避免浏览器内存占用过高，请下载后在本地解压。")}</div>;
   if (passwordRequired) {
     return (
       <div className="flex h-full items-center justify-center bg-white px-5 py-8 dark:bg-gray-950">
@@ -531,9 +533,9 @@ export default function LocalZipPreview({ sourceUrl, name = "压缩包", size, o
           onSubmit={(event) => { event.preventDefault(); void unlockArchive(); }}
         >
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-300"><LockKeyhole className="h-6 w-6" /></div>
-          <div className="mt-4 text-center text-base font-medium text-gray-900 dark:text-gray-100">此压缩包需要密码</div>
+          <div className="mt-4 text-center text-base font-medium text-gray-900 dark:text-gray-100">{tx("此压缩包需要密码")}</div>
           <div className="mt-1 truncate text-center text-xs text-gray-500 dark:text-gray-400" title={name}>{name}</div>
-          <label className="mt-5 block text-xs font-medium text-gray-700 dark:text-gray-300" htmlFor="archive-password">压缩包密码</label>
+          <label className="mt-5 block text-xs font-medium text-gray-700 dark:text-gray-300" htmlFor="archive-password">{tx("压缩包密码")}</label>
           <div className={`mt-2 flex h-10 items-center rounded-lg border bg-white px-3 dark:bg-gray-950 ${passwordError ? "border-red-400 dark:border-red-700" : "border-gray-300 focus-within:border-blue-500 dark:border-gray-700 dark:focus-within:border-blue-500"}`}>
             <input
               id="archive-password"
@@ -543,39 +545,39 @@ export default function LocalZipPreview({ sourceUrl, name = "压缩包", size, o
               value={password}
               disabled={unlocking}
               onChange={(event) => { setPassword(event.target.value); if (passwordError) setPasswordError(""); }}
-              placeholder="请输入密码"
+              placeholder={tx("请输入密码")}
               className="min-w-0 flex-1 bg-transparent text-sm text-gray-900 outline-none placeholder:text-gray-400 disabled:opacity-60 dark:text-gray-100 dark:placeholder:text-gray-600"
             />
-            <button type="button" onClick={() => setShowPassword((value) => !value)} className="ml-2 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-gray-200" title={showPassword ? "隐藏密码" : "显示密码"} aria-label={showPassword ? "隐藏密码" : "显示密码"}>
+            <button type="button" onClick={() => setShowPassword((value) => !value)} className="ml-2 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-gray-200" title={tx(showPassword ? "隐藏密码" : "显示密码")} aria-label={tx(showPassword ? "隐藏密码" : "显示密码")}>
               {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
           </div>
-          {passwordError ? <div className="mt-2 text-xs leading-5 text-red-600 dark:text-red-300">{passwordError}</div> : <div className="mt-2 text-xs leading-5 text-gray-400 dark:text-gray-500">密码仅用于当前浏览器内解密，不会上传或保存。</div>}
+          {passwordError ? <div className="mt-2 text-xs leading-5 text-red-600 dark:text-red-300">{tx(passwordError)}</div> : <div className="mt-2 text-xs leading-5 text-gray-400 dark:text-gray-500">{tx("密码仅用于当前浏览器内解密，不会上传或保存。")}</div>}
           <button type="submit" disabled={unlocking || !password} className="mt-5 inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-wait disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500">
-            {unlocking ? "正在验证密码…" : "解锁并预览"}
+            {tx(unlocking ? "正在验证密码…" : "解锁并预览")}
           </button>
         </form>
       </div>
     );
   }
-  if (error) return <div className="flex h-full items-center justify-center bg-white px-6 text-center text-sm text-red-600 dark:bg-gray-950 dark:text-red-300">{error}</div>;
-  if (loading || !tree) return <LoadingState variant="preview" label="正在解析压缩包…" className="bg-white px-6 dark:bg-gray-950" />;
+  if (error) return <div className="flex h-full items-center justify-center bg-white px-6 text-center text-sm text-red-600 dark:bg-gray-950 dark:text-red-300">{tx(error)}</div>;
+  if (loading || !tree) return <LoadingState variant="preview" label={tx("正在解析压缩包…")} className="bg-white px-6 dark:bg-gray-950" />;
 
   return (
     <div className="relative flex h-full min-h-0 overflow-hidden bg-white text-gray-800 dark:bg-gray-900 dark:text-gray-100">
-      <button type="button" className={`${mobileTreeOpen ? "opacity-100" : "pointer-events-none opacity-0"} absolute inset-0 z-20 bg-black/25 transition-opacity duration-300 ease-out motion-reduce:transition-none md:hidden`} onClick={() => setMobileTreeOpen(false)} aria-label="关闭压缩包目录" />
+      <button type="button" className={`${mobileTreeOpen ? "opacity-100" : "pointer-events-none opacity-0"} absolute inset-0 z-20 bg-black/25 transition-opacity duration-300 ease-out motion-reduce:transition-none md:hidden`} onClick={() => setMobileTreeOpen(false)} aria-label={tx("关闭压缩包目录")} />
       <aside className={`${mobileTreeOpen ? "translate-x-0 opacity-100" : "pointer-events-none -translate-x-full opacity-0"} absolute inset-y-0 left-0 z-30 flex w-[min(86vw,21rem)] flex-col border-r border-gray-200 bg-white shadow-xl transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform motion-reduce:transition-none md:pointer-events-auto md:relative md:translate-x-0 md:w-72 md:shrink-0 md:opacity-100 md:shadow-none dark:border-gray-800 dark:bg-gray-900`}>
-        <div ref={searchHeaderRef} className="relative flex h-11 shrink-0 items-center border-b border-gray-200 px-3 dark:border-gray-800"><div className={`flex min-w-0 flex-1 items-center gap-1.5 transition-opacity ${searchOpen ? "opacity-0" : "opacity-100"}`}><img src="/file-icons/archivepackage.svg" alt="" aria-hidden="true" className="h-7 w-7 shrink-0 object-contain" draggable={false} /><span className="truncate text-xs font-medium text-gray-700 dark:text-gray-200" title={name}>{name}</span></div>{searchOpen ? <label className="absolute inset-y-1.5 left-2 right-20 flex items-center gap-1.5 rounded-md border border-blue-300 bg-white px-2 shadow-sm dark:border-blue-700 dark:bg-gray-950 md:right-10"><Search className="h-3.5 w-3.5 shrink-0 text-gray-400 dark:text-gray-500" /><input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") { setSearchOpen(false); setQuery(""); } }} placeholder="搜索压缩包内容" className="min-w-0 flex-1 bg-transparent text-xs text-gray-800 outline-none placeholder:text-gray-400 dark:text-gray-100 dark:placeholder:text-gray-500" /></label> : null}<button type="button" onClick={() => { setSearchOpen((open) => !open); if (searchOpen) setQuery(""); }} className="absolute right-10 z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-gray-500 hover:bg-blue-50 hover:text-blue-700 dark:text-gray-400 dark:hover:bg-blue-950/60 dark:hover:text-blue-300 md:right-1" title={searchOpen ? "关闭搜索" : "搜索压缩包内容"} aria-label={searchOpen ? "关闭搜索" : "搜索压缩包内容"}><Search className="h-4 w-4" /></button><button type="button" onClick={() => { setMobileTreeOpen(false); setSearchOpen(false); setQuery(""); }} className="absolute right-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-gray-400 hover:bg-gray-100 hover:text-gray-700 md:hidden dark:text-gray-500 dark:hover:bg-gray-800 dark:hover:text-gray-200"><X className="h-4 w-4" /></button></div>
-        <div className="min-h-0 flex-1 overflow-auto py-1">{tree ? renderNodes(tree.children) : null}{filteredPaths?.size === 0 ? <div className="px-4 py-8 text-center text-xs text-gray-400 dark:text-gray-500">没有匹配的文件或文件夹</div> : null}</div>
-        <div className="shrink-0 border-t border-gray-200 px-3 py-2 dark:border-gray-800"><div className="truncate text-[11px] leading-5 text-gray-500 dark:text-gray-400">{folderCount} 个文件夹 · {fileCount} 个文件 · 解压后 {hasUncompressedSize ? formatSize(uncompressedSize) : "大小未知"}</div></div>
+        <div ref={searchHeaderRef} className="relative flex h-11 shrink-0 items-center border-b border-gray-200 px-3 dark:border-gray-800"><div className={`flex min-w-0 flex-1 items-center gap-1.5 transition-opacity ${searchOpen ? "opacity-0" : "opacity-100"}`}><img src="/file-icons/archivepackage.svg" alt="" aria-hidden="true" className="h-7 w-7 shrink-0 object-contain" draggable={false} /><span className="truncate text-xs font-medium text-gray-700 dark:text-gray-200" title={name}>{name}</span></div>{searchOpen ? <label className="absolute inset-y-1.5 left-2 right-20 flex items-center gap-1.5 rounded-md border border-blue-300 bg-white px-2 shadow-sm dark:border-blue-700 dark:bg-gray-950 md:right-10"><Search className="h-3.5 w-3.5 shrink-0 text-gray-400 dark:text-gray-500" /><input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") { setSearchOpen(false); setQuery(""); } }} placeholder={tx("搜索压缩包内容")} className="min-w-0 flex-1 bg-transparent text-xs text-gray-800 outline-none placeholder:text-gray-400 dark:text-gray-100 dark:placeholder:text-gray-500" /></label> : null}<button type="button" onClick={() => { setSearchOpen((open) => !open); if (searchOpen) setQuery(""); }} className="absolute right-10 z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-gray-500 hover:bg-blue-50 hover:text-blue-700 dark:text-gray-400 dark:hover:bg-blue-950/60 dark:hover:text-blue-300 md:right-1" title={tx(searchOpen ? "关闭搜索" : "搜索压缩包内容")} aria-label={tx(searchOpen ? "关闭搜索" : "搜索压缩包内容")}><Search className="h-4 w-4" /></button><button type="button" onClick={() => { setMobileTreeOpen(false); setSearchOpen(false); setQuery(""); }} className="absolute right-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-gray-400 hover:bg-gray-100 hover:text-gray-700 md:hidden dark:text-gray-500 dark:hover:bg-gray-800 dark:hover:text-gray-200"><X className="h-4 w-4" /></button></div>
+        <div className="min-h-0 flex-1 overflow-auto py-1">{tree ? renderNodes(tree.children) : null}{filteredPaths?.size === 0 ? <div className="px-4 py-8 text-center text-xs text-gray-400 dark:text-gray-500">{tx("没有匹配的文件或文件夹")}</div> : null}</div>
+        <div className="shrink-0 border-t border-gray-200 px-3 py-2 dark:border-gray-800"><div className="truncate text-[11px] leading-5 text-gray-500 dark:text-gray-400">{tx("{folders} 个文件夹 · {files} 个文件 · 解压后 {size}", { folders: folderCount, files: fileCount, size: hasUncompressedSize ? formatSize(uncompressedSize) : tx("大小未知") })}</div></div>
       </aside>
       <main className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div ref={mobileToolbarMeasureRef} className="relative flex h-11 shrink-0 items-center gap-0.5 border-b border-gray-200 bg-white px-1.5 text-gray-700 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-200 md:hidden">
-          <button type="button" onClick={() => setMobileTreeOpen(true)} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/60 dark:hover:text-blue-300" title="打开压缩包目录" aria-label="打开压缩包目录"><Menu className="h-4 w-4" /></button>
-          <span className="min-w-0 flex-1 truncate px-1 text-xs font-medium" title={selectedNode?.path || "压缩包"}>{selectedNode?.name || "压缩包"}</span>
+          <button type="button" onClick={() => setMobileTreeOpen(true)} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/60 dark:hover:text-blue-300" title={tx("打开压缩包目录")} aria-label={tx("打开压缩包目录")}><Menu className="h-4 w-4" /></button>
+          <span className="min-w-0 flex-1 truncate px-1 text-xs font-medium" title={selectedNode?.path || tx("压缩包")}>{selectedNode?.name || tx("压缩包")}</span>
           {mobileActions.slice(0, mobileVisibleActionCount).map((action) => <button key={action.id} type="button" disabled={action.disabled} onClick={action.run} className="inline-flex h-10 w-11 shrink-0 flex-col items-center justify-center gap-1 rounded-md leading-none hover:bg-blue-50 hover:text-blue-700 disabled:opacity-30 dark:hover:bg-blue-950/60 dark:hover:text-blue-300" title={action.label} aria-label={action.label}>{action.icon}<span className="text-[9px] leading-[0.75rem]">{action.shortLabel}</span></button>)}
           {mobileOverflowActions.length ? <div ref={mobileActionsRef} className="relative shrink-0">
-            <button type="button" onClick={() => setMobileActionsOpen((value) => !value)} className={`inline-flex h-10 w-11 flex-col items-center justify-center gap-1 rounded-md leading-none ${mobileActionsOpen ? "bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300" : "hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/60 dark:hover:text-blue-300"}`} title="更多压缩包工具" aria-label="更多压缩包工具" aria-expanded={mobileActionsOpen}><MoreHorizontal className="h-4 w-4" /><span className="text-[9px] leading-[0.75rem]">更多</span></button>
+            <button type="button" onClick={() => setMobileActionsOpen((value) => !value)} className={`inline-flex h-10 w-11 flex-col items-center justify-center gap-1 rounded-md leading-none ${mobileActionsOpen ? "bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300" : "hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/60 dark:hover:text-blue-300"}`} title={tx("更多压缩包工具")} aria-label={tx("更多压缩包工具")} aria-expanded={mobileActionsOpen}><MoreHorizontal className="h-4 w-4" /><span className="text-[9px] leading-[0.75rem]">{tx("更多")}</span></button>
             {mobileActionsOpen ? (
               <div className="absolute right-0 top-11 z-40 grid w-44 gap-0.5 rounded-lg border border-gray-200 bg-white p-1.5 text-gray-700 shadow-xl dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
                 {mobileOverflowActions.map((action) => <button key={action.id} type="button" disabled={action.disabled} onClick={() => { action.run(); setMobileActionsOpen(false); }} className="flex h-9 items-center gap-2 rounded-md px-2.5 text-left text-xs hover:bg-blue-50 hover:text-blue-700 disabled:opacity-40 dark:hover:bg-blue-950/60 dark:hover:text-blue-300">{action.icon}<span>{action.label}</span></button>)}
@@ -584,7 +586,7 @@ export default function LocalZipPreview({ sourceUrl, name = "压缩包", size, o
           </div> : null}
         </div>
 
-        <div className="hidden h-11 shrink-0 items-center gap-2 border-b border-gray-200 bg-white px-3 dark:border-gray-800 dark:bg-gray-900 md:flex"><div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto whitespace-nowrap text-xs text-gray-500 dark:text-gray-400"><button type="button" onClick={() => setSelectedPath("")} className="shrink-0 rounded px-1.5 py-1 hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/60 dark:hover:text-blue-300">压缩包</button>{breadcrumbs.map((segment, index) => { const path = breadcrumbs.slice(0, index + 1).join("/"); return <span key={path} className="flex shrink-0 items-center gap-1"><ChevronRight className="h-3 w-3 text-gray-300 dark:text-gray-600" /><button type="button" onClick={() => setSelectedPath(path)} className={`max-w-40 truncate rounded px-1.5 py-1 hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/60 dark:hover:text-blue-300 ${index === breadcrumbs.length - 1 ? "font-medium text-gray-800 dark:text-gray-100" : ""}`}>{segment}</button></span>; })}</div>{selectedNode?.entry ? <button type="button" onClick={() => void downloadEntry()} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs text-gray-600 hover:bg-blue-50 hover:text-blue-700 dark:text-gray-300 dark:hover:bg-blue-950/60 dark:hover:text-blue-300"><Download className="h-4 w-4" />下载文件</button> : null}</div>
+        <div className="hidden h-11 shrink-0 items-center gap-2 border-b border-gray-200 bg-white px-3 dark:border-gray-800 dark:bg-gray-900 md:flex"><div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto whitespace-nowrap text-xs text-gray-500 dark:text-gray-400"><button type="button" onClick={() => setSelectedPath("")} className="shrink-0 rounded px-1.5 py-1 hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/60 dark:hover:text-blue-300">{tx("压缩包")}</button>{breadcrumbs.map((segment, index) => { const path = breadcrumbs.slice(0, index + 1).join("/"); return <span key={path} className="flex shrink-0 items-center gap-1"><ChevronRight className="h-3 w-3 text-gray-300 dark:text-gray-600" /><button type="button" onClick={() => setSelectedPath(path)} className={`max-w-40 truncate rounded px-1.5 py-1 hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/60 dark:hover:text-blue-300 ${index === breadcrumbs.length - 1 ? "font-medium text-gray-800 dark:text-gray-100" : ""}`}>{segment}</button></span>; })}</div>{selectedNode?.entry ? <button type="button" onClick={() => void downloadEntry()} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs text-gray-600 hover:bg-blue-50 hover:text-blue-700 dark:text-gray-300 dark:hover:bg-blue-950/60 dark:hover:text-blue-300"><Download className="h-4 w-4" />{tx("下载文件")}</button> : null}</div>
         <div className="min-h-0 flex-1 overflow-hidden bg-white dark:bg-gray-950">{renderPreview()}</div>
       </main>
     </div>
@@ -592,5 +594,6 @@ export default function LocalZipPreview({ sourceUrl, name = "压缩包", size, o
 }
 
 function EmptyArchiveState({ onOpenDirectory }: { onOpenDirectory: () => void }) {
-  return <div className="flex h-full items-center justify-center bg-white p-6 text-center dark:bg-gray-950"><div><Archive className="mx-auto h-14 w-14 text-blue-200 dark:text-blue-500" /><div className="mt-3 font-medium text-gray-800 dark:text-gray-100">选择一个文件开始预览</div><div className="mt-2 max-w-sm text-sm leading-6 text-gray-500 dark:text-gray-400">支持 PDF、图片、文本与代码、音频、视频、CAD 及 3D 模型等浏览器本地预览格式。其他格式将提供安全提示和下载入口。</div><button type="button" onClick={onOpenDirectory} className="mx-auto mt-5 inline-flex h-9 items-center gap-2 rounded-md bg-blue-600 px-4 text-sm font-medium text-white hover:bg-blue-700 md:hidden dark:bg-blue-600 dark:hover:bg-blue-500"><FolderOpen className="h-4 w-4" />打开文件目录<ChevronRight className="h-4 w-4" /></button></div></div>;
+  const { tx } = useI18n();
+  return <div className="flex h-full items-center justify-center bg-white p-6 text-center dark:bg-gray-950"><div><Archive className="mx-auto h-14 w-14 text-blue-200 dark:text-blue-500" /><div className="mt-3 font-medium text-gray-800 dark:text-gray-100">{tx("选择一个文件开始预览")}</div><div className="mt-2 max-w-sm text-sm leading-6 text-gray-500 dark:text-gray-400">{tx("支持 PDF、图片、文本与代码、音频、视频、CAD 及 3D 模型等浏览器本地预览格式。其他格式将提供安全提示和下载入口。")}</div><button type="button" onClick={onOpenDirectory} className="mx-auto mt-5 inline-flex h-9 items-center gap-2 rounded-md bg-blue-600 px-4 text-sm font-medium text-white hover:bg-blue-700 md:hidden dark:bg-blue-600 dark:hover:bg-blue-500"><FolderOpen className="h-4 w-4" />{tx("打开文件目录")}<ChevronRight className="h-4 w-4" /></button></div></div>;
 }

@@ -8,6 +8,7 @@ import FadeArc from "./loading-ui/FadeArc";
 import Modal from "./Modal";
 import PdfEditorPanel from "./PdfEditorPanel";
 import type { FileEditorParticipant, FileEditorPresenceStatus } from "./useFileEditorPresence";
+import { useI18n } from "./I18nProvider";
 
 type PdfDocument = Awaited<ReturnType<(typeof import("pdfjs-dist"))["getDocument"]>["promise"]>;
 type PdfOutline = Awaited<ReturnType<PdfDocument["getOutline"]>>;
@@ -47,7 +48,7 @@ const displayValue = (value: unknown): string => {
   if (typeof value === "number" || typeof value === "boolean") return String(value);
   return "";
 };
-const formatBytes = (bytes: number | null) => {
+const formatBytes = (bytes: number | null, locale: string, tx: (source: string, values?: Record<string, string | number>) => string) => {
   if (bytes === null || !Number.isFinite(bytes)) return "—";
   if (bytes < 1024) return `${bytes} B`;
   const units = ["KB", "MB", "GB", "TB"];
@@ -57,7 +58,7 @@ const formatBytes = (bytes: number | null) => {
     value /= 1024;
     unit += 1;
   }
-  return `${value.toLocaleString("zh-CN", { maximumFractionDigits: value >= 100 ? 0 : value >= 10 ? 1 : 2 })} ${units[unit]}（${bytes.toLocaleString("zh-CN")} 字节）`;
+  return tx("{size}（{bytes} 字节）", { size: `${value.toLocaleString(locale, { maximumFractionDigits: value >= 100 ? 0 : value >= 10 ? 1 : 2 })} ${units[unit]}`, bytes: bytes.toLocaleString(locale) });
 };
 const formatPdfDate = (value: unknown) => {
   const raw = displayValue(value);
@@ -67,7 +68,7 @@ const formatPdfDate = (value: unknown) => {
   const [, year, month = "01", day = "01", hour = "00", minute = "00", second = "00"] = match;
   return `${year}-${month}-${day} ${hour}:${minute}:${second}`;
 };
-const formatPageSize = (widthPoints: number, heightPoints: number) => {
+const formatPageSize = (widthPoints: number, heightPoints: number, tx: (source: string, values?: Record<string, string | number>) => string) => {
   const width = widthPoints * 25.4 / 72;
   const height = heightPoints * 25.4 / 72;
   const short = Math.min(width, height);
@@ -80,8 +81,8 @@ const formatPageSize = (widthPoints: number, heightPoints: number) => {
     { name: "Legal", short: 215.9, long: 355.6 },
   ];
   const known = knownSizes.find((size) => Math.abs(short - size.short) < 3 && Math.abs(long - size.long) < 3)?.name;
-  const orientation = width > height ? "横向" : "纵向";
-  return `${Math.round(width)} × ${Math.round(height)} 毫米${known ? `（${known}，${orientation}）` : `（${orientation}）`}`;
+  const orientation = tx(width > height ? "横向" : "纵向");
+  return tx(known ? "{width} × {height} 毫米（{name}，{orientation}）" : "{width} × {height} 毫米（{orientation}）", { width: Math.round(width), height: Math.round(height), name: known ?? "", orientation });
 };
 const isIOSDevice = () => {
   if (typeof navigator === "undefined") return false;
@@ -92,6 +93,7 @@ const isWebKitBrowser = () => isIOSDevice() || (
 );
 
 export default function LocalPdfPreview({ sourceUrl, name = "document.pdf", getProxyUrl, onNotify, canEdit = false, showEditAction = canEdit, onEditDenied, onSave, onEditorDirtyChange, onEditingChange, presenceEditors = [], presenceStatus = "idle", currentUserId }: { sourceUrl: string; name?: string; getProxyUrl?: () => Promise<string>; onNotify?: (notice: OperationNotice) => void; canEdit?: boolean; showEditAction?: boolean; onEditDenied?: () => void; onSave?: (data: Uint8Array) => Promise<void>; onEditorDirtyChange?: (dirty: boolean) => void; onEditingChange?: (editing: boolean) => void; presenceEditors?: FileEditorParticipant[]; presenceStatus?: FileEditorPresenceStatus; currentUserId?: string }) {
+  const { locale, tx } = useI18n();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const canvasAreaRef = useRef<HTMLDivElement>(null);
   const mobileMoreRef = useRef<HTMLDivElement>(null);
@@ -388,7 +390,7 @@ export default function LocalPdfPreview({ sourceUrl, name = "document.pdf", getP
         fileName: name,
         fileSize: downloadResult.status === "fulfilled" ? downloadResult.value.length : null,
         pageCount: currentDocument.numPages,
-        pageSize: viewport ? formatPageSize(viewport.width, viewport.height) : "",
+        pageSize: viewport ? formatPageSize(viewport.width, viewport.height, tx) : "",
         title: read("Title", "dc:title"),
         author: read("Author", "dc:creator"),
         subject: read("Subject", "dc:description"),
@@ -751,7 +753,7 @@ export default function LocalPdfPreview({ sourceUrl, name = "document.pdf", getP
     const path = parentPath ? `${parentPath}.${index}` : String(index);
     const hasChildren = item.items.length > 0;
     const expanded = expandedOutline.has(path);
-    return <div key={path}><div className="flex items-center rounded-md hover:bg-blue-50 dark:hover:bg-blue-950/50" style={{ paddingLeft: `${path.split(".").length * 8}px` }}><button type="button" disabled={!hasChildren} onClick={() => setExpandedOutline((current) => { const next = new Set(current); if (next.has(path)) next.delete(path); else next.add(path); return next; })} className="flex h-7 w-6 shrink-0 items-center justify-center text-gray-400 disabled:opacity-0 dark:text-gray-500" aria-label={expanded ? "折叠目录" : "展开目录"}>{expanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}</button><button type="button" onClick={() => void openOutlineDestination(item)} className="min-w-0 flex-1 truncate py-1.5 pr-2 text-left text-xs text-gray-700 dark:text-gray-200" title={item.title}>{item.title || "未命名章节"}</button></div>{hasChildren && expanded ? renderOutline(item.items, path) : null}</div>;
+    return <div key={path}><div className="flex items-center rounded-md hover:bg-blue-50 dark:hover:bg-blue-950/50" style={{ paddingLeft: `${path.split(".").length * 8}px` }}><button type="button" disabled={!hasChildren} onClick={() => setExpandedOutline((current) => { const next = new Set(current); if (next.has(path)) next.delete(path); else next.add(path); return next; })} className="flex h-7 w-6 shrink-0 items-center justify-center text-gray-400 disabled:opacity-0 dark:text-gray-500" aria-label={tx(expanded ? "折叠目录" : "展开目录")}>{expanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}</button><button type="button" onClick={() => void openOutlineDestination(item)} className="min-w-0 flex-1 truncate py-1.5 pr-2 text-left text-xs text-gray-700 dark:text-gray-200" title={item.title}>{item.title || tx("未命名章节")}</button></div>{hasChildren && expanded ? renderOutline(item.items, path) : null}</div>;
   });
 
   const requestEdit = () => {
@@ -763,17 +765,17 @@ export default function LocalPdfPreview({ sourceUrl, name = "document.pdf", getP
   };
 
   const mobileActions = [
-    ...(showEditAction ? [{ id: "edit", label: "注释与编辑", shortLabel: "编辑", icon: <FilePenLine className="h-4 w-4" />, active: editorOpen, run: requestEdit }] : []),
-    { id: "search", label: "查找文档", shortLabel: "查找", icon: <Search className="h-4 w-4" />, active: sidebarOpen && sidebarTab === "search", run: () => { setSidebarOpen(true); setSidebarTab("search"); } },
-    { id: "view-mode", label: viewMode === "single" ? "切换连续阅读" : "切换单页阅读", shortLabel: viewMode === "single" ? "连续" : "单页", icon: <Rows3 className="h-4 w-4" />, active: viewMode === "continuous", run: () => changeViewMode(viewMode === "single" ? "continuous" : "single") },
-    { id: "download", label: "下载 PDF", shortLabel: "下载", icon: <Download className="h-4 w-4" />, active: false, run: downloadPdf },
-    { id: "zoom-out", label: "缩小页面", shortLabel: "缩小", icon: <ZoomOut className="h-4 w-4" />, active: false, run: () => changeZoom(-0.15) },
-    { id: "zoom-in", label: "放大页面", shortLabel: "放大", icon: <ZoomIn className="h-4 w-4" />, active: false, run: () => changeZoom(0.15) },
-    { id: "properties", label: "文档属性", shortLabel: "属性", icon: <FileText className="h-4 w-4" />, active: propertiesOpen, run: openDocumentProperties },
-    { id: "fit-width", label: "适合页面宽度", shortLabel: "适宽", icon: <Maximize className="h-4 w-4" />, active: fitMode === "width", run: () => setFitMode("width") },
-    { id: "fit-page", label: "显示完整页面", shortLabel: "整页", icon: <Maximize2 className="h-4 w-4" />, active: fitMode === "page", run: () => setFitMode("page") },
-    { id: "rotate", label: "顺时针旋转", shortLabel: "旋转", icon: <RotateCw className="h-4 w-4" />, active: false, run: () => setRotation((value) => (value + 90) % 360) },
-    { id: "print", label: "打印 PDF", shortLabel: "打印", icon: <Printer className="h-4 w-4" />, active: false, run: printPdf },
+    ...(showEditAction ? [{ id: "edit", label: tx("注释与编辑"), shortLabel: tx("编辑"), icon: <FilePenLine className="h-4 w-4" />, active: editorOpen, run: requestEdit }] : []),
+    { id: "search", label: tx("查找文档"), shortLabel: tx("查找"), icon: <Search className="h-4 w-4" />, active: sidebarOpen && sidebarTab === "search", run: () => { setSidebarOpen(true); setSidebarTab("search"); } },
+    { id: "view-mode", label: tx(viewMode === "single" ? "切换连续阅读" : "切换单页阅读"), shortLabel: tx(viewMode === "single" ? "连续" : "单页"), icon: <Rows3 className="h-4 w-4" />, active: viewMode === "continuous", run: () => changeViewMode(viewMode === "single" ? "continuous" : "single") },
+    { id: "download", label: tx("下载 PDF"), shortLabel: tx("下载"), icon: <Download className="h-4 w-4" />, active: false, run: downloadPdf },
+    { id: "zoom-out", label: tx("缩小页面"), shortLabel: tx("缩小"), icon: <ZoomOut className="h-4 w-4" />, active: false, run: () => changeZoom(-0.15) },
+    { id: "zoom-in", label: tx("放大页面"), shortLabel: tx("放大"), icon: <ZoomIn className="h-4 w-4" />, active: false, run: () => changeZoom(0.15) },
+    { id: "properties", label: tx("文档属性"), shortLabel: tx("属性"), icon: <FileText className="h-4 w-4" />, active: propertiesOpen, run: openDocumentProperties },
+    { id: "fit-width", label: tx("适合页面宽度"), shortLabel: tx("适宽"), icon: <Maximize className="h-4 w-4" />, active: fitMode === "width", run: () => setFitMode("width") },
+    { id: "fit-page", label: tx("显示完整页面"), shortLabel: tx("整页"), icon: <Maximize2 className="h-4 w-4" />, active: fitMode === "page", run: () => setFitMode("page") },
+    { id: "rotate", label: tx("顺时针旋转"), shortLabel: tx("旋转"), icon: <RotateCw className="h-4 w-4" />, active: false, run: () => setRotation((value) => (value + 90) % 360) },
+    { id: "print", label: tx("打印 PDF"), shortLabel: tx("打印"), icon: <Printer className="h-4 w-4" />, active: false, run: printPdf },
   ];
   const { measureRef: mobileToolbarMeasureRef, visibleCount: mobileVisibleActionCount } = useResponsivePreviewToolbar({
     fixedWidths: [32, 32, 48, 32],
@@ -799,16 +801,16 @@ export default function LocalPdfPreview({ sourceUrl, name = "document.pdf", getP
       else if (event.key === "-") changeZoom(-0.15);
     }}>
       <div ref={mobileToolbarMeasureRef} className="relative flex h-11 shrink-0 items-center justify-center gap-0.5 overflow-visible border-b border-gray-200 bg-white px-1 text-gray-700 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-200 lg:hidden">
-        <button type="button" onClick={() => setSidebarOpen((value) => !value)} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/60 dark:hover:text-blue-300" title="显示或隐藏侧栏" aria-label="显示或隐藏侧栏"><Menu className="h-4 w-4" /></button>
-        <button type="button" onClick={() => goToPage(pageNumber - 1)} disabled={!pdfDocument || pageNumber <= 1} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md hover:bg-blue-50 hover:text-blue-700 disabled:opacity-30 dark:hover:bg-blue-950/60 dark:hover:text-blue-300" title="上一页" aria-label="上一页"><ChevronLeft className="h-4 w-4" /></button>
+        <button type="button" onClick={() => setSidebarOpen((value) => !value)} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/60 dark:hover:text-blue-300" title={tx("显示或隐藏侧栏")} aria-label={tx("显示或隐藏侧栏")}><Menu className="h-4 w-4" /></button>
+        <button type="button" onClick={() => goToPage(pageNumber - 1)} disabled={!pdfDocument || pageNumber <= 1} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md hover:bg-blue-50 hover:text-blue-700 disabled:opacity-30 dark:hover:bg-blue-950/60 dark:hover:text-blue-300" title={tx("上一页")} aria-label={tx("上一页")}><ChevronLeft className="h-4 w-4" /></button>
         <div className="flex h-8 w-12 shrink-0 items-center justify-center gap-1">
-          <input aria-label="当前页码" value={pageInput} onChange={(event) => setPageInput(event.target.value.replace(/\D/g, ""))} onBlur={applyPageInput} onKeyDown={(event) => { if (event.key === "Enter") { applyPageInput(); event.currentTarget.blur(); } }} className="w-6 min-w-0 border-b border-transparent bg-transparent pb-px text-right text-[11px] text-gray-800 outline-none transition-colors focus:border-blue-500 dark:text-gray-100 dark:focus:border-blue-400" />
+          <input aria-label={tx("当前页码")} value={pageInput} onChange={(event) => setPageInput(event.target.value.replace(/\D/g, ""))} onBlur={applyPageInput} onKeyDown={(event) => { if (event.key === "Enter") { applyPageInput(); event.currentTarget.blur(); } }} className="w-6 min-w-0 border-b border-transparent bg-transparent pb-px text-right text-[11px] text-gray-800 outline-none transition-colors focus:border-blue-500 dark:text-gray-100 dark:focus:border-blue-400" />
           <span className="shrink-0 whitespace-nowrap text-[10px] text-gray-500 dark:text-gray-400">/ {pdfDocument?.numPages ?? "--"}</span>
         </div>
-        <button type="button" onClick={() => goToPage(pageNumber + 1)} disabled={!pdfDocument || pageNumber >= pdfDocument.numPages} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md hover:bg-blue-50 hover:text-blue-700 disabled:opacity-30 dark:hover:bg-blue-950/60 dark:hover:text-blue-300" title="下一页" aria-label="下一页"><ChevronRight className="h-4 w-4" /></button>
+        <button type="button" onClick={() => goToPage(pageNumber + 1)} disabled={!pdfDocument || pageNumber >= pdfDocument.numPages} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md hover:bg-blue-50 hover:text-blue-700 disabled:opacity-30 dark:hover:bg-blue-950/60 dark:hover:text-blue-300" title={tx("下一页")} aria-label={tx("下一页")}><ChevronRight className="h-4 w-4" /></button>
         {mobileActions.slice(0, mobileVisibleActionCount).map((action) => <button key={action.id} type="button" onClick={action.run} className={`inline-flex h-10 w-11 shrink-0 flex-col items-center justify-center gap-1 rounded-md leading-none ${action.active ? "bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300" : "hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/60 dark:hover:text-blue-300"}`} title={action.label} aria-label={action.label}>{action.icon}<span className="text-[9px] leading-[0.75rem]">{action.shortLabel}</span></button>)}
         {mobileOverflowActions.length ? <div ref={mobileMoreRef} className="relative shrink-0">
-          <button type="button" onClick={() => setMobileMoreOpen((value) => !value)} className={`inline-flex h-10 w-11 flex-col items-center justify-center gap-1 rounded-md leading-none ${mobileMoreOpen ? "bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300" : "hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/60 dark:hover:text-blue-300"}`} title="更多 PDF 工具" aria-label="更多 PDF 工具" aria-expanded={mobileMoreOpen}><MoreHorizontal className="h-4 w-4" /><span className="text-[9px] leading-[0.75rem]">更多</span></button>
+          <button type="button" onClick={() => setMobileMoreOpen((value) => !value)} className={`inline-flex h-10 w-11 flex-col items-center justify-center gap-1 rounded-md leading-none ${mobileMoreOpen ? "bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300" : "hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/60 dark:hover:text-blue-300"}`} title={tx("更多 PDF 工具")} aria-label={tx("更多 PDF 工具")} aria-expanded={mobileMoreOpen}><MoreHorizontal className="h-4 w-4" /><span className="text-[9px] leading-[0.75rem]">{tx("更多")}</span></button>
           {mobileMoreOpen ? (
             <div className="absolute right-0 top-11 z-40 grid w-44 gap-0.5 rounded-lg border border-gray-200 bg-white p-1.5 text-gray-700 shadow-xl dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
               {mobileOverflowActions.map((action) => <button key={action.id} type="button" onClick={() => { action.run(); setMobileMoreOpen(false); }} className={`flex h-9 items-center gap-2 rounded-md px-2.5 text-left text-xs ${action.active ? "bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300" : "hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/60 dark:hover:text-blue-300"}`}>{action.icon}<span>{action.label}</span></button>)}
@@ -818,28 +820,28 @@ export default function LocalPdfPreview({ sourceUrl, name = "document.pdf", getP
       </div>
 
       <div className="hidden h-12 shrink-0 items-center gap-1 border-b border-gray-200 bg-white px-2 text-gray-700 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-200 lg:flex">
-        <button type="button" onClick={() => setSidebarOpen((value) => !value)} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/60 dark:hover:text-blue-300" title="显示或隐藏侧栏"><Menu className="h-4 w-4" /><span>侧栏</span></button>
-        <button type="button" onClick={() => changeViewMode(viewMode === "single" ? "continuous" : "single")} className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs ${viewMode === "continuous" ? "bg-blue-50 font-medium text-blue-700 dark:bg-blue-950/60 dark:text-blue-300" : "hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/60 dark:hover:text-blue-300"}`} title={viewMode === "continuous" ? "切换为单页阅读" : "切换为连续阅读"}><Rows3 className="h-4 w-4" /><span>{viewMode === "continuous" ? "连续" : "单页"}</span></button>
+        <button type="button" onClick={() => setSidebarOpen((value) => !value)} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/60 dark:hover:text-blue-300" title={tx("显示或隐藏侧栏")}><Menu className="h-4 w-4" /><span>{tx("侧栏")}</span></button>
+        <button type="button" onClick={() => changeViewMode(viewMode === "single" ? "continuous" : "single")} className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs ${viewMode === "continuous" ? "bg-blue-50 font-medium text-blue-700 dark:bg-blue-950/60 dark:text-blue-300" : "hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/60 dark:hover:text-blue-300"}`} title={tx(viewMode === "continuous" ? "切换为单页阅读" : "切换为连续阅读")}><Rows3 className="h-4 w-4" /><span>{tx(viewMode === "continuous" ? "连续" : "单页")}</span></button>
         <span className="mx-0.5 h-5 w-px shrink-0 bg-gray-200 dark:bg-gray-700" />
-        <button type="button" onClick={() => goToPage(pageNumber - 1)} disabled={!pdfDocument || pageNumber <= 1} className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-xs hover:bg-blue-50 hover:text-blue-700 disabled:opacity-30 dark:hover:bg-blue-950/60 dark:hover:text-blue-300"><ChevronLeft className="h-4 w-4" />上一页</button>
-        <div className="flex h-8 shrink-0 items-center px-1"><input aria-label="当前页码" value={pageInput} onChange={(event) => setPageInput(event.target.value.replace(/\D/g, ""))} onBlur={applyPageInput} onKeyDown={(event) => { if (event.key === "Enter") { applyPageInput(); event.currentTarget.blur(); } }} className="w-9 border-b border-transparent bg-transparent pb-px text-center text-xs text-gray-800 outline-none transition-colors focus:border-blue-500 dark:text-gray-100 dark:focus:border-blue-400" /><span className="whitespace-nowrap pr-1 text-xs text-gray-500 dark:text-gray-400">/ {pdfDocument?.numPages ?? "--"}</span></div>
-        <button type="button" onClick={() => goToPage(pageNumber + 1)} disabled={!pdfDocument || pageNumber >= pdfDocument.numPages} className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-xs hover:bg-blue-50 hover:text-blue-700 disabled:opacity-30 dark:hover:bg-blue-950/60 dark:hover:text-blue-300">下一页<ChevronRight className="h-4 w-4" /></button>
+        <button type="button" onClick={() => goToPage(pageNumber - 1)} disabled={!pdfDocument || pageNumber <= 1} className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-xs hover:bg-blue-50 hover:text-blue-700 disabled:opacity-30 dark:hover:bg-blue-950/60 dark:hover:text-blue-300"><ChevronLeft className="h-4 w-4" />{tx("上一页")}</button>
+        <div className="flex h-8 shrink-0 items-center px-1"><input aria-label={tx("当前页码")} value={pageInput} onChange={(event) => setPageInput(event.target.value.replace(/\D/g, ""))} onBlur={applyPageInput} onKeyDown={(event) => { if (event.key === "Enter") { applyPageInput(); event.currentTarget.blur(); } }} className="w-9 border-b border-transparent bg-transparent pb-px text-center text-xs text-gray-800 outline-none transition-colors focus:border-blue-500 dark:text-gray-100 dark:focus:border-blue-400" /><span className="whitespace-nowrap pr-1 text-xs text-gray-500 dark:text-gray-400">/ {pdfDocument?.numPages ?? "--"}</span></div>
+        <button type="button" onClick={() => goToPage(pageNumber + 1)} disabled={!pdfDocument || pageNumber >= pdfDocument.numPages} className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-xs hover:bg-blue-50 hover:text-blue-700 disabled:opacity-30 dark:hover:bg-blue-950/60 dark:hover:text-blue-300">{tx("下一页")}<ChevronRight className="h-4 w-4" /></button>
         <span className="mx-0.5 h-5 w-px shrink-0 bg-gray-200 dark:bg-gray-700" />
-        <button type="button" onClick={() => changeZoom(-0.15)} disabled={!pdfDocument} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md hover:bg-blue-50 hover:text-blue-700 disabled:opacity-30 dark:hover:bg-blue-950/60 dark:hover:text-blue-300" title="缩小"><ZoomOut className="h-4 w-4" /></button>{zoomEditing ? <input autoFocus aria-label="PDF 缩放比例" value={zoomInput} onChange={(event) => setZoomInput(event.target.value.replace(/[^\d.]/g, ""))} onFocus={(event) => event.currentTarget.select()} onBlur={applyZoomInput} onKeyDown={(event) => { if (event.key === "Enter") { applyZoomInput(); event.currentTarget.blur(); } else if (event.key === "Escape") setZoomEditing(false); }} className="min-w-12 w-12 shrink-0 bg-transparent text-center text-xs text-gray-600 outline-none dark:text-gray-300" /> : <button type="button" onClick={startZoomEditing} disabled={!pdfDocument} className="min-w-12 shrink-0 text-center text-xs text-gray-600 dark:text-gray-300" aria-label="编辑 PDF 缩放比例">{Math.round(renderedScale * 100)}%</button>}<button type="button" onClick={() => changeZoom(0.15)} disabled={!pdfDocument} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md hover:bg-blue-50 hover:text-blue-700 disabled:opacity-30 dark:hover:bg-blue-950/60 dark:hover:text-blue-300" title="放大"><ZoomIn className="h-4 w-4" /></button>
-        <button type="button" onClick={() => setFitMode("width")} className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-xs ${fitMode === "width" ? "bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300" : "hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/60 dark:hover:text-blue-300"}`} title="适合页面宽度"><Maximize className="h-4 w-4" />适宽</button><button type="button" onClick={() => setFitMode("page")} className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-xs ${fitMode === "page" ? "bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300" : "hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/60 dark:hover:text-blue-300"}`} title="显示完整页面"><Maximize2 className="h-4 w-4" />整页</button><button type="button" onClick={() => setRotation((value) => (value + 90) % 360)} className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-xs hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/60 dark:hover:text-blue-300" title="顺时针旋转"><RotateCw className="h-4 w-4" />旋转</button>
-        <span className="mx-0.5 h-5 w-px shrink-0 bg-gray-200 dark:bg-gray-700" /><button type="button" onClick={() => { setSidebarOpen(true); setSidebarTab("search"); }} className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-xs hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/60 dark:hover:text-blue-300"><Search className="h-4 w-4" />查找</button>
-        <div className="ml-auto flex shrink-0 items-center gap-1">{showEditAction ? <button type="button" onClick={requestEdit} disabled={!pdfDocument} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-blue-50 px-2 text-xs font-medium text-blue-700 hover:bg-blue-100 disabled:opacity-30 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-900/60" title="添加注释或编辑页面"><FilePenLine className="h-4 w-4" />编辑</button> : null}<button type="button" onClick={openDocumentProperties} disabled={!pdfDocument} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs hover:bg-blue-50 hover:text-blue-700 disabled:opacity-30 dark:hover:bg-blue-950/60 dark:hover:text-blue-300" title="查看文档属性"><FileText className="h-4 w-4" />属性</button><button type="button" onClick={downloadPdf} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/60 dark:hover:text-blue-300" title="下载 PDF"><Download className="h-4 w-4" />下载</button><button type="button" onClick={printPdf} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/60 dark:hover:text-blue-300" title="打印 PDF"><Printer className="h-4 w-4" />打印</button></div>
+        <button type="button" onClick={() => changeZoom(-0.15)} disabled={!pdfDocument} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md hover:bg-blue-50 hover:text-blue-700 disabled:opacity-30 dark:hover:bg-blue-950/60 dark:hover:text-blue-300" title={tx("缩小")}><ZoomOut className="h-4 w-4" /></button>{zoomEditing ? <input autoFocus aria-label={tx("PDF 缩放比例")} value={zoomInput} onChange={(event) => setZoomInput(event.target.value.replace(/[^\d.]/g, ""))} onFocus={(event) => event.currentTarget.select()} onBlur={applyZoomInput} onKeyDown={(event) => { if (event.key === "Enter") { applyZoomInput(); event.currentTarget.blur(); } else if (event.key === "Escape") setZoomEditing(false); }} className="min-w-12 w-12 shrink-0 bg-transparent text-center text-xs text-gray-600 outline-none dark:text-gray-300" /> : <button type="button" onClick={startZoomEditing} disabled={!pdfDocument} className="min-w-12 shrink-0 text-center text-xs text-gray-600 dark:text-gray-300" aria-label={tx("编辑 PDF 缩放比例")}>{Math.round(renderedScale * 100)}%</button>}<button type="button" onClick={() => changeZoom(0.15)} disabled={!pdfDocument} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md hover:bg-blue-50 hover:text-blue-700 disabled:opacity-30 dark:hover:bg-blue-950/60 dark:hover:text-blue-300" title={tx("放大")}><ZoomIn className="h-4 w-4" /></button>
+        <button type="button" onClick={() => setFitMode("width")} className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-xs ${fitMode === "width" ? "bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300" : "hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/60 dark:hover:text-blue-300"}`} title={tx("适合页面宽度")}><Maximize className="h-4 w-4" />{tx("适宽")}</button><button type="button" onClick={() => setFitMode("page")} className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-xs ${fitMode === "page" ? "bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300" : "hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/60 dark:hover:text-blue-300"}`} title={tx("显示完整页面")}><Maximize2 className="h-4 w-4" />{tx("整页")}</button><button type="button" onClick={() => setRotation((value) => (value + 90) % 360)} className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-xs hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/60 dark:hover:text-blue-300" title={tx("顺时针旋转")}><RotateCw className="h-4 w-4" />{tx("旋转")}</button>
+        <span className="mx-0.5 h-5 w-px shrink-0 bg-gray-200 dark:bg-gray-700" /><button type="button" onClick={() => { setSidebarOpen(true); setSidebarTab("search"); }} className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-xs hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/60 dark:hover:text-blue-300"><Search className="h-4 w-4" />{tx("查找")}</button>
+        <div className="ml-auto flex shrink-0 items-center gap-1">{showEditAction ? <button type="button" onClick={requestEdit} disabled={!pdfDocument} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-blue-50 px-2 text-xs font-medium text-blue-700 hover:bg-blue-100 disabled:opacity-30 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-900/60" title={tx("添加注释或编辑页面")}><FilePenLine className="h-4 w-4" />{tx("编辑")}</button> : null}<button type="button" onClick={openDocumentProperties} disabled={!pdfDocument} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs hover:bg-blue-50 hover:text-blue-700 disabled:opacity-30 dark:hover:bg-blue-950/60 dark:hover:text-blue-300" title={tx("查看文档属性")}><FileText className="h-4 w-4" />{tx("属性")}</button><button type="button" onClick={downloadPdf} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/60 dark:hover:text-blue-300" title={tx("下载 PDF")}><Download className="h-4 w-4" />{tx("下载")}</button><button type="button" onClick={printPdf} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/60 dark:hover:text-blue-300" title={tx("打印 PDF")}><Printer className="h-4 w-4" />{tx("打印")}</button></div>
       </div>
-      {activeSourceUrl !== sourceUrl ? <div role="status" className="shrink-0 border-b border-amber-200 bg-amber-50 px-3 py-1 text-[11px] text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">直连读取失败，已自动切换为代理预览</div> : null}
+      {activeSourceUrl !== sourceUrl ? <div role="status" className="shrink-0 border-b border-amber-200 bg-amber-50 px-3 py-1 text-[11px] text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">{tx("直连读取失败，已自动切换为代理预览")}</div> : null}
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
-        <button type="button" aria-label="关闭侧栏" onClick={() => setSidebarOpen(false)} className={`${sidebarOpen ? "opacity-100" : "pointer-events-none opacity-0"} absolute inset-0 z-10 bg-black/20 transition-opacity duration-300 ease-out motion-reduce:transition-none md:hidden`} />
+        <button type="button" aria-label={tx("关闭侧栏")} onClick={() => setSidebarOpen(false)} className={`${sidebarOpen ? "opacity-100" : "pointer-events-none opacity-0"} absolute inset-0 z-10 bg-black/20 transition-opacity duration-300 ease-out motion-reduce:transition-none md:hidden`} />
         <aside className={`${sidebarOpen ? "translate-x-0 opacity-100 md:w-64" : "pointer-events-none -translate-x-full opacity-0 md:w-0 md:translate-x-0 md:border-r-0"} absolute inset-y-0 left-0 z-20 flex w-[min(82vw,19rem)] shrink-0 flex-col overflow-hidden border-r border-gray-200 bg-white shadow-xl transition-[transform,opacity,width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform motion-reduce:transition-none md:relative md:shadow-none dark:border-gray-800 dark:bg-gray-900`}>
-          <div className="flex h-11 shrink-0 items-center border-b border-gray-200 p-1 dark:border-gray-800"><button type="button" onClick={() => setSidebarTab("pages")} className={`flex h-8 flex-1 items-center justify-center gap-1 rounded-md text-xs ${sidebarTab === "pages" ? "bg-blue-50 font-medium text-blue-700 dark:bg-blue-950/60 dark:text-blue-300" : "text-gray-500 hover:bg-gray-50 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-100"}`}><Images className="h-4 w-4" />页面</button><button type="button" onClick={() => setSidebarTab("outline")} className={`flex h-8 flex-1 items-center justify-center gap-1 rounded-md text-xs ${sidebarTab === "outline" ? "bg-blue-50 font-medium text-blue-700 dark:bg-blue-950/60 dark:text-blue-300" : "text-gray-500 hover:bg-gray-50 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-100"}`}><ListTree className="h-4 w-4" />书签</button><button type="button" onClick={() => setSidebarTab("search")} className={`flex h-8 flex-1 items-center justify-center gap-1 rounded-md text-xs ${sidebarTab === "search" ? "bg-blue-50 font-medium text-blue-700 dark:bg-blue-950/60 dark:text-blue-300" : "text-gray-500 hover:bg-gray-50 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-100"}`}><Search className="h-4 w-4" />查找</button><button type="button" onClick={() => setSidebarOpen(false)} className="ml-1 hidden h-8 w-8 items-center justify-center rounded-md text-gray-400 hover:bg-gray-100 md:flex dark:text-gray-500 dark:hover:bg-gray-800 dark:hover:text-gray-200" title="收起侧栏"><PanelLeftClose className="h-4 w-4" /></button></div>
-          {sidebarTab === "pages" ? <div className="min-h-0 flex-1 overflow-auto bg-gray-50 p-3 dark:bg-gray-950">{pdfDocument ? Array.from({ length: pdfDocument.numPages }, (_, index) => <PdfThumbnail key={index + 1} pdfDocument={pdfDocument} page={index + 1} active={pageNumber === index + 1} onSelect={() => { goToPage(index + 1); if (window.innerWidth < 768) setSidebarOpen(false); }} />) : null}</div> : sidebarTab === "outline" ? <div className="min-h-0 flex-1 overflow-auto p-2">{outline.length ? renderOutline(outline) : <div className="px-3 py-8 text-center text-xs leading-5 text-gray-400 dark:text-gray-500">此 PDF 未包含可用的书签目录</div>}</div> : <div className="flex min-h-0 flex-1 flex-col"><form onSubmit={(event) => { event.preventDefault(); void runSearch(); }} className="flex gap-1.5 border-b border-gray-100 p-2 dark:border-gray-800"><div className="relative min-w-0 flex-1"><input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="查找文档内容" className="h-8 w-full rounded-md border border-gray-200 bg-white px-2 pr-8 text-xs text-gray-800 outline-none placeholder:text-gray-400 focus:border-blue-400 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-100 dark:placeholder:text-gray-500" autoFocus />{searchQuery ? <button type="button" onClick={clearSearch} className="absolute right-1 top-1 inline-flex h-6 w-6 items-center justify-center rounded text-gray-400 hover:text-blue-600 dark:text-gray-500 dark:hover:text-blue-300" aria-label="清除搜索内容" title="清除"><X className="h-3.5 w-3.5" /></button> : null}</div><button type="submit" disabled={!searchQuery.trim() || searching} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500">{searching ? <FadeArc aria-hidden="true" className="h-4 w-4" /> : <Search className="h-4 w-4" />}</button></form><div className="min-h-0 flex-1 overflow-auto p-2">{searchResults.map((result) => <button type="button" key={result.page} onClick={() => { goToPage(result.page); if (window.innerWidth < 768) setSidebarOpen(false); }} className="mb-1 w-full rounded-md p-2 text-left hover:bg-blue-50 dark:hover:bg-blue-950/50"><span className="flex items-center justify-between text-xs font-medium text-blue-700 dark:text-blue-300"><span>第 {result.page} 页</span><span>{result.matches} 处</span></span><span className="mt-1 line-clamp-3 block text-xs leading-5 text-gray-500 dark:text-gray-400">{result.snippet}</span></button>)}{!searching && searchQuery && !searchResults.length ? <div className="px-3 py-8 text-center text-xs text-gray-400 dark:text-gray-500">未找到匹配内容</div> : null}{!searchQuery ? <div className="px-3 py-8 text-center text-xs leading-5 text-gray-400 dark:text-gray-500">输入关键词后，将在当前 PDF 的全部页面中查找</div> : null}</div></div>}
+          <div className="flex h-11 shrink-0 items-center border-b border-gray-200 p-1 dark:border-gray-800"><button type="button" onClick={() => setSidebarTab("pages")} className={`flex h-8 flex-1 items-center justify-center gap-1 rounded-md text-xs ${sidebarTab === "pages" ? "bg-blue-50 font-medium text-blue-700 dark:bg-blue-950/60 dark:text-blue-300" : "text-gray-500 hover:bg-gray-50 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-100"}`}><Images className="h-4 w-4" />{tx("页面")}</button><button type="button" onClick={() => setSidebarTab("outline")} className={`flex h-8 flex-1 items-center justify-center gap-1 rounded-md text-xs ${sidebarTab === "outline" ? "bg-blue-50 font-medium text-blue-700 dark:bg-blue-950/60 dark:text-blue-300" : "text-gray-500 hover:bg-gray-50 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-100"}`}><ListTree className="h-4 w-4" />{tx("书签")}</button><button type="button" onClick={() => setSidebarTab("search")} className={`flex h-8 flex-1 items-center justify-center gap-1 rounded-md text-xs ${sidebarTab === "search" ? "bg-blue-50 font-medium text-blue-700 dark:bg-blue-950/60 dark:text-blue-300" : "text-gray-500 hover:bg-gray-50 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-100"}`}><Search className="h-4 w-4" />{tx("查找")}</button><button type="button" onClick={() => setSidebarOpen(false)} className="ml-1 hidden h-8 w-8 items-center justify-center rounded-md text-gray-400 hover:bg-gray-100 md:flex dark:text-gray-500 dark:hover:bg-gray-800 dark:hover:text-gray-200" title={tx("收起侧栏")}><PanelLeftClose className="h-4 w-4" /></button></div>
+          {sidebarTab === "pages" ? <div className="min-h-0 flex-1 overflow-auto bg-gray-50 p-3 dark:bg-gray-950">{pdfDocument ? Array.from({ length: pdfDocument.numPages }, (_, index) => <PdfThumbnail key={index + 1} pdfDocument={pdfDocument} page={index + 1} active={pageNumber === index + 1} onSelect={() => { goToPage(index + 1); if (window.innerWidth < 768) setSidebarOpen(false); }} />) : null}</div> : sidebarTab === "outline" ? <div className="min-h-0 flex-1 overflow-auto p-2">{outline.length ? renderOutline(outline) : <div className="px-3 py-8 text-center text-xs leading-5 text-gray-400 dark:text-gray-500">{tx("此 PDF 未包含可用的书签目录")}</div>}</div> : <div className="flex min-h-0 flex-1 flex-col"><form onSubmit={(event) => { event.preventDefault(); void runSearch(); }} className="flex gap-1.5 border-b border-gray-100 p-2 dark:border-gray-800"><div className="relative min-w-0 flex-1"><input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder={tx("查找文档内容")} className="h-8 w-full rounded-md border border-gray-200 bg-white px-2 pr-8 text-xs text-gray-800 outline-none placeholder:text-gray-400 focus:border-blue-400 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-100 dark:placeholder:text-gray-500" autoFocus />{searchQuery ? <button type="button" onClick={clearSearch} className="absolute right-1 top-1 inline-flex h-6 w-6 items-center justify-center rounded text-gray-400 hover:text-blue-600 dark:text-gray-500 dark:hover:text-blue-300" aria-label={tx("清除搜索内容")} title={tx("清除")}><X className="h-3.5 w-3.5" /></button> : null}</div><button type="submit" disabled={!searchQuery.trim() || searching} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500">{searching ? <FadeArc aria-hidden="true" className="h-4 w-4" /> : <Search className="h-4 w-4" />}</button></form><div className="min-h-0 flex-1 overflow-auto p-2">{searchResults.map((result) => <button type="button" key={result.page} onClick={() => { goToPage(result.page); if (window.innerWidth < 768) setSidebarOpen(false); }} className="mb-1 w-full rounded-md p-2 text-left hover:bg-blue-50 dark:hover:bg-blue-950/50"><span className="flex items-center justify-between text-xs font-medium text-blue-700 dark:text-blue-300"><span>{tx("第 {page} 页", { page: result.page })}</span><span>{tx("{count} 处", { count: result.matches })}</span></span><span className="mt-1 line-clamp-3 block text-xs leading-5 text-gray-500 dark:text-gray-400">{result.snippet}</span></button>)}{!searching && searchQuery && !searchResults.length ? <div className="px-3 py-8 text-center text-xs text-gray-400 dark:text-gray-500">{tx("未找到匹配内容")}</div> : null}{!searchQuery ? <div className="px-3 py-8 text-center text-xs leading-5 text-gray-400 dark:text-gray-500">{tx("输入关键词后，将在当前 PDF 的全部页面中查找")}</div> : null}</div></div>}
         </aside>
         <div ref={canvasAreaRef} className="relative min-h-0 min-w-0 flex-1 overflow-auto p-3 text-gray-700 sm:p-4 dark:bg-gray-950 dark:text-gray-200">
-          {loading ? <LoadingState variant="preview" label="正在加载 PDF…" className="absolute inset-0 z-10 bg-gray-100 dark:bg-gray-950" /> : null}
-          {error ? <div role="alert" className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-gray-100 px-6 text-center text-sm dark:bg-gray-950"><p className="text-red-600 dark:text-red-300">PDF 预览失败</p><p className="max-w-md break-words text-xs text-gray-500 dark:text-gray-400">{error}</p><div className="flex flex-wrap justify-center gap-2"><button type="button" onClick={() => setRetryVersion((value) => value + 1)} className="rounded-lg bg-blue-600 px-3 py-2 text-white hover:bg-blue-700">重新加载</button><a href={activeSourceUrl} target="_blank" rel="noopener noreferrer" className="rounded-lg border border-gray-300 px-3 py-2 dark:border-gray-700">在新窗口打开</a><button type="button" onClick={downloadPdf} className="rounded-lg border border-gray-300 px-3 py-2 dark:border-gray-700">下载 PDF</button></div></div> : null}
+          {loading ? <LoadingState variant="preview" label={tx("正在加载 PDF…")} className="absolute inset-0 z-10 bg-gray-100 dark:bg-gray-950" /> : null}
+          {error ? <div role="alert" className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-gray-100 px-6 text-center text-sm dark:bg-gray-950"><p className="text-red-600 dark:text-red-300">{tx("PDF 预览失败")}</p><p className="max-w-md break-words text-xs text-gray-500 dark:text-gray-400">{tx(error)}</p><div className="flex flex-wrap justify-center gap-2"><button type="button" onClick={() => setRetryVersion((value) => value + 1)} className="rounded-lg bg-blue-600 px-3 py-2 text-white hover:bg-blue-700">{tx("重新加载")}</button><a href={activeSourceUrl} target="_blank" rel="noopener noreferrer" className="rounded-lg border border-gray-300 px-3 py-2 dark:border-gray-700">{tx("在新窗口打开")}</a><button type="button" onClick={downloadPdf} className="rounded-lg border border-gray-300 px-3 py-2 dark:border-gray-700">{tx("下载 PDF")}</button></div></div> : null}
           {!error && viewMode === "single" ? <div className="relative mx-auto" style={canvasSize.width && canvasSize.height ? { width: canvasSize.width, height: canvasSize.height } : undefined}><canvas ref={canvasRef} className="block bg-white shadow-lg dark:shadow-black/50" />{textHighlights.length ? <div className="pointer-events-none absolute inset-0" aria-hidden="true">{textHighlights.map((highlight, index) => <span key={`${highlight.left}-${highlight.top}-${index}`} className="absolute rounded-[2px] bg-yellow-300/60 ring-1 ring-yellow-400/40 dark:bg-yellow-300/50 dark:ring-yellow-200/40" style={{ left: highlight.left, top: highlight.top, width: highlight.width, height: highlight.height }} />)}</div> : null}</div> : null}
           {!error && viewMode === "continuous" && pdfDocument ? (
             <div className="flex min-w-full flex-col items-center gap-4 pb-2 sm:gap-5">
@@ -849,49 +851,49 @@ export default function LocalPdfPreview({ sourceUrl, name = "document.pdf", getP
               })}
             </div>
           ) : null}
-          {!sidebarOpen ? <button type="button" onClick={() => setSidebarOpen(true)} className="absolute left-3 top-3 z-30 inline-flex h-8 items-center gap-1 rounded-md border border-gray-200 bg-white/95 px-2 text-xs text-gray-600 shadow-sm hover:bg-blue-50 hover:text-blue-700 md:hidden dark:border-gray-700 dark:bg-gray-900/95 dark:text-gray-300 dark:hover:bg-blue-950/60 dark:hover:text-blue-300"><Images className="h-4 w-4" />页面</button> : null}
+          {!sidebarOpen ? <button type="button" onClick={() => setSidebarOpen(true)} className="absolute left-3 top-3 z-30 inline-flex h-8 items-center gap-1 rounded-md border border-gray-200 bg-white/95 px-2 text-xs text-gray-600 shadow-sm hover:bg-blue-50 hover:text-blue-700 md:hidden dark:border-gray-700 dark:bg-gray-900/95 dark:text-gray-300 dark:hover:bg-blue-950/60 dark:hover:text-blue-300"><Images className="h-4 w-4" />{tx("页面")}</button> : null}
         </div>
       </div>
       <Modal
         open={propertiesOpen}
-        title="文档属性"
+        title={tx("文档属性")}
         onClose={() => setPropertiesOpen(false)}
         showHeaderClose
         zIndex={460}
         panelClassName="max-w-xl"
         contentClassName="min-h-[24rem]"
         loading={propertiesLoading}
-        loadingLabel="正在读取文档属性…"
-        footer={<div className="flex justify-end"><button type="button" onClick={() => setPropertiesOpen(false)} className="inline-flex h-9 items-center justify-center rounded-lg bg-blue-600 px-4 text-sm font-medium text-white hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-500">关闭</button></div>}
+        loadingLabel={tx("正在读取文档属性…")}
+        footer={<div className="flex justify-end"><button type="button" onClick={() => setPropertiesOpen(false)} className="inline-flex h-9 items-center justify-center rounded-lg bg-blue-600 px-4 text-sm font-medium text-white hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-500">{tx("关闭")}</button></div>}
       >
-        {propertiesError ? <div role="alert" className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-900/70 dark:bg-amber-950/40 dark:text-amber-200">{propertiesError}</div> : null}
+        {propertiesError ? <div role="alert" className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-900/70 dark:bg-amber-950/40 dark:text-amber-200">{tx(propertiesError)}</div> : null}
         {pdfProperties ? (
           <div className="space-y-5 text-sm">
-            <PdfPropertySection title="基本信息" rows={[
-              ["文件名", pdfProperties.fileName],
-              ["文件大小", formatBytes(pdfProperties.fileSize)],
-              ["页数", `${pdfProperties.pageCount.toLocaleString("zh-CN")} 页`],
-              ["页面尺寸", pdfProperties.pageSize],
+            <PdfPropertySection title={tx("基本信息")} rows={[
+              [tx("文件名"), pdfProperties.fileName],
+              [tx("文件大小"), formatBytes(pdfProperties.fileSize, locale, tx)],
+              [tx("页数"), tx("{count} 页", { count: pdfProperties.pageCount.toLocaleString(locale) })],
+              [tx("页面尺寸"), pdfProperties.pageSize],
             ]} />
-            <PdfPropertySection title="文档信息" rows={[
-              ["标题", pdfProperties.title],
-              ["作者", pdfProperties.author],
-              ["主题", pdfProperties.subject],
-              ["关键词", pdfProperties.keywords],
+            <PdfPropertySection title={tx("文档信息")} rows={[
+              [tx("标题"), pdfProperties.title],
+              [tx("作者"), pdfProperties.author],
+              [tx("主题"), pdfProperties.subject],
+              [tx("关键词"), pdfProperties.keywords],
             ]} />
-            <PdfPropertySection title="高级信息" rows={[
-              ["PDF 版本", pdfProperties.pdfVersion],
-              ["创建程序", pdfProperties.creator],
-              ["PDF 生成器", pdfProperties.producer],
-              ["创建时间", pdfProperties.creationDate],
-              ["修改时间", pdfProperties.modificationDate],
-              ["文档语言", pdfProperties.language],
-              ["快速 Web 查看", pdfProperties.fastWebView === null ? "未知" : pdfProperties.fastWebView ? "是" : "否"],
-              ["包含表单", pdfProperties.hasForms === null ? "未知" : pdfProperties.hasForms ? "是" : "否"],
-              ["包含签名", pdfProperties.hasSignatures === null ? "未知" : pdfProperties.hasSignatures ? "是" : "否"],
+            <PdfPropertySection title={tx("高级信息")} rows={[
+              [tx("PDF 版本"), pdfProperties.pdfVersion],
+              [tx("创建程序"), pdfProperties.creator],
+              [tx("PDF 生成器"), pdfProperties.producer],
+              [tx("创建时间"), pdfProperties.creationDate],
+              [tx("修改时间"), pdfProperties.modificationDate],
+              [tx("文档语言"), pdfProperties.language],
+              [tx("快速 Web 查看"), tx(pdfProperties.fastWebView === null ? "未知" : pdfProperties.fastWebView ? "是" : "否")],
+              [tx("包含表单"), tx(pdfProperties.hasForms === null ? "未知" : pdfProperties.hasForms ? "是" : "否")],
+              [tx("包含签名"), tx(pdfProperties.hasSignatures === null ? "未知" : pdfProperties.hasSignatures ? "是" : "否")],
             ]} />
           </div>
-        ) : !propertiesLoading && !propertiesError ? <div className="flex min-h-72 items-center justify-center text-sm text-gray-400 dark:text-gray-500">暂无可显示的文档属性</div> : null}
+        ) : !propertiesLoading && !propertiesError ? <div className="flex min-h-72 items-center justify-center text-sm text-gray-400 dark:text-gray-500">{tx("暂无可显示的文档属性")}</div> : null}
       </Modal>
     </div>
   );
@@ -944,6 +946,7 @@ function PdfContinuousPage({
   onRenderedScale: (page: number, scale: number) => void;
   onSourceError: () => void;
 }) {
+  const { tx } = useI18n();
   const wrapperRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [nearby, setNearby] = useState(page <= 2);
@@ -1058,8 +1061,8 @@ function PdfContinuousPage({
   return (
     <div ref={setWrapperRef} data-pdf-page={page} className="scroll-mt-3 sm:scroll-mt-4">
       <div className="relative overflow-hidden bg-white shadow-lg ring-1 ring-black/5 dark:shadow-black/50 dark:ring-white/10" style={{ width: pageSize.width, height: pageSize.height }}>
-        {nearby ? <canvas ref={canvasRef} className="block bg-white" /> : <div className="flex h-full w-full items-center justify-center bg-white text-xs text-gray-400 dark:text-gray-500">第 {page} 页</div>}
-        {renderError ? <div className="absolute inset-0 flex items-center justify-center bg-white text-xs text-red-500 dark:text-red-400">第 {page} 页渲染失败</div> : null}
+        {nearby ? <canvas ref={canvasRef} className="block bg-white" /> : <div className="flex h-full w-full items-center justify-center bg-white text-xs text-gray-400 dark:text-gray-500">{tx("第 {page} 页", { page })}</div>}
+        {renderError ? <div className="absolute inset-0 flex items-center justify-center bg-white text-xs text-red-500 dark:text-red-400">{tx("第 {page} 页渲染失败", { page })}</div> : null}
         {nearby && activeSearchQuery && highlights.length ? <div className="pointer-events-none absolute inset-0" aria-hidden="true">{highlights.map((highlight, index) => <span key={`${highlight.left}-${highlight.top}-${index}`} className="absolute rounded-[2px] bg-yellow-300/60 ring-1 ring-yellow-400/40 dark:bg-yellow-300/50 dark:ring-yellow-200/40" style={{ left: highlight.left, top: highlight.top, width: highlight.width, height: highlight.height }} />)}</div> : null}
       </div>
       <div className={`mx-auto mt-2 w-fit rounded-full px-2 py-0.5 text-[11px] transition-colors ${active ? "bg-blue-600 text-white" : "bg-gray-200 text-gray-500 dark:bg-gray-800 dark:text-gray-400"}`}>{page} / {pdfDocument.numPages}</div>
@@ -1068,6 +1071,7 @@ function PdfContinuousPage({
 }
 
 function PdfThumbnail({ pdfDocument, page, active, onSelect }: { pdfDocument: PdfDocument; page: number; active: boolean; onSelect: () => void }) {
+  const { tx } = useI18n();
   const wrapperRef = useRef<HTMLButtonElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [visible, setVisible] = useState(page <= 3);
@@ -1109,5 +1113,5 @@ function PdfThumbnail({ pdfDocument, page, active, onSelect }: { pdfDocument: Pd
     };
   }, [page, pdfDocument, visible]);
 
-  return <button ref={wrapperRef} type="button" onClick={onSelect} className={`mx-auto mb-3 block w-fit rounded-md border-2 p-1.5 text-center transition-colors ${active ? "border-blue-500 bg-blue-50 shadow-sm dark:border-blue-400 dark:bg-blue-950/50" : "border-transparent hover:border-blue-200 dark:hover:border-blue-800 dark:hover:bg-gray-900"}`} title={`转到第 ${page} 页`}><div className="flex min-h-40 w-36 items-center justify-center bg-white shadow dark:shadow-black/40"><canvas ref={canvasRef} className="block max-w-full" /></div><span className={`mt-1.5 block text-xs ${active ? "font-medium text-blue-700 dark:text-blue-300" : "text-gray-500 dark:text-gray-400"}`}>第 {page} 页</span></button>;
+  return <button ref={wrapperRef} type="button" onClick={onSelect} className={`mx-auto mb-3 block w-fit rounded-md border-2 p-1.5 text-center transition-colors ${active ? "border-blue-500 bg-blue-50 shadow-sm dark:border-blue-400 dark:bg-blue-950/50" : "border-transparent hover:border-blue-200 dark:hover:border-blue-800 dark:hover:bg-gray-900"}`} title={tx("转到第 {page} 页", { page })}><div className="flex min-h-40 w-36 items-center justify-center bg-white shadow dark:shadow-black/40"><canvas ref={canvasRef} className="block max-w-full" /></div><span className={`mt-1.5 block text-xs ${active ? "font-medium text-blue-700 dark:text-blue-300" : "text-gray-500 dark:text-gray-400"}`}>{tx("第 {page} 页", { page })}</span></button>;
 }

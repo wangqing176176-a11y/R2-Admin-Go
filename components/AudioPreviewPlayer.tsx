@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { isBrowserPlayableAudioExt } from "@/lib/media-preview";
 import playbackSettingsStyles from "./AudioPlaybackSettings.module.css";
+import { useI18n } from "./I18nProvider";
 
 type AudioPreviewFile = {
   name: string;
@@ -260,6 +261,7 @@ export default function AudioPreviewPlayer({
   onSelectTrack,
   resolveRelatedUrl,
 }: AudioPreviewPlayerProps) {
+  const { tx } = useI18n();
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const lyricViewportRef = useRef<HTMLElement | null>(null);
   const lyricRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -567,15 +569,15 @@ export default function AudioPreviewPlayer({
   ].filter(Boolean);
 
   return (
-    <div ref={playerRef} className="r2-audio-player h-full min-h-0" aria-label={`音乐播放器：${name}`}>
+    <div ref={playerRef} className="r2-audio-player h-full min-h-0" aria-label={tx("音乐播放器：{name}", { name })}>
       <audio ref={audioRef} src={url} preload="metadata" className="hidden" />
       <div className={`r2-audio-layout ${compactLayout ? "is-compact" : ""} ${lyricsVisible ? "has-lyrics" : ""} ${compactLayout && lyricsVisible ? "mobile-lyrics-open" : ""}`}>
-        <section className="r2-audio-now-playing" aria-label="正在播放">
+        <section className="r2-audio-now-playing" aria-label={tx("正在播放")}>
           <div
             className="r2-audio-artwork"
             role={artworkCanOpenLyrics ? "button" : undefined}
             tabIndex={artworkCanOpenLyrics ? 0 : undefined}
-            aria-label={artworkCanOpenLyrics ? "显示歌词" : undefined}
+            aria-label={artworkCanOpenLyrics ? tx("显示歌词") : undefined}
             onClick={() => {
               if (artworkCanOpenLyrics) setMobileLyricsOpen(true);
             }}
@@ -588,7 +590,7 @@ export default function AudioPreviewPlayer({
             {coverUrl && !coverFailed ? (
               <img
                 src={coverUrl}
-                alt={`${baseName} 封面`}
+                alt={tx("{name} 封面", { name: baseName })}
                 className="h-full w-full object-cover"
                 draggable={false}
                 onError={() => setCoverFailed(true)}
@@ -625,7 +627,7 @@ export default function AudioPreviewPlayer({
               disabled={!duration}
               className="r2-audio-range w-full"
               style={progressRangeStyle}
-              aria-label="播放进度"
+              aria-label={tx("播放进度")}
               aria-valuetext={`${formatDuration(currentTime)} / ${formatDuration(duration)}`}
             />
             <div className="r2-audio-times">
@@ -642,8 +644,8 @@ export default function AudioPreviewPlayer({
                   onClick={() => previousTrack && void onSelectTrack?.(previousTrack)}
                   disabled={!previousTrack || !onSelectTrack}
                   className="r2-audio-icon-button"
-                  aria-label="上一首"
-                  title="上一首"
+                  aria-label={tx("上一首")}
+                  title={tx("上一首")}
                 >
                   <SkipBack className="h-6 w-6" fill="currentColor" strokeWidth={1.5} />
                 </button>
@@ -651,8 +653,8 @@ export default function AudioPreviewPlayer({
                   type="button"
                   onClick={() => void togglePlay()}
                   className="r2-audio-icon-button r2-audio-play-button"
-                  aria-label={playing ? "暂停" : "播放"}
-                  title={playing ? "暂停" : "播放"}
+                  aria-label={tx(playing ? "暂停" : "播放")}
+                  title={tx(playing ? "暂停" : "播放")}
                   aria-busy={playbackStatus === "loading"}
                 >
                   {playbackStatus === "loading" && !playbackError ? (
@@ -668,8 +670,8 @@ export default function AudioPreviewPlayer({
                   onClick={() => nextTrack && void onSelectTrack?.(nextTrack)}
                   disabled={!nextTrack || !onSelectTrack}
                   className="r2-audio-icon-button"
-                  aria-label="下一首"
-                  title="下一首"
+                  aria-label={tx("下一首")}
+                  title={tx("下一首")}
                 >
                   <SkipForward className="h-6 w-6" fill="currentColor" strokeWidth={1.5} />
                 </button>
@@ -695,7 +697,7 @@ export default function AudioPreviewPlayer({
                 <button
                   type="button"
                   className={`r2-audio-settings-trigger ${playbackSettingsStyles.trigger}`}
-                  aria-label={`音量与倍速，音量 ${volumePercentLabel}，${playbackRate} 倍速`}
+                  aria-label={tx("音量与倍速，音量 {volume}，{rate} 倍速", { volume: volumePercentLabel, rate: playbackRate })}
                   aria-haspopup="dialog"
                   aria-expanded={playbackSettingsOpen}
                   onClick={() => setPlaybackSettingsOpen(true)}
@@ -704,16 +706,16 @@ export default function AudioPreviewPlayer({
                   <span>{playbackRate}×</span>
                 </button>
                 {playbackSettingsOpen ? <div className={`r2-audio-settings-popover ${playbackSettingsStyles.popover}`}>
-                  <div className={`r2-audio-settings-panel ${playbackSettingsStyles.panel}`} role="dialog" aria-label="音量与倍速">
+                  <div className={`r2-audio-settings-panel ${playbackSettingsStyles.panel}`} role="dialog" aria-label={tx("音量与倍速")}>
                     <div className={`r2-audio-settings-heading ${playbackSettingsStyles.heading}`}>
-                      <span>音量</span>
+                      <span>{tx("音量")}</span>
                       <span>{volumePercentLabel}</span>
                     </div>
                     <div className={`r2-audio-settings-volume ${playbackSettingsStyles.volume}`}>
                       <button
                         type="button"
                         className="r2-audio-icon-button"
-                        aria-label={muted ? "取消静音" : "静音"}
+                        aria-label={tx(muted ? "取消静音" : "静音")}
                         onClick={() => setMuted((value) => !value)}
                       >
                         {muted || volume === 0 ? <VolumeX aria-hidden="true" /> : <Volume2 aria-hidden="true" />}
@@ -731,15 +733,15 @@ export default function AudioPreviewPlayer({
                         }}
                         className="r2-audio-volume-range"
                         style={volumeRangeStyle}
-                        aria-label="音量"
+                        aria-label={tx("音量")}
                         aria-valuetext={volumePercentLabel}
                       />
                     </div>
                     <label className={`r2-audio-settings-speed ${playbackSettingsStyles.speed}`}>
-                      <span>倍速</span>
+                      <span>{tx("倍速")}</span>
                       <span className={`r2-audio-speed ${playbackSettingsStyles.speedPicker}`}>
                         <select
-                          aria-label="播放速度"
+                          aria-label={tx("播放速度")}
                           value={playbackRate}
                           onChange={(event) => setPlaybackRate(Number(event.currentTarget.value))}
                         >
@@ -755,9 +757,9 @@ export default function AudioPreviewPlayer({
               </div> : null}
 
               <div className="r2-audio-tools">
-                {compactLayout ? <label className="r2-audio-speed" title="播放速度">
+                {compactLayout ? <label className="r2-audio-speed" title={tx("播放速度")}>
                   <select
-                    aria-label="播放速度"
+                    aria-label={tx("播放速度")}
                     value={playbackRate}
                     onChange={(event) => setPlaybackRate(Number(event.currentTarget.value))}
                   >
@@ -771,8 +773,8 @@ export default function AudioPreviewPlayer({
                   type="button"
                   className="r2-audio-icon-button r2-audio-lyrics-toggle"
                   disabled={!lyricLines.length}
-                  aria-label={assetLoading && !lyricLines.length ? "歌词加载中" : !lyricLines.length ? "暂无歌词" : lyricsVisible ? "隐藏歌词" : "显示歌词"}
-                  title={assetLoading && !lyricLines.length ? "歌词加载中" : !lyricLines.length ? "暂无歌词" : lyricsVisible ? "隐藏歌词" : "显示歌词"}
+                  aria-label={tx(assetLoading && !lyricLines.length ? "歌词加载中" : !lyricLines.length ? "暂无歌词" : lyricsVisible ? "隐藏歌词" : "显示歌词")}
+                  title={tx(assetLoading && !lyricLines.length ? "歌词加载中" : !lyricLines.length ? "暂无歌词" : lyricsVisible ? "隐藏歌词" : "显示歌词")}
                   aria-pressed={lyricsVisible}
                   onClick={() => {
                     if (compactLayout) {
@@ -796,8 +798,8 @@ export default function AudioPreviewPlayer({
                     type="button"
                     onClick={() => setMuted((value) => !value)}
                     className="r2-audio-icon-button"
-                    aria-label={muted ? "取消静音" : "静音"}
-                    title={muted ? "取消静音" : "静音"}
+                    aria-label={tx(muted ? "取消静音" : "静音")}
+                    title={tx(muted ? "取消静音" : "静音")}
                   >
                     {muted || volume === 0 ? <VolumeX className="h-[18px] w-[18px]" strokeWidth={1.5} /> : <Volume2 className="h-[18px] w-[18px]" strokeWidth={1.5} />}
                   </button>
@@ -814,21 +816,21 @@ export default function AudioPreviewPlayer({
                     }}
                     className="r2-audio-volume-range"
                     style={volumeRangeStyle}
-                    aria-label="音量"
+                    aria-label={tx("音量")}
                     aria-valuetext={volumePercentLabel}
                   />
                 </div> : null}
               </div>
             </div>
           </div>
-          {playbackError ? <p role="alert" className="r2-audio-error">{playbackError}</p> : null}
+          {playbackError ? <p role="alert" className="r2-audio-error">{tx(playbackError)}</p> : null}
         </section>
 
         {lyricLines.length > 0 ? (
           <section
             ref={lyricViewportRef}
             className={`r2-audio-lyrics ${lyricsContentVisible ? "is-open" : ""}`}
-            aria-label="歌词"
+            aria-label={tx("歌词")}
             aria-hidden={!lyricsContentVisible}
             inert={!lyricsContentVisible ? true : undefined}
             onClick={() => {
@@ -844,7 +846,7 @@ export default function AudioPreviewPlayer({
                     ref={(node) => { lyricRefs.current[index] = node; }}
                     className={`r2-audio-lyric-line ${index === activeLyricIndex ? "is-active" : ""}`}
                     aria-current={index === activeLyricIndex ? "true" : undefined}
-                    aria-label={compactLayout ? `${line.text.trim() || "间奏"}，返回歌曲海报` : `${line.text.trim() || "间奏"}，跳转到 ${formatDuration(line.time)}`}
+                    aria-label={compactLayout ? tx("{line}，返回歌曲海报", { line: line.text.trim() || tx("间奏") }) : tx("{line}，跳转到 {time}", { line: line.text.trim() || tx("间奏"), time: formatDuration(line.time) })}
                     onClick={() => {
                       if (!compactLayout && duration > 0) seekToPercent((line.time / duration) * 100);
                     }}

@@ -41,6 +41,7 @@ mod.paths = module.paths;
 mod.require = (name) => {
   if (name === "react") return mockReact;
   if (name === "@/lib/media-preview") return { isBrowserPlayableAudioExt: () => true };
+  if (name === "./I18nProvider") return { useI18n: () => ({ tx: (key, values = {}) => Object.entries(values).reduce((text, [name, value]) => text.replaceAll(`{${name}}`, String(value)), key) }) };
   if (name.endsWith(".module.css")) return { __esModule: true, default: styles };
   return require(name);
 };
@@ -59,12 +60,12 @@ function find(node, predicate) {
   return null;
 }
 const byClass = (node, className) => find(node, n => n.props?.className?.split(" ").includes(className));
-const byLabel = (node, label) => find(node, n => n.props?.["aria-label"] === label);
+const byLabel = (node, label) => find(node, n => n.props?.["aria-label"] === label && n.props?.["aria-hidden"] !== true);
 
 function fixture(overrides = {}) {
   const f = {
     state: {
-      duration: 120, currentTime: 12, compactLayout: true, mobileLyricsOpen: false,
+      duration: 120, currentTime: 12, compactLayout: true, mobileLyricsOpen: false, desktopLyricsContentVisible: true,
       lyricsText: "[00:00.00]第一句\n[00:30.00]第二句", playbackStatus: "ready", ...overrides,
     },
     audio: { currentTime: 12, paused: true },

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, ChevronDown, Radio } from "lucide-react";
 import FadeArc from "./loading-ui/FadeArc";
 import type { FileEditorParticipant, FileEditorPresenceStatus } from "./useFileEditorPresence";
+import { useI18n } from "./I18nProvider";
 
 type EditorPresenceMenuProps = {
   editors: FileEditorParticipant[];
@@ -28,7 +29,7 @@ const avatarColor = (value: string) => {
   return colors[Math.abs(hash) % colors.length];
 };
 
-const initialFor = (name: string) => Array.from(name.trim())[0]?.toUpperCase() || "员";
+const initialFor = (name: string) => Array.from(name.trim())[0]?.toUpperCase() || "?";
 
 const FilledCollaboratorsIcon = ({ className = "" }: { className?: string }) => (
   <svg viewBox="0 0 24 24" aria-hidden="true" className={className} fill="currentColor">
@@ -41,12 +42,11 @@ const FilledCollaboratorsIcon = ({ className = "" }: { className?: string }) => 
   </svg>
 );
 
-const formatOnlineTime = (value?: string) => {
-  if (!value) return "正在协作";
+const formatOnlineTime = (value: string | undefined, locale: string) => {
+  if (!value) return null;
   const timestamp = new Date(value);
-  if (Number.isNaN(timestamp.getTime())) return "正在协作";
-  const pad = (part: number) => String(part).padStart(2, "0");
-  return `${timestamp.getFullYear()}-${pad(timestamp.getMonth() + 1)}-${pad(timestamp.getDate())} ${pad(timestamp.getHours())}:${pad(timestamp.getMinutes())} 加入协作`;
+  if (Number.isNaN(timestamp.getTime())) return null;
+  return timestamp.toLocaleString(locale, { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
 };
 
 export default function EditorPresenceMenu({
@@ -57,6 +57,7 @@ export default function EditorPresenceMenu({
   density = "default",
   mobileLayout = "stacked",
 }: EditorPresenceMenuProps) {
+  const { locale, tx } = useI18n();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const visibleEditors = useMemo(() => editors.slice(0, 3), [editors]);
@@ -80,12 +81,12 @@ export default function EditorPresenceMenu({
     };
   }, [open]);
 
-  const collaborationLabel = editors.length === 0 ? "没有人协作" : `${editors.length} 人协作中`;
+  const collaborationLabel = editors.length === 0 ? tx("没有人协作") : tx("{count} 人协作中", { count: editors.length });
   const statusLabel = ready
-    ? status === "fallback" ? `${collaborationLabel} · 兼容模式` : collaborationLabel
+    ? status === "fallback" ? tx("{status} · 兼容模式", { status: collaborationLabel }) : collaborationLabel
     : status === "error"
-      ? "协作服务暂不可用"
-      : "协作读取中";
+      ? tx("协作服务暂不可用")
+      : tx("协作读取中");
   const triggerStateClass = open
     ? "border-blue-500 bg-blue-50/80 text-blue-600 dark:bg-blue-950/50 dark:text-blue-300"
     : status === "error"
@@ -117,7 +118,7 @@ export default function EditorPresenceMenu({
           setOpen((value) => !value);
         }}
         className={`inline-flex shrink-0 flex-col items-center justify-center gap-0.5 rounded-md border px-0 font-medium leading-none tabular-nums transition-colors md:w-auto md:min-w-0 md:flex-row md:rounded-full md:leading-normal ${compact ? "h-6 w-auto min-w-0 flex-row gap-1 px-2 text-[10px] md:gap-1 md:px-2 md:text-[11px]" : inlineOnMobile ? "h-8 min-w-[6.5rem] flex-row gap-1.5 px-2.5 text-xs md:h-[30px]" : "h-10 w-11 text-[9px] md:h-[30px] md:gap-1.5 md:px-2.5 md:text-xs"} ${triggerStateClass}`}
-        aria-label={`当前协作成员，${statusLabel}`}
+        aria-label={tx("当前协作成员，{status}", { status: statusLabel })}
         aria-expanded={open}
         title={statusLabel}
       >
@@ -136,10 +137,10 @@ export default function EditorPresenceMenu({
             </>
           )}
         </span>
-        <span className={`md:hidden ${status === "error" ? "text-red-600 dark:text-red-400" : ""}`}>{compact ? "协作" : "团队协作"}</span>
+        <span className={`max-w-full truncate md:hidden ${status === "error" ? "text-red-600 dark:text-red-400" : ""}`}>{tx(compact ? "协作" : "团队协作")}</span>
         <span className="hidden items-center gap-1.5 md:inline-flex">
           {status === "connecting" ? <FadeArc aria-hidden="true" className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} /> : status === "error" ? <FilledCollaboratorsIcon className={`${compact ? "h-4 w-4" : "h-5 w-5"} shrink-0 text-red-600 dark:text-red-400`} /> : <FilledCollaboratorsIcon className={`${compact ? "h-4 w-4" : "h-5 w-5"} shrink-0 text-blue-500 dark:text-blue-400`} />}
-          <span className={`whitespace-nowrap ${status === "error" ? "text-red-600 dark:text-red-400" : ""}`}>{ready ? collaborationLabel : status === "error" ? "协作不可用" : "协作读取中"}</span>
+          <span className={`whitespace-nowrap ${status === "error" ? "text-red-600 dark:text-red-400" : ""}`}>{ready ? collaborationLabel : tx(status === "error" ? "协作不可用" : "协作读取中")}</span>
           <ChevronDown className={`${compact ? "h-3 w-3" : "h-3.5 w-3.5"} shrink-0 transition-transform duration-200 ${open ? "rotate-180" : ""}`} />
         </span>
       </button>
@@ -152,22 +153,22 @@ export default function EditorPresenceMenu({
         }`}
       >
         <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-3.5 py-2.5 dark:border-slate-700">
-          <div className="text-[13px] font-semibold text-slate-950 dark:text-white">当前协作成员</div>
-          <div className="text-[11px] text-slate-500 dark:text-slate-400">{ready ? `${editors.length === 0 ? "没有人协作" : `${editors.length} 人`}${status === "fallback" ? " · 兼容模式" : ""}` : statusLabel}</div>
+          <div className="text-[13px] font-semibold text-slate-950 dark:text-white">{tx("当前协作成员")}</div>
+          <div className="text-[11px] text-slate-500 dark:text-slate-400">{ready ? <>{editors.length === 0 ? tx("没有人协作") : tx("{count} 人", { count: editors.length })}{status === "fallback" ? ` · ${tx("兼容模式")}` : ""}</> : statusLabel}</div>
         </div>
 
         {status === "error" ? (
           <div className="m-2.5 rounded-lg bg-amber-50 px-2.5 py-2 text-xs leading-5 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-            协作服务暂不可用
+            {tx("协作服务暂不可用")}
           </div>
         ) : !ready ? (
           <div className="flex items-center gap-2 px-3.5 py-4 text-xs text-slate-500 dark:text-slate-400">
             <FadeArc aria-hidden="true" className="h-4 w-4" />
-            正在建立实时协作频道…
+            {tx("正在建立实时协作频道…")}
           </div>
         ) : editors.length === 0 ? (
           <div className="px-3.5 py-4 text-xs leading-5 text-slate-500 dark:text-slate-400">
-            当前没有用户处于编辑状态。
+            {tx("当前没有用户处于编辑状态。")}
           </div>
         ) : (
           <div className="max-h-64 overflow-y-auto px-3 py-1">
@@ -183,9 +184,9 @@ export default function EditorPresenceMenu({
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1.5">
                     <span className="truncate text-[13px] font-semibold leading-4 text-slate-900 dark:text-slate-100">{editor.name}</span>
-                    {editor.id === currentUserId ? <span className="shrink-0 text-[10px] text-blue-500">我</span> : null}
+                    {editor.id === currentUserId ? <span className="shrink-0 text-[10px] text-blue-500">{tx("我")}</span> : null}
                   </span>
-                  <span className="mt-0.5 block text-[11px] leading-4 text-slate-500 dark:text-slate-400">{formatOnlineTime(editor.onlineAt)}</span>
+                  <span className="mt-0.5 block text-[11px] leading-4 text-slate-500 dark:text-slate-400">{formatOnlineTime(editor.onlineAt, locale) ? tx("{time} 加入协作", { time: formatOnlineTime(editor.onlineAt, locale)! }) : tx("正在协作")}</span>
                 </span>
               </div>
             ))}
@@ -194,7 +195,7 @@ export default function EditorPresenceMenu({
 
         <div className="flex items-center gap-2 border-t border-slate-200 px-3.5 py-2 text-[11px] text-slate-500 dark:border-slate-700 dark:text-slate-400">
           <Radio className={`h-3.5 w-3.5 shrink-0 ${ready ? "text-blue-500" : ""}`} />
-          <span className="whitespace-nowrap">{status === "fallback" ? "当前使用兼容模式，状态最多延迟约 45 秒" : "多人协作时，以最后保存者的版本为准"}</span>
+          <span>{tx(status === "fallback" ? "当前使用兼容模式，状态最多延迟约 45 秒" : "多人协作时，以最后保存者的版本为准")}</span>
         </div>
       </div>
     </div>

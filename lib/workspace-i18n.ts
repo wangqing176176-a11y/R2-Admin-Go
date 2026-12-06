@@ -1,3 +1,6 @@
+import { WORKSPACE_PREVIEW_BY_LOCALE, WORKSPACE_PREVIEW_EN } from "./workspace-preview-i18n";
+import { WORKSPACE_INTERACTION_TEXT } from "./workspace-interaction-i18n";
+
 export type WorkspaceLocale = "zh-CN" | "zh-TW" | "en" | "ja" | "de" | "ru";
 
 type WorkspaceTextMap = Record<string, string>;
@@ -12,7 +15,7 @@ const EN: WorkspaceTextMap = {
   "分享人：{name}": "Shared by {name}", "当前有效期至 {date}": "Valid until {date}", "当前长期有效": "No expiration", "分享链接": "Share link", "延长有效期": "Extend expiration", "+1天": "+1 day", "+7天": "+7 days", "+30天": "+30 days", "长期": "No expiration", "分享密码": "Share password", "当前未设置，输入 4-16 位字母或数字": "Not set. Enter 4–16 letters or numbers", "已设置提取码，如需更换请输入新提取码": "A passcode is set. Enter a new one to replace it", "保存二维码": "Save QR code", "保存中": "Saving", "保存修改": "Save changes",
   "刚刚同步": "Just synced", "搜索": "Search", "系统消息": "System messages", "待处理": "Pending", "已处理": "Processed", "销毁记录": "Destroy records", "日期范围内暂无聊天记录": "No messages in this date range", "暂无待处理通知": "No pending notifications", "暂无已处理通知": "No processed notifications", "暂无消息": "No messages", "清除日期筛选": "Clear date filter", "正在同步消息...": "Syncing messages...",
   "团队群聊": "Team chat", "权限申请与审批提醒": "Permission requests and reviews", "{count} 位团队成员": "{count} team members", "管理会话": "Manage conversation", "销毁当前会话记录": "Destroy this conversation", "搜索用户": "Search users", "收起搜索": "Close search", "收起": "Close", "未找到匹配成员": "No matching members", "返回消息列表": "Back to messages", "查看团队成员": "View team members", "查看成员信息": "View member details", "请选择成员": "Select a member", "成员": "Member", "未命名成员": "Unnamed member", "暂无邮箱信息": "Email unavailable", "群聊共 {count} 人 · 当前在线 {online} 人": "{count} members · {online} online", "最近登录：{status}": "Last sign-in: {status}",
-  "成员权限申请待办": "Member permission request", "成员权限申请处理记录": "Permission request history", "权限申请处理通知": "Permission request update", "系统通知": "System notification", "团队成员提交了权限开通申请，请核实申请信息并完成审核。": "A team member requested permission. Review the details and complete the request.", "该权限申请已完成处理，以下为申请及审批记录。": "This permission request has been processed. The request and review details are shown below.", "您提交的权限申请状态已更新，请查阅完整处理信息。": "The status of your permission request has changed. Review the complete details below.",
+  "成员权限申请待办": "Member permission request", "成员权限申请处理记录": "Permission request history", "权限申请处理通知": "Permission request update", "系统通知": "System notification", "团队管理员": "Team administrator", "团队成员提交了权限开通申请，请核实申请信息并完成审核。": "A team member requested permission. Review the details and complete the request.", "该权限申请已完成处理，以下为申请及审批记录。": "This permission request has been processed. The request and review details are shown below.", "您提交的权限申请状态已更新，请查阅完整处理信息。": "The status of your permission request has changed. Review the complete details below.",
   "申请人": "Requester", "申请账号": "Account", "申请权限": "Requested permission", "申请时间": "Requested at", "申请理由": "Reason", "申请人未填写补充说明。": "No additional reason was provided.", "处理时间": "Processed at", "处理人": "Processed by", "处理结果": "Result", "已同意": "Approved", "已批准": "Approved", "已拒绝": "Rejected", "已取消": "Canceled", "待审批": "Pending review", "拒绝申请": "Reject", "批准申请": "Approve", "通知发送于 {time}": "Notification sent {time}", "系统消息仅用于通知，无需回复": "System messages are notifications only; no reply is needed.",
   "警告：当前启用 {count} 个外部源": "Warning: {count} external sources enabled", "当前未启用外部源": "No external sources enabled", "如果团队需要预览涉密文件、商业秘密、未公开资料或含个人敏感信息的文件，请务必启用“本地安全模式”。": "If your team previews confidential, proprietary, unpublished, or personal-sensitive files, enable Local Safe Mode.", "使用第三方预览时，浏览器可能需要将文件访问地址或文件内容提供给外部服务进行解析。相关数据将离开本系统的受控处理范围，并适用对应服务商的数据处理、隐私保护与日志留存规则。": "Third-party preview may send a file URL or file content to an external service for processing. That data leaves this system's controlled environment and is governed by the provider's data-processing, privacy, and retention policies.", "本地安全模式仅使用浏览器原生能力与本地组件；无法安全渲染的格式将不提供在线预览，请在受控设备中下载后使用本地应用打开。": "Local Safe Mode uses only browser-native capabilities and local components. Formats that cannot be rendered safely are not previewed online; download and open them with a trusted local app.",
   "Office 文档": "Office documents", "设计源文件": "Design source files", "XMind 思维导图": "XMind mind maps", "XMind 文件": "XMind files", "本地安全策略（不提供预览）": "Local safe policy (no preview)", "Microsoft Office Online（第三方）": "Microsoft Office Online (third party)", "ZIZIYI Office（浏览器本地）": "ZIZIYI Office (local browser)", "Photopea（第三方）": "Photopea (third party)", "XMind Embed Viewer（第三方）": "XMind Embed Viewer (third party)",
@@ -49,11 +52,11 @@ const RU: WorkspaceTextMap = {
 
 const TEXT_BY_LOCALE: Record<WorkspaceLocale, WorkspaceTextMap> = {
   "zh-CN": {},
-  "zh-TW": ZH_TW,
-  en: EN,
-  ja: JA,
-  de: DE,
-  ru: RU,
+  "zh-TW": { ...WORKSPACE_PREVIEW_EN, ...ZH_TW, ...WORKSPACE_PREVIEW_BY_LOCALE["zh-TW"], ...WORKSPACE_INTERACTION_TEXT["zh-TW"] },
+  en: { ...WORKSPACE_PREVIEW_EN, ...EN, ...WORKSPACE_INTERACTION_TEXT.en },
+  ja: { ...WORKSPACE_PREVIEW_EN, ...JA, ...WORKSPACE_PREVIEW_BY_LOCALE.ja, ...WORKSPACE_INTERACTION_TEXT.ja },
+  de: { ...WORKSPACE_PREVIEW_EN, ...DE, ...WORKSPACE_PREVIEW_BY_LOCALE.de, ...WORKSPACE_INTERACTION_TEXT.de },
+  ru: { ...WORKSPACE_PREVIEW_EN, ...RU, ...WORKSPACE_PREVIEW_BY_LOCALE.ru, ...WORKSPACE_INTERACTION_TEXT.ru },
 };
 
 export function translateWorkspaceText(locale: WorkspaceLocale, source: string, values?: Record<string, string | number>): string {

@@ -43,7 +43,7 @@ const scopeOptions: Array<{ value: FolderGrantScope; label: string }> = [
 ];
 
 export default function FolderAccessDialog({ open, target, currentUserId, request, onClose, onExited, onSaved, confirmRemove }: Props) {
-  const { t } = useI18n();
+  const { t, tx } = useI18n();
   const loadingTestMode = useLoadingTestMode();
   const id = useId();
   const [policy, setPolicy] = useState<FolderAccessPolicy>(emptyFolderAccessPolicy);
@@ -212,7 +212,7 @@ export default function FolderAccessDialog({ open, target, currentUserId, reques
               {loaded ? <>
                 <StatusIcon className={`h-3.5 w-3.5 shrink-0 ${isProtected ? "text-blue-600 dark:text-blue-300" : "text-gray-400 dark:text-gray-500"}`} aria-hidden="true" />
                 <span>{currentStatus}</span>
-              </> : <span>{loading ? "正在读取保护状态" : "状态读取失败"}</span>}
+              </> : <span>{tx(loading ? "正在读取保护状态" : "状态读取失败")}</span>}
             </span>
             {loaded ? <>
               <span className="mx-3 h-3.5 w-px shrink-0 bg-gray-300 dark:bg-gray-600" aria-hidden="true" />
@@ -229,7 +229,7 @@ export default function FolderAccessDialog({ open, target, currentUserId, reques
               <span id={id + "-mode-label"} className={styles.label}>{t("access.mode")}</span>
               <div className={styles.modes} role="radiogroup" aria-labelledby={id + "-mode-label"}>
                 {modes.map((mode) => (
-                  <label key={mode.value} title={mode.title} className={[styles.mode, policy.mode === mode.value ? styles.selected : ""].join(" ")}>
+                  <label key={mode.value} title={tx(mode.title)} className={[styles.mode, policy.mode === mode.value ? styles.selected : ""].join(" ")}>
                     <input type="radio" name={id + "-mode"} checked={policy.mode === mode.value} onChange={() => changeMode(mode.value)} className="h-3.5 w-3.5 shrink-0 accent-blue-600" />
                     <span>{modeLabel(mode.value)}</span>
                   </label>
@@ -285,7 +285,7 @@ export default function FolderAccessDialog({ open, target, currentUserId, reques
             <div className={styles.field + " " + styles.visibility}>
               <span id={id + "-hide-label"} className={styles.label}>{t("access.visibility")}</span>
               <div className="flex min-h-10 items-center gap-3">
-                <button type="button" role="switch" aria-label="对无权成员隐藏文件夹" aria-checked={usesMembers && policy.hideUnauthorized} disabled={!usesMembers}
+                <button type="button" role="switch" aria-label={t("access.hiddenUnauthorized")} aria-checked={usesMembers && policy.hideUnauthorized} disabled={!usesMembers}
                   onClick={() => setPolicy((prev) => ({ ...prev, hideUnauthorized: !prev.hideUnauthorized }))}
                   className={"relative h-[22px] w-10 shrink-0 rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 disabled:cursor-not-allowed disabled:opacity-40 " + (usesMembers && policy.hideUnauthorized ? "bg-blue-600" : "bg-gray-300 dark:bg-gray-700")}>
                   <span className={"absolute left-0.5 top-0.5 h-[18px] w-[18px] rounded-full bg-white shadow-sm transition-transform " + (usesMembers && policy.hideUnauthorized ? "translate-x-[18px]" : "")} />
@@ -296,10 +296,10 @@ export default function FolderAccessDialog({ open, target, currentUserId, reques
               </div>
             </div>
           </fieldset>
-          {error ? <div role="alert" className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600 dark:bg-red-950/30 dark:text-red-300">{error}</div> : null}
+          {error ? <div role="alert" className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600 dark:bg-red-950/30 dark:text-red-300">{tx(error)}</div> : null}
         </form>
       ) : <div className="flex min-h-64 flex-col items-center justify-center gap-4">
-        <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>
+        <p role="alert" className="text-sm text-red-600 dark:text-red-400">{tx(error)}</p>
         <button type="button" onClick={() => setReload((value) => value + 1)} className="text-sm font-medium text-blue-600 hover:text-blue-700 dark:text-blue-400">{t("common.reload")}</button>
       </div>}
     </Modal>

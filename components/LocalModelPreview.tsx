@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Box, Camera, Focus, Info, Moon, MoreHorizontal, ScanLine, Sun, X, ZoomIn, ZoomOut } from "lucide-react";
 import { useResponsivePreviewToolbar } from "./useResponsivePreviewToolbar";
 import LoadingState from "./LoadingState";
+import { useI18n } from "./I18nProvider";
 
 type OvModule = typeof import("online-3d-viewer");
 type EmbeddedViewerInstance = InstanceType<OvModule["EmbeddedViewer"]>;
@@ -17,6 +18,7 @@ type ModelInfo = {
 type OperationNotice = { kind: "success" | "error" | "warning" | "info"; message: string };
 
 export default function LocalModelPreview({ sourceUrl, name, onNotify }: { sourceUrl: string; name: string; onNotify?: (notice: OperationNotice) => void }) {
+  const { tx } = useI18n();
   const containerRef = useRef<HTMLDivElement>(null);
   const viewerRef = useRef<EmbeddedViewerInstance | null>(null);
   const ovRef = useRef<OvModule | null>(null);
@@ -131,7 +133,7 @@ export default function LocalModelPreview({ sourceUrl, name, onNotify }: { sourc
     void Promise.all([
       import("online-3d-viewer"),
       fetch(sourceUrl, { signal: controller.signal }).then(async (response) => {
-        if (!response.ok) throw new Error(`模型文件读取失败（${response.status}）`);
+        if (!response.ok) throw new Error(tx("模型文件读取失败（{status}）", { status: response.status }));
         const blob = await response.blob();
         return new File([blob], name, { type: blob.type || "application/octet-stream" });
       }),
@@ -189,7 +191,7 @@ export default function LocalModelPreview({ sourceUrl, name, onNotify }: { sourc
       ovRef.current = null;
       hostElement?.replaceChildren();
     };
-  }, [name, sourceUrl]);
+  }, [name, sourceUrl, tx]);
 
   useEffect(() => {
     if (!mobileMoreOpen) return;
@@ -208,17 +210,17 @@ export default function LocalModelPreview({ sourceUrl, name, onNotify }: { sourc
   }, [mobileMoreOpen]);
 
   const mobileActions = [
-    { id: "fit", label: "适配窗口", shortLabel: "适配", icon: <Focus className="h-4 w-4" />, active: false, run: fitModel },
-    { id: "zoom-in", label: "放大", shortLabel: "放大", icon: <ZoomIn className="h-4 w-4" />, active: false, run: () => zoomModel(0.8) },
-    { id: "zoom-out", label: "缩小", shortLabel: "缩小", icon: <ZoomOut className="h-4 w-4" />, active: false, run: () => zoomModel(1.25) },
-    { id: "front", label: "前视图", shortLabel: "前视", icon: <span className="inline-flex h-4 w-4 items-center justify-center text-xs leading-none">前</span>, active: false, run: () => setStandardView("front") },
-    { id: "background", label: darkBackground ? "切换白色背景" : "切换黑色背景", shortLabel: "背景", icon: darkBackground ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />, active: darkBackground, run: toggleBackground },
-    { id: "right", label: "右视图", shortLabel: "右视", icon: <span className="inline-flex h-4 w-4 items-center justify-center text-xs leading-none">右</span>, active: false, run: () => setStandardView("right") },
-    { id: "top", label: "顶视图", shortLabel: "顶视", icon: <span className="inline-flex h-4 w-4 items-center justify-center text-xs leading-none">顶</span>, active: false, run: () => setStandardView("top") },
-    { id: "projection", label: orthographic ? "切换透视投影" : "切换正交投影", shortLabel: "投影", icon: <Box className="h-4 w-4" />, active: orthographic, run: toggleProjection },
-    { id: "edges", label: showEdges ? "隐藏模型边线" : "显示模型边线", shortLabel: "边线", icon: <ScanLine className="h-4 w-4" />, active: showEdges, run: toggleEdges },
-    { id: "screenshot", label: "保存截图", shortLabel: "截图", icon: <Camera className="h-4 w-4" />, active: false, run: saveScreenshot },
-    { id: "info", label: "模型信息", shortLabel: "信息", icon: <Info className="h-4 w-4" />, active: infoOpen, run: () => setInfoOpen((value) => !value) },
+    { id: "fit", label: tx("适配窗口"), shortLabel: tx("适配"), icon: <Focus className="h-4 w-4" />, active: false, run: fitModel },
+    { id: "zoom-in", label: tx("放大"), shortLabel: tx("放大"), icon: <ZoomIn className="h-4 w-4" />, active: false, run: () => zoomModel(0.8) },
+    { id: "zoom-out", label: tx("缩小"), shortLabel: tx("缩小"), icon: <ZoomOut className="h-4 w-4" />, active: false, run: () => zoomModel(1.25) },
+    { id: "front", label: tx("前视图"), shortLabel: tx("前视"), icon: <span className="inline-flex h-4 w-4 items-center justify-center text-xs leading-none">F</span>, active: false, run: () => setStandardView("front") },
+    { id: "background", label: tx(darkBackground ? "切换白色背景" : "切换黑色背景"), shortLabel: tx("背景"), icon: darkBackground ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />, active: darkBackground, run: toggleBackground },
+    { id: "right", label: tx("右视图"), shortLabel: tx("右视"), icon: <span className="inline-flex h-4 w-4 items-center justify-center text-xs leading-none">R</span>, active: false, run: () => setStandardView("right") },
+    { id: "top", label: tx("顶视图"), shortLabel: tx("顶视"), icon: <span className="inline-flex h-4 w-4 items-center justify-center text-xs leading-none">T</span>, active: false, run: () => setStandardView("top") },
+    { id: "projection", label: tx(orthographic ? "切换透视投影" : "切换正交投影"), shortLabel: tx("投影"), icon: <Box className="h-4 w-4" />, active: orthographic, run: toggleProjection },
+    { id: "edges", label: tx(showEdges ? "隐藏模型边线" : "显示模型边线"), shortLabel: tx("边线"), icon: <ScanLine className="h-4 w-4" />, active: showEdges, run: toggleEdges },
+    { id: "screenshot", label: tx("保存截图"), shortLabel: tx("截图"), icon: <Camera className="h-4 w-4" />, active: false, run: saveScreenshot },
+    { id: "info", label: tx("模型信息"), shortLabel: tx("信息"), icon: <Info className="h-4 w-4" />, active: infoOpen, run: () => setInfoOpen((value) => !value) },
   ];
   const { measureRef: mobileToolbarMeasureRef, visibleCount: mobileVisibleActionCount } = useResponsivePreviewToolbar({
     actionWidths: mobileActions.map(() => 44),
@@ -237,7 +239,7 @@ export default function LocalModelPreview({ sourceUrl, name, onNotify }: { sourc
                 <button key={action.id} type="button" onClick={action.run} className={`inline-flex h-11 w-11 shrink-0 flex-col items-center justify-center gap-1 rounded-md ${action.active ? "bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300" : "hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/60 dark:hover:text-blue-300"}`} title={action.label} aria-label={action.label}>{action.icon}<span className="text-[9px] leading-[0.75rem]">{action.shortLabel}</span></button>
               ))}
               {mobileOverflowActions.length ? <div ref={mobileMoreRef} className="relative shrink-0">
-              <button type="button" onClick={() => setMobileMoreOpen((value) => !value)} className={`inline-flex h-11 w-11 flex-col items-center justify-center gap-1 rounded-md ${mobileMoreOpen ? "bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300" : "hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/60 dark:hover:text-blue-300"}`} title="更多模型工具" aria-label="更多模型工具" aria-expanded={mobileMoreOpen}><MoreHorizontal className="h-4 w-4" /><span className="text-[9px] leading-[0.75rem]">更多</span></button>
+              <button type="button" onClick={() => setMobileMoreOpen((value) => !value)} className={`inline-flex h-11 w-11 flex-col items-center justify-center gap-1 rounded-md ${mobileMoreOpen ? "bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300" : "hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/60 dark:hover:text-blue-300"}`} title={tx("更多模型工具")} aria-label={tx("更多模型工具")} aria-expanded={mobileMoreOpen}><MoreHorizontal className="h-4 w-4" /><span className="text-[9px] leading-[0.75rem]">{tx("更多")}</span></button>
               {mobileMoreOpen ? (
                 <div className="absolute right-0 top-12 z-40 grid w-40 gap-0.5 rounded-lg border border-gray-200 bg-white p-1.5 text-gray-700 shadow-xl dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
                   {mobileOverflowActions.map((action) => <button key={action.id} type="button" onClick={() => { action.run(); setMobileMoreOpen(false); }} className={`flex h-9 items-center gap-2 rounded-md px-2.5 text-left text-xs ${action.active ? "bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300" : "hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/60 dark:hover:text-blue-300"}`}>{action.icon}<span>{action.label}</span></button>)}
@@ -248,41 +250,41 @@ export default function LocalModelPreview({ sourceUrl, name, onNotify }: { sourc
           </div>
 
           <div className="absolute left-1/2 top-3 z-10 hidden max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-1 rounded-lg border border-blue-200 bg-white/95 p-1.5 text-gray-700 shadow-md backdrop-blur dark:border-blue-900 dark:bg-slate-900/95 dark:text-gray-200 lg:flex">
-            <button type="button" onClick={fitModel} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/40 dark:hover:text-blue-300" title="适配窗口"><Focus className="h-4 w-4" /><span className="hidden sm:inline">适配</span></button>
+            <button type="button" onClick={fitModel} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/40 dark:hover:text-blue-300" title={tx("适配窗口")}><Focus className="h-4 w-4" /><span className="hidden sm:inline">{tx("适配")}</span></button>
             <span className="mx-0.5 h-5 w-px shrink-0 bg-blue-100 dark:bg-blue-900" />
-            <button type="button" onClick={() => zoomModel(0.8)} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/40 dark:hover:text-blue-300" title="放大"><ZoomIn className="h-4 w-4" /></button>
-            <button type="button" onClick={() => zoomModel(1.25)} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/40 dark:hover:text-blue-300" title="缩小"><ZoomOut className="h-4 w-4" /></button>
+            <button type="button" onClick={() => zoomModel(0.8)} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/40 dark:hover:text-blue-300" title={tx("放大")}><ZoomIn className="h-4 w-4" /></button>
+            <button type="button" onClick={() => zoomModel(1.25)} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/40 dark:hover:text-blue-300" title={tx("缩小")}><ZoomOut className="h-4 w-4" /></button>
             <span className="mx-0.5 h-5 w-px shrink-0 bg-blue-100 dark:bg-blue-900" />
-            <button type="button" onClick={() => setStandardView("front")} className="inline-flex h-8 shrink-0 items-center rounded-md px-2 text-xs hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/40 dark:hover:text-blue-300">前视</button>
-            <button type="button" onClick={() => setStandardView("right")} className="inline-flex h-8 shrink-0 items-center rounded-md px-2 text-xs hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/40 dark:hover:text-blue-300">右视</button>
-            <button type="button" onClick={() => setStandardView("top")} className="inline-flex h-8 shrink-0 items-center rounded-md px-2 text-xs hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/40 dark:hover:text-blue-300">顶视</button>
+            <button type="button" onClick={() => setStandardView("front")} className="inline-flex h-8 shrink-0 items-center rounded-md px-2 text-xs hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/40 dark:hover:text-blue-300">{tx("前视")}</button>
+            <button type="button" onClick={() => setStandardView("right")} className="inline-flex h-8 shrink-0 items-center rounded-md px-2 text-xs hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/40 dark:hover:text-blue-300">{tx("右视")}</button>
+            <button type="button" onClick={() => setStandardView("top")} className="inline-flex h-8 shrink-0 items-center rounded-md px-2 text-xs hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/40 dark:hover:text-blue-300">{tx("顶视")}</button>
             <span className="mx-0.5 h-5 w-px shrink-0 bg-blue-100 dark:bg-blue-900" />
-            <button type="button" onClick={toggleProjection} className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs ${orthographic ? "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300" : "hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/40 dark:hover:text-blue-300"}`} title="切换投影方式"><Box className="h-4 w-4" /><span className="hidden sm:inline">{orthographic ? "正交" : "透视"}</span></button>
-            <button type="button" onClick={toggleEdges} className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs ${showEdges ? "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300" : "hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/40 dark:hover:text-blue-300"}`} title="显示模型边线"><ScanLine className="h-4 w-4" /><span className="hidden sm:inline">边线</span></button>
-            <button type="button" onClick={toggleBackground} className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs ${darkBackground ? "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300" : "hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/40 dark:hover:text-blue-300"}`} title={`切换为${darkBackground ? "白色" : "黑色"}背景`} aria-pressed={darkBackground}>{darkBackground ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}<span className="hidden sm:inline">{darkBackground ? "黑色" : "白色"}</span></button>
-            <button type="button" onClick={saveScreenshot} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/40 dark:hover:text-blue-300" title="保存截图"><Camera className="h-4 w-4" /></button>
-            <button type="button" onClick={() => setInfoOpen((value) => !value)} className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md ${infoOpen ? "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300" : "hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/40 dark:hover:text-blue-300"}`} title="模型信息"><Info className="h-4 w-4" /></button>
+            <button type="button" onClick={toggleProjection} className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs ${orthographic ? "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300" : "hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/40 dark:hover:text-blue-300"}`} title={tx("切换投影方式")}><Box className="h-4 w-4" /><span className="hidden sm:inline">{tx(orthographic ? "正交" : "透视")}</span></button>
+            <button type="button" onClick={toggleEdges} className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs ${showEdges ? "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300" : "hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/40 dark:hover:text-blue-300"}`} title={tx(showEdges ? "隐藏模型边线" : "显示模型边线")}><ScanLine className="h-4 w-4" /><span className="hidden sm:inline">{tx("边线")}</span></button>
+            <button type="button" onClick={toggleBackground} className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs ${darkBackground ? "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300" : "hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/40 dark:hover:text-blue-300"}`} title={tx("切换为{theme}背景", { theme: tx(darkBackground ? "白色" : "黑色") })} aria-pressed={darkBackground}>{darkBackground ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}<span className="hidden sm:inline">{tx(darkBackground ? "黑色" : "白色")}</span></button>
+            <button type="button" onClick={saveScreenshot} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/40 dark:hover:text-blue-300" title={tx("保存截图")}><Camera className="h-4 w-4" /></button>
+            <button type="button" onClick={() => setInfoOpen((value) => !value)} className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md ${infoOpen ? "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300" : "hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/40 dark:hover:text-blue-300"}`} title={tx("模型信息")}><Info className="h-4 w-4" /></button>
           </div>
 
           {infoOpen ? (
             <div className="absolute left-3 right-3 top-14 z-10 rounded-lg border border-blue-200 bg-white/95 p-3 text-xs text-gray-600 shadow-lg backdrop-blur sm:left-auto sm:right-3 sm:top-16 sm:w-60 dark:border-blue-900 dark:bg-slate-900/95 dark:text-gray-300">
               <div className="mb-2 flex items-center justify-between gap-2 font-semibold text-gray-900 dark:text-gray-100">
-                <span className="inline-flex items-center gap-2"><Info className="h-4 w-4 text-blue-600 dark:text-blue-300" />模型信息</span>
-                <button type="button" onClick={() => setInfoOpen(false)} className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-gray-400 hover:bg-blue-50 hover:text-blue-700 dark:text-gray-500 dark:hover:bg-blue-950/40 dark:hover:text-blue-300" title="关闭模型信息" aria-label="关闭模型信息"><X className="h-4 w-4" /></button>
+                <span className="inline-flex items-center gap-2"><Info className="h-4 w-4 text-blue-600 dark:text-blue-300" />{tx("模型信息")}</span>
+                <button type="button" onClick={() => setInfoOpen(false)} className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-gray-400 hover:bg-blue-50 hover:text-blue-700 dark:text-gray-500 dark:hover:bg-blue-950/40 dark:hover:text-blue-300" title={tx("关闭模型信息")} aria-label={tx("关闭模型信息")}><X className="h-4 w-4" /></button>
               </div>
               <div className="truncate border-b border-blue-50 pb-2 font-medium text-gray-800 dark:border-blue-950 dark:text-gray-200" title={name}>{name}</div>
               <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2">
-                <span>节点数量</span><span className="text-right font-medium text-gray-900 dark:text-gray-100">{modelInfo?.nodes ?? "-"}</span>
-                <span>网格数量</span><span className="text-right font-medium text-gray-900 dark:text-gray-100">{modelInfo?.meshes ?? "-"}</span>
-                <span>网格实例</span><span className="text-right font-medium text-gray-900 dark:text-gray-100">{modelInfo?.meshInstances ?? "-"}</span>
-                <span>材质数量</span><span className="text-right font-medium text-gray-900 dark:text-gray-100">{modelInfo?.materials ?? "-"}</span>
+                <span>{tx("节点数量")}</span><span className="text-right font-medium text-gray-900 dark:text-gray-100">{modelInfo?.nodes ?? "-"}</span>
+                <span>{tx("网格数量")}</span><span className="text-right font-medium text-gray-900 dark:text-gray-100">{modelInfo?.meshes ?? "-"}</span>
+                <span>{tx("网格实例")}</span><span className="text-right font-medium text-gray-900 dark:text-gray-100">{modelInfo?.meshInstances ?? "-"}</span>
+                <span>{tx("材质数量")}</span><span className="text-right font-medium text-gray-900 dark:text-gray-100">{modelInfo?.materials ?? "-"}</span>
               </div>
             </div>
           ) : null}
         </>
       ) : null}
-      {status === "loading" ? <LoadingState variant="preview" label="正在加载 3D 模型…" className="pointer-events-none absolute inset-0 bg-white/90 dark:bg-gray-950/90" /> : null}
-      {status === "error" ? <div className="absolute inset-0 flex items-center justify-center bg-white px-6 text-center text-sm text-red-600 dark:bg-gray-950 dark:text-red-300">{errorMessage || "模型预览加载失败"}</div> : null}
+      {status === "loading" ? <LoadingState variant="preview" label={tx("正在加载 3D 模型…")} className="pointer-events-none absolute inset-0 bg-white/90 dark:bg-gray-950/90" /> : null}
+      {status === "error" ? <div className="absolute inset-0 flex items-center justify-center bg-white px-6 text-center text-sm text-red-600 dark:bg-gray-950 dark:text-red-300">{tx(errorMessage || "模型预览加载失败")}</div> : null}
     </div>
   );
 }

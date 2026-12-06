@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type Artplayer from "artplayer";
+import { useI18n } from "./I18nProvider";
 
 type ArtVideoPlayerProps = {
   url: string;
@@ -11,6 +12,7 @@ type ArtVideoPlayerProps = {
 };
 
 export default function ArtVideoPlayer({ url, title, poster, className = "" }: ArtVideoPlayerProps) {
+  const { locale, tx } = useI18n();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const artRef = useRef<Artplayer | null>(null);
   const [fallback, setFallback] = useState(false);
@@ -35,7 +37,7 @@ export default function ArtVideoPlayer({ url, title, poster, className = "" }: A
         const options: ConstructorParameters<typeof Art>[0] = {
           container: containerRef.current,
           url,
-          lang: "zh-cn",
+          lang: ({ "zh-CN": "zh-cn", "zh-TW": "zh-tw", en: "en", ja: "ja", de: "de", ru: "ru" } as const)[locale],
           theme: "#2563eb",
           volume: 0.8,
           setting: true,
@@ -63,15 +65,15 @@ export default function ArtVideoPlayer({ url, title, poster, className = "" }: A
           },
           settings: [
             {
-              html: "循环播放",
-              tooltip: "关闭",
+              html: tx("循环播放"),
+              tooltip: tx("关闭"),
               switch: false,
               onSwitch(item) {
                 const next = !item.switch;
                 this.video.loop = next;
-                item.tooltip = next ? "开启" : "关闭";
+                item.tooltip = tx(next ? "开启" : "关闭");
                 if (item.$tooltip) item.$tooltip.textContent = item.tooltip;
-                this.notice.show = next ? "已开启循环播放" : "已关闭循环播放";
+                this.notice.show = tx(next ? "已开启循环播放" : "已关闭循环播放");
                 return next;
               },
             },
@@ -92,7 +94,7 @@ export default function ArtVideoPlayer({ url, title, poster, className = "" }: A
       disposed = true;
       destroy();
     };
-  }, [poster, url]);
+  }, [locale, poster, tx, url]);
 
   if (fallback) {
     return (
@@ -108,5 +110,5 @@ export default function ArtVideoPlayer({ url, title, poster, className = "" }: A
     );
   }
 
-  return <div ref={containerRef} className={`h-full w-full bg-black ${className}`} aria-label={title || "视频播放器"} />;
+  return <div ref={containerRef} className={`h-full w-full bg-black ${className}`} aria-label={title || tx("视频播放器")} />;
 }
