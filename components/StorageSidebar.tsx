@@ -68,7 +68,7 @@ export default function StorageSidebar({
   brand, buckets, selectedBucketId, onSelectBucket, onManageStorage, navigation, currentPage,
   connectionStatus, connectionDetail, connectionAction, transfer, mobileTheme, onClose,
 }: StorageSidebarProps) {
-  const { t } = useI18n();
+  const { t, tx } = useI18n();
   const [openMenu, setOpenMenu] = useState<SidebarMenu | null>(null);
   const storageMenu = useRef<HTMLDivElement>(null);
   const storageTrigger = useRef<HTMLButtonElement>(null);
@@ -197,17 +197,17 @@ export default function StorageSidebar({
                   ref={transferTrigger}
                   type="button"
                   className={styles.transferTrigger}
-                  aria-label={`选择传输通道，当前为 ${transfer.label}`}
+                  aria-label={tx("选择传输通道，当前为 {channel}", { channel: transfer.label })}
                   aria-expanded={openMenu === "transfer"}
                   aria-controls={openMenu === "transfer" ? transferMenuId : undefined}
-                  title="选择传输通道"
+                  title={tx("选择传输通道")}
                   onClick={() => setOpenMenu((menu) => menu === "transfer" ? null : "transfer")}
                 >
                   <span>{t("transfer.switch")}</span>
                   <ChevronsUpDown size={12} aria-hidden="true" />
                 </button>
                 {openMenu === "transfer" ? (
-                  <div id={transferMenuId} className={`${styles.popover} ${styles.transferPopover}`} role="group" aria-label="选择传输通道">
+                  <div id={transferMenuId} className={`${styles.popover} ${styles.transferPopover}`} role="group" aria-label={tx("选择传输通道")}>
                     {transferOptions.map(({ value, labelKey }) => (
                       <button
                         key={value}

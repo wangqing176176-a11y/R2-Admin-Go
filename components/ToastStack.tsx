@@ -13,33 +13,39 @@ export type ToastEntry = {
   detail?: string;
 };
 
-const EXIT_MS = 240;
+const SLIDE_OUT_MS = 195;
+const COLLAPSE_MS = 240;
 
 function ToastIcon({ kind }: Pick<ToastEntry, "kind">) {
   const path = kind === "success"
     ? "M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2m-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9Z"
     : kind === "error"
       ? "M12 2c5.53 0 10 4.47 10 10s-4.47 10-10 10S2 17.53 2 12 6.47 2 12 2m3.59 5L12 10.59 8.41 7 7 8.41 10.59 12 7 15.59 8.41 17 12 13.41 15.59 17 17 15.59 13.41 12 17 8.41 15.59 7Z"
-      : "M13 9h-2V7h2m0 10h-2v-6h2m-1-9A10 10 0 0 0 2 12a10 10 0 0 0 10 10 10 10 0 0 0 10-10A10 10 0 0 0 12 2Z";
+      : kind === "warning"
+        ? "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20ZM11 7h2v6h-2ZM11 15h2v2h-2Z"
+        : "M13 9h-2V7h2m0 10h-2v-6h2m-1-9A10 10 0 0 0 2 12a10 10 0 0 0 10 10 10 10 0 0 0 10-10A10 10 0 0 0 12 2Z";
   return <svg aria-hidden="true" viewBox="0 0 24 24" className="r2-toast-icon" style={{ color: "#fff" }}>
-    {kind === "warning" ? <>
-      <path d="M12 3 2 21h20L12 3Z" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinejoin="round" />
-      <path d="M12 9v5" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" />
-      <circle cx="12" cy="17.5" r="1.2" fill="currentColor" />
-    </> : <path d={path} />}
+    <path d={path} fillRule={kind === "warning" ? "evenodd" : undefined} />
   </svg>;
 }
 
 function ToastItem({ entry, onDismiss }: { entry: ToastEntry; onDismiss: (id: number) => void }) {
   const { tx } = useI18n();
   const [open, setOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const exitingRef = useRef(false);
   const exitTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const removeTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const dismiss = useCallback(() => {
     if (exitingRef.current) return;
     exitingRef.current = true;
     setOpen(false);
-    exitTimerRef.current = setTimeout(() => onDismiss(entry.id), EXIT_MS);
+    // Finish the original horizontal slide before closing the stack gap, so
+    // the card does not shrink or drift diagonally while it leaves the screen.
+    exitTimerRef.current = setTimeout(() => {
+      setCollapsed(true);
+      removeTimerRef.current = setTimeout(() => onDismiss(entry.id), COLLAPSE_MS);
+    }, SLIDE_OUT_MS);
   }, [entry.id, onDismiss]);
 
   useEffect(() => {
@@ -50,10 +56,11 @@ function ToastItem({ entry, onDismiss }: { entry: ToastEntry; onDismiss: (id: nu
       cancelAnimationFrame(frame);
       clearTimeout(timer);
       clearTimeout(exitTimerRef.current);
+      clearTimeout(removeTimerRef.current);
     };
   }, [entry.kind, dismiss]);
 
-  return <div className={`${styles.slot} ${open ? styles.open : ""}`} data-toast-id={entry.id}>
+  return <div className={`${styles.slot} ${open ? styles.open : ""} ${collapsed ? styles.collapsed : ""}`} data-toast-id={entry.id}>
     <div className={styles.clip}>
       <div className={styles.space}>
         <div className={`r2-toast-content r2-toast-${entry.kind} ${styles.card}`}

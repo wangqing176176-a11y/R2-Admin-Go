@@ -64,6 +64,50 @@ test("interaction translations cover every locale and retain interpolation value
   assert.equal(tx("下载完成"), "Download complete");
 });
 
+test("toolbar hover titles translate their conditional states and preserve folder names", () => {
+  const source = fs.readFileSync(path.resolve(__dirname, "../app/page.tsx"), "utf8");
+  const parsed = ts.createSourceFile("page.tsx", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const titles = [];
+  function visit(node) {
+    if (ts.isJsxAttribute(node) && node.name.getText(parsed) === "title" && node.initializer && ts.isJsxExpression(node.initializer)) titles.push(node.initializer.expression.getText(parsed));
+    ts.forEachChild(node, visit);
+  }
+  visit(parsed);
+  const evaluate = (key, locale, values = {}) => {
+    const expression = titles.find((title) => title.includes(JSON.stringify(key)));
+    assert.ok(expression, `Missing rendered tooltip: ${key}`);
+    const context = { tx: (text, params) => translateWorkspaceText(locale, text, params), searchTerm: "", themeMode: "system", canManageFolderLocks: true, singleSelectedFolder: { name: "项目文件" }, ...values };
+    return new Function(...Object.keys(context), `return (${expression});`)(...Object.values(context));
+  };
+  for (const locale of ["zh-TW", "en", "ja", "de", "ru"]) {
+    const share = evaluate("为所选文件或文件夹创建分享链接", locale);
+    assert.notEqual(share, "为所选文件或文件夹创建分享链接");
+    assert.notEqual(evaluate("搜索中无法新建文件夹", locale, { searchTerm: "keyword" }), "搜索中无法新建文件夹");
+    for (const themeMode of ["system", "light", "dark"]) assert.ok(evaluate("主题：跟随系统", locale, { themeMode }));
+    assert.ok(evaluate("管理文件夹「{name}」的访问保护", locale).includes("项目文件"));
+  }
+  assert.equal(evaluate("为所选文件或文件夹创建分享链接", "zh-CN"), "为所选文件或文件夹创建分享链接");
+  assert.equal(evaluate("管理文件夹「{name}」的访问保护", "zh-CN"), "管理文件夹「项目文件」的访问保护");
+});
+
+test("account action labels preserve Chinese and use short foreign text with full hover descriptions", () => {
+  let locale = "en";
+  const context = { useI18n: () => ({ locale, tx: (source) => translateWorkspaceText(locale, source) }) };
+  const Label = loader({ "./I18nProvider": context })("components/AccountActionLabel.tsx").default;
+  const sources = ["修改用户名", "修改密码", "退出登录", "注销账号", "权限审批", "分享管理", "团队管理", "平台管理"];
+  for (locale of ["zh-CN", "zh-TW"]) for (const source of sources) {
+    const label = Label({ source });
+    assert.equal(label.type, React.Fragment);
+    assert.equal(textOf(label), translateWorkspaceText(locale, source));
+  }
+  for (locale of ["en", "ja", "de", "ru"]) for (const source of sources) {
+    const label = Label({ source });
+    assert.notEqual(label.type, React.Fragment);
+    assert.equal(label.props.title, translateWorkspaceText(locale, source));
+    assert.ok(textOf(label).length > 0 && textOf(label).length <= 14);
+  }
+});
+
 test("collaboration states, joined time, and member picker render translated content while preserving names", () => {
   const mockReact = { ...React, useState: (initial) => [initial, () => {}], useRef: (initial) => ({ current: initial }), useMemo: (factory) => factory(), useEffect() {}, useId: () => "members" };
   const context = { useI18n: () => ({ locale: "en", tx, t: (key) => ({ "role.superAdmin": "Super Admin", "role.admin": "Admin", "role.member": "Member" })[key] }) };
@@ -146,12 +190,17 @@ test("stacked notices keep independent lifetimes and remove only the dismissed i
     assert.deepEqual(removed, []);
     assert.doesNotMatch(first.render().props.className, /\bopen\b/);
     assert.match(second.render().props.className, /\bopen\b/);
-    advance(5240);
+    advance(5194);
+    assert.doesNotMatch(first.render().props.className, /\bcollapsed\b/);
+    advance(5195);
+    assert.match(first.render().props.className, /\bcollapsed\b/);
+    assert.deepEqual(removed, []);
+    advance(5435);
     assert.deepEqual(removed, [1]);
     const close = find(second.render(), (node) => node.type === "button");
     current = second; close.props.onClick();
     assert.deepEqual(removed, [1]);
-    advance(5480);
+    advance(5870);
     assert.deepEqual(removed, [1, 2]);
     advance(10000);
     assert.deepEqual(removed, [1, 2]);

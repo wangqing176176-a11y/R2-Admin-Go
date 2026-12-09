@@ -14,6 +14,7 @@ import FileSelectionCheckbox from "@/components/FileSelectionCheckbox";
 import FileListLoadMore from "@/components/FileListLoadMore";
 import BrandLogo from "@/components/BrandLogo";
 import HoverMarqueeText from "@/components/HoverMarqueeText";
+import AccountActionLabel from "@/components/AccountActionLabel";
 import { APP_LOCALE_OPTIONS, useI18n } from "@/components/I18nProvider";
 import StorageSidebar, { type TransferModeOverride } from "@/components/StorageSidebar";
 import SlidingTabList from "@/components/SlidingTabList";
@@ -887,6 +888,7 @@ const InlineEditField = ({
   selectRangeOnFocus?: [number, number];
   inputClassName?: string;
 }) => {
+  const { tx } = useI18n();
   const compact = size === "compact";
   const file = size === "file";
   const inputHeightClass = compact ? "h-7" : file ? "h-8" : "h-8";
@@ -953,8 +955,8 @@ const InlineEditField = ({
           "disabled:cursor-not-allowed disabled:border-red-500 disabled:bg-red-500 disabled:text-white disabled:opacity-100",
           "dark:border-red-500 dark:bg-red-600 dark:text-white dark:hover:border-red-400 dark:hover:bg-red-500 dark:disabled:border-red-500 dark:disabled:bg-red-600",
         ].join(" ")}
-        aria-label="取消编辑"
-        title="取消"
+        aria-label={tx("取消编辑")}
+        title={tx("取消")}
       >
         <X strokeWidth={2.4} className={compact ? "h-3.5 w-3.5 text-white" : file ? "h-4 w-4 text-white" : "h-4 w-4 text-white"} />
       </button>
@@ -969,8 +971,8 @@ const InlineEditField = ({
           "disabled:cursor-not-allowed disabled:border-blue-500 disabled:bg-blue-500 disabled:text-white disabled:opacity-100",
           "dark:border-blue-500 dark:bg-blue-600 dark:text-white dark:hover:border-blue-400 dark:hover:bg-blue-500 dark:disabled:border-blue-500 dark:disabled:bg-blue-600",
         ].join(" ")}
-        aria-label="确认编辑"
-        title="确认"
+        aria-label={tx("确认编辑")}
+        title={tx("确认")}
       >
         {disabled ? (
           <FadeArc aria-hidden="true" className={compact ? "h-3.5 w-3.5 text-white" : file ? "h-4 w-4 text-white" : "h-4 w-4 text-white"} />
@@ -1969,9 +1971,10 @@ const SortControl = ({
   compact?: boolean;
   small?: boolean;
 }) => {
+  const { tx } = useI18n();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
-  const currentLabel = getFileSortLabel(sortKey, sortDirection);
+  const currentLabel = tx(getFileSortLabel(sortKey, sortDirection));
 
   useEffect(() => {
     if (!open) return;
@@ -2000,7 +2003,7 @@ const SortControl = ({
   const icon = small ? "w-3.5 h-3.5" : compact ? "w-5 h-5" : "w-4 h-4";
   const menu = (
     <div className="w-48 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xl dark:border-slate-700/80 dark:bg-slate-900/95 dark:shadow-black/40 dark:ring-1 dark:ring-white/5">
-      <div className="px-3 py-2 text-xs font-normal text-gray-500 dark:text-slate-400">排序方式</div>
+      <div className="px-3 py-2 text-xs font-normal text-gray-500 dark:text-slate-400">{tx("排序方式")}</div>
       {FILE_SORT_GROUPS.map((group, groupIndex) => (
         <div
           key={`sort-group-${groupIndex}`}
@@ -2022,7 +2025,7 @@ const SortControl = ({
                     : "text-slate-600 hover:bg-gray-50 dark:text-slate-300 dark:hover:bg-slate-800/80"
                 }`}
               >
-                {opt.label}
+                {tx(opt.label)}
               </button>
             );
           })}
@@ -2041,8 +2044,8 @@ const SortControl = ({
           setOpen((v) => !v);
         }}
         disabled={disabled}
-        title={`排序：${currentLabel}`}
-        aria-label="排序"
+        title={tx("排序：{label}", { label: currentLabel })}
+        aria-label={tx("排序")}
         className={`${size} ${small ? "flex items-center justify-center" : "flex flex-col items-center justify-center gap-1"} rounded-lg transition-colors ${
           disabled
             ? `opacity-50 cursor-not-allowed ${tone}`
@@ -2050,7 +2053,7 @@ const SortControl = ({
         }`}
       >
         {small ? <SortTriangleIcon active direction={sortDirection} small /> : <ArrowUpDown className={icon} />}
-        {small ? null : <span className="text-[10px] leading-none">排序</span>}
+        {small ? null : <span className="text-[10px] leading-none">{tx("排序")}</span>}
       </button>
 
       {open ? (
@@ -2060,7 +2063,7 @@ const SortControl = ({
               type="button"
               className="absolute inset-0 bg-black/35"
               onClick={() => setOpen(false)}
-              aria-label="关闭排序菜单"
+              aria-label={tx("关闭排序菜单")}
             />
             <div className="pointer-events-none absolute inset-0 flex items-start justify-center px-4 pt-[18svh]">
               <div className="pointer-events-auto" onClick={(e) => e.stopPropagation()}>
@@ -2079,17 +2082,18 @@ const SortControl = ({
 };
 
 const FileStateBadges = ({ locked, favorite, large = false }: { locked: boolean; favorite: boolean; large?: boolean }) => {
+  const { tx } = useI18n();
   if (!locked && !favorite) return null;
 
   return (
     <span className={workspaceStyles.fileBadges} data-pair={locked && favorite} data-size={large ? "large" : undefined}>
       {locked ? (
-        <span className={workspaceStyles.fileBadge} role="img" aria-label="受保护文件夹" title="受保护文件夹">
+        <span className={workspaceStyles.fileBadge} role="img" aria-label={tx("受保护文件夹")} title={tx("受保护文件夹")}>
           <Lock strokeWidth={2.25} aria-hidden="true" />
         </span>
       ) : null}
       {favorite ? (
-        <span className={workspaceStyles.fileBadge} role="img" aria-label="已收藏" title="已收藏">
+        <span className={workspaceStyles.fileBadge} role="img" aria-label={tx("已收藏")} title={tx("已收藏")}>
           <Star strokeWidth={2.25} aria-hidden="true" />
         </span>
       ) : null}
@@ -11196,7 +11200,7 @@ export default function R2Admin() {
           role="separator"
           aria-orientation="vertical"
           aria-label={`调整${label}列宽`}
-          title={`拖动${label}列左侧调整列宽`}
+          title={tx("拖动{column}列左侧调整列宽", { column: tx(label) })}
           onPointerDown={(event) => startFileListColumnResize(column, event)}
           className={`absolute -left-1 top-1/2 z-10 hidden h-8 w-2 -translate-y-1/2 cursor-col-resize touch-none md:block before:absolute before:left-1/2 before:top-1/2 before:h-4 before:w-0.5 before:-translate-x-1/2 before:-translate-y-1/2 before:rounded-full before:transition-colors before:content-[''] group-hover:before:bg-blue-400/70 hover:before:bg-blue-500 ${
             resizingFileListColumn === column ? "before:bg-blue-500" : ""
@@ -11548,7 +11552,7 @@ export default function R2Admin() {
       return {
         mode: selectedMode,
         label,
-        description: selectedMode === "auto" ? `自动选择 · ${channel}` : channel,
+        description: selectedMode === "auto" ? `${t("transfer.auto")} · ${channel}` : channel,
         canSelectDirect: mode !== "proxy",
         detail,
         onSelect: (value: TransferModeOverride) => {
@@ -11710,7 +11714,7 @@ export default function R2Admin() {
         role="menuitem"
         data-danger={danger ? "true" : undefined}
         disabled={disabled}
-        title={disabled ? title : undefined}
+        title={disabled && title ? tx(title) : undefined}
         onClick={() => {
           if (disabled) return;
           if (closeOnClick) runFileContextMenuAction(onClick);
@@ -11719,7 +11723,7 @@ export default function R2Admin() {
         className={menuItemClass(disabled, danger)}
       >
         <span className="inline-flex h-5 w-9 shrink-0 items-center justify-start [&_svg]:h-5 [&_svg]:w-5">{icon}</span>
-        <HoverMarqueeText className="min-w-0 flex-1">{label}</HoverMarqueeText>
+        <HoverMarqueeText className="min-w-0 flex-1">{tx(label)}</HoverMarqueeText>
       </button>
     );
     const separator = <div className="my-1 border-t border-gray-100 dark:border-gray-800" />;
@@ -12191,7 +12195,7 @@ export default function R2Admin() {
           role="separator"
           aria-orientation="vertical"
           aria-label={`调整${label}列宽`}
-          title="拖动调整列宽"
+          title={tx("拖动调整列宽")}
           onPointerDown={(e) => startAuditLogColumnResize(column, e)}
           className="absolute -right-1 top-0 h-full w-2 cursor-col-resize rounded-full transition-colors hover:bg-blue-500/70 group-hover:bg-blue-400/40"
         />
@@ -12226,8 +12230,8 @@ export default function R2Admin() {
               <button
                 type="button"
                 className="hidden min-w-0 max-w-[18rem] items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-normal text-blue-600 transition-colors hover:text-blue-700 dark:text-blue-300 dark:hover:text-blue-200 md:inline-flex"
-                title="当前团队"
-                aria-label="当前团队"
+                title={tx("当前团队")}
+                aria-label={tx("当前团队")}
               >
                 <Users className="h-4 w-4 shrink-0" />
                 <span className="truncate">{t("audit.currentTeam", { name: meInfo?.team.name || "-" })}</span>
@@ -12244,8 +12248,8 @@ export default function R2Admin() {
                 }
               }}
               className="ml-auto inline-flex h-9 min-w-0 max-w-[38vw] shrink-0 items-center gap-1.5 rounded-full px-1.5 text-xs text-gray-600 transition-colors hover:bg-blue-50 hover:text-blue-700 active:scale-95 dark:text-gray-200 dark:hover:bg-blue-950/30 dark:hover:text-blue-200 md:hidden"
-              title="账号中心"
-              aria-label="账号中心"
+              title={tx("账号中心")}
+              aria-label={tx("账号中心")}
               aria-haspopup="dialog"
               aria-expanded={mobileAccountDrawerOpen}
             >
@@ -12608,8 +12612,8 @@ export default function R2Admin() {
           }
         }}
         className="inline-flex h-9 min-w-0 max-w-[38vw] shrink-0 items-center gap-1.5 rounded-full px-1.5 text-xs text-gray-600 transition-colors hover:bg-blue-50 hover:text-blue-700 dark:text-gray-200 dark:hover:bg-blue-950/30 dark:hover:text-blue-200 md:hidden"
-        title="账号中心"
-        aria-label="账号中心"
+        title={tx("账号中心")}
+        aria-label={tx("账号中心")}
       >
         <span className="relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-600 text-[11px] font-semibold text-white">{accountInitial}</span>
         <span className="truncate text-[13px] font-medium text-gray-800 dark:text-gray-100">{displayName}</span>
@@ -13471,14 +13475,14 @@ export default function R2Admin() {
                   {messageDecorations}
                   <div id={`message-row-${message.id}`} className={`flex items-start gap-2 transition-colors ${own ? "flex-row-reverse" : "flex-row"} ${messageQuoteHighlightId === message.id ? "r2-message-quote-highlight -mx-2.5 px-2.5 sm:-mx-4 sm:px-4" : ""}`}>
                     {message.isGroup ? (
-                      <button type="button" onClick={() => senderMember && setMessageMemberDetail(senderMember)} title="查看成员信息" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-xs font-semibold text-white shadow-sm transition-transform hover:scale-105">
+                      <button type="button" onClick={() => senderMember && setMessageMemberDetail(senderMember)} title={tx("查看成员信息")} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-xs font-semibold text-white shadow-sm transition-transform hover:scale-105">
                         {Array.from(senderMember?.displayName || (own ? displayName : "员"))[0]?.toUpperCase()}
                       </button>
-                    ) : <span title={own ? displayName : selectedPeer?.displayName || "成员"} className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold text-white shadow-sm ${own ? "bg-blue-600" : "bg-gradient-to-br from-blue-500 to-indigo-600"}`}>{Array.from(own ? displayName : selectedPeer?.displayName || "员")[0]?.toUpperCase()}</span>}
+                    ) : <span title={own ? displayName : selectedPeer?.displayName || tx("成员")} className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold text-white shadow-sm ${own ? "bg-blue-600" : "bg-gradient-to-br from-blue-500 to-indigo-600"}`}>{Array.from(own ? displayName : selectedPeer?.displayName || "员")[0]?.toUpperCase()}</span>}
                     <div className={`flex min-w-0 max-w-[calc(100%_-_2.5rem)] flex-col sm:max-w-[76%] ${own ? "items-end" : "items-start"}`}>
                       <button type="button" onClick={() => senderMember && setMessageMemberDetail(senderMember)} disabled={!senderMember} className="mb-0.5 px-1 text-[10px] leading-4 text-gray-500 hover:text-blue-600 disabled:cursor-default disabled:hover:text-gray-500 dark:text-gray-400 dark:hover:text-blue-300"><span>{senderMember?.displayName || (own ? displayName : selectedPeer?.displayName || "未命名成员")}</span>{senderRole ? <span className="ml-1 text-gray-400 dark:text-gray-500">· {getRoleLabel(senderRole)}</span> : null}</button>
-                      <div onContextMenu={(event) => openMessageContextMenu(event, message)} title="右键打开消息操作" className={`w-full rounded-lg px-3 py-2 text-[14px] font-normal leading-5 shadow-sm ${own ? "bg-blue-600 text-white" : "border border-gray-200 bg-gray-100/90 text-gray-800 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"}`}>
-                        {parsedMessage.quote ? <button type="button" onClick={(event) => { event.stopPropagation(); locateQuotedMessage(parsedMessage.quote!, message.id); }} title="点击跳转到原消息" className={`mb-1.5 block w-full cursor-pointer overflow-hidden rounded-lg border-l-2 px-2.5 py-1.5 text-left transition-colors ${own ? "border-white/70 bg-white/10 hover:bg-white/20" : "border-blue-500 bg-white/70 hover:bg-blue-50 dark:bg-gray-900/50 dark:hover:bg-gray-900/80"}`}>
+                      <div onContextMenu={(event) => openMessageContextMenu(event, message)} title={tx("右键打开消息操作")} className={`w-full rounded-lg px-3 py-2 text-[14px] font-normal leading-5 shadow-sm ${own ? "bg-blue-600 text-white" : "border border-gray-200 bg-gray-100/90 text-gray-800 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"}`}>
+                        {parsedMessage.quote ? <button type="button" onClick={(event) => { event.stopPropagation(); locateQuotedMessage(parsedMessage.quote!, message.id); }} title={tx("点击跳转到原消息")} className={`mb-1.5 block w-full cursor-pointer overflow-hidden rounded-lg border-l-2 px-2.5 py-1.5 text-left transition-colors ${own ? "border-white/70 bg-white/10 hover:bg-white/20" : "border-blue-500 bg-white/70 hover:bg-blue-50 dark:bg-gray-900/50 dark:hover:bg-gray-900/80"}`}>
                           <div className={`flex items-center gap-1 text-[10px] font-medium leading-4 ${own ? "text-blue-100" : "text-blue-600 dark:text-blue-300"}`}><Quote className="h-3 w-3" />引用 {parsedMessage.quote.sender}</div>
                           {parsedMessage.quote.attachment ? <div className={`mt-0.5 flex items-center gap-1.5 text-xs ${own ? "text-white" : "text-gray-700 dark:text-gray-200"}`}><FileIcon className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{parsedMessage.quote.attachment.name}</span><span className={`shrink-0 text-[10px] ${own ? "text-blue-100" : "text-gray-400"}`}>{formatSize(parsedMessage.quote.attachment.size)}</span></div> : <div className={`mt-0.5 line-clamp-2 text-xs leading-4 ${own ? "text-blue-50" : "text-gray-600 dark:text-gray-300"}`}>{parsedMessage.quote.text || "消息内容"}</div>}
                         </button> : null}
@@ -13526,8 +13530,8 @@ export default function R2Admin() {
               <div style={{ height: messageComposerHeight + (messageQuoteTarget ? 54 : 0) }} className="relative flex flex-col overflow-hidden rounded-xl border border-gray-200 bg-white pt-3 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/15 dark:border-gray-700 dark:bg-gray-950">
                 <button
                   type="button"
-                  aria-label="拖动调整输入框高度"
-                  title="向上或向下拖动调整输入框高度"
+                  aria-label={tx("拖动调整输入框高度")}
+                  title={tx("向上或向下拖动调整输入框高度")}
                   onPointerDown={(event) => {
                     event.preventDefault();
                     const startY = event.clientY;
@@ -13551,7 +13555,7 @@ export default function R2Admin() {
                   return <div className="mx-3 mb-1 flex h-12 shrink-0 items-center gap-2 rounded-lg border-l-2 border-blue-500 bg-blue-50/80 px-2.5 dark:bg-blue-950/25">
                     <Quote className="h-4 w-4 shrink-0 text-blue-500" />
                     <div className="min-w-0 flex-1"><div className="text-[10px] font-medium leading-4 text-blue-600 dark:text-blue-300">引用 {quoteSender}</div><div className="truncate text-xs leading-4 text-gray-600 dark:text-gray-300">{messageQuoteTarget.attachment ? `文件：${messageQuoteTarget.attachment.name}` : parseMessageQuote(messageQuoteTarget.body).body}</div></div>
-                    <button type="button" onClick={() => setMessageQuoteTarget(null)} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-gray-400 hover:bg-white hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-gray-200" title="取消引用" aria-label="取消引用"><X className="h-4 w-4" /></button>
+                    <button type="button" onClick={() => setMessageQuoteTarget(null)} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-gray-400 hover:bg-white hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-gray-200" title={tx("取消引用")} aria-label={tx("取消引用")}><X className="h-4 w-4" /></button>
                   </div>;
                 })() : null}
                 <textarea ref={messageDraftRef} value={messageDraft} onChange={(event) => setMessageDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void sendMessage(); } }} maxLength={2000} placeholder={isMobile ? "输入消息…" : "输入消息，Enter 发送，Shift + Enter 换行"} className="min-h-0 w-full flex-1 resize-none bg-transparent px-3 pb-2 pt-1 text-justify text-sm font-normal leading-5 text-gray-900 outline-none [text-justify:inter-character] placeholder:text-gray-400 dark:text-gray-100" />
@@ -14193,8 +14197,8 @@ export default function R2Admin() {
                     onClick={() => void refreshCurrentView()}
                     disabled={!selectedBucket}
                     className={toolbarButtonClass}
-                    title="刷新"
-                    aria-label="刷新"
+                    title={tx("刷新")}
+                    aria-label={tx("刷新")}
                   >
                     <SmoothRefreshIcon className={toolbarIconClass} spinning={fileListLoadingVisual} />
                     <span className="text-[10px] leading-none">{t("action.refresh")}</span>
@@ -14203,8 +14207,8 @@ export default function R2Admin() {
                     onClick={() => void restoreSelectedRecycleItems()}
                     disabled={selectedKeys.size === 0 || Boolean(recycleActionLoadingId) || allLoadingVisual}
                     className={toolbarButtonClass}
-                    title="批量恢复"
-                    aria-label="恢复"
+                    title={tx("批量恢复")}
+                    aria-label={tx("恢复")}
                   >
                     {recycleActionLoadingId === "restore:selected" || allLoadingVisual ? <FadeArc aria-hidden="true" className={toolbarIconClass} /> : <ArchiveRestore className={toolbarIconClass} />}
                     <span className="text-[10px] leading-none">{recycleActionLoadingId === "restore:selected" || allLoadingVisual ? t("action.processing") : t("trash.restore")}</span>
@@ -14213,8 +14217,8 @@ export default function R2Admin() {
                     onClick={() => void permanentlyDeleteSelectedRecycleItems()}
                     disabled={!trashCanPermanentDelete || selectedKeys.size === 0 || Boolean(recycleActionLoadingId) || allLoadingVisual}
                     className={toolbarDangerButtonClass}
-                    title={trashCanPermanentDelete ? "批量删除" : "协作成员不能删除"}
-                    aria-label="删除"
+                    title={trashCanPermanentDelete ? tx("批量删除") : tx("协作成员不能删除")}
+                    aria-label={tx("删除")}
                   >
                     {recycleActionLoadingId === "delete:selected" || allLoadingVisual ? <FadeArc aria-hidden="true" className={toolbarIconClass} /> : <Trash2 className={toolbarIconClass} />}
                     <span className="text-[10px] leading-none">{t("action.delete")}</span>
@@ -14223,8 +14227,8 @@ export default function R2Admin() {
                     onClick={() => void clearRecycleBin()}
                     disabled={!trashCanPermanentDelete || Boolean(recycleActionLoadingId) || allLoadingVisual || filteredFiles.length === 0}
                     className={toolbarDangerButtonClass}
-                    title={trashCanPermanentDelete ? "清空回收站" : "协作成员不能清空回收站"}
-                    aria-label="清空"
+                    title={trashCanPermanentDelete ? tx("清空回收站") : tx("协作成员不能清空回收站")}
+                    aria-label={tx("清空")}
                   >
                     {recycleActionLoadingId === "clear:all" || allLoadingVisual ? <FadeArc aria-hidden="true" className={toolbarIconClass} /> : <CircleX className={toolbarIconClass} />}
                     <span className="text-[10px] leading-none">清空</span>
@@ -14242,7 +14246,7 @@ export default function R2Admin() {
                       className={`${workspaceStyles.search} h-[38px] w-full rounded-lg border pl-9 pr-16 text-sm transition-colors focus:outline-none dark:text-slate-100`}
                     />
                     {searchLoadingVisual ? <RefreshCw className={`absolute top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-gray-400 dark:text-gray-500 ${searchTerm ? "right-10" : "right-3"}`} /> : null}
-                    {searchTerm ? <button type="button" onClick={() => setSearchTerm("")} title="清除搜索内容" aria-label="清除搜索内容" className="absolute right-1.5 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-gray-500 dark:hover:bg-gray-800 dark:hover:text-gray-200"><X className="h-4 w-4" /></button> : null}
+                    {searchTerm ? <button type="button" onClick={() => setSearchTerm("")} title={tx("清除搜索内容")} aria-label={tx("清除搜索内容")} className="absolute right-1.5 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-gray-500 dark:hover:bg-gray-800 dark:hover:text-gray-200"><X className="h-4 w-4" /></button> : null}
                   </div>
                   <div className="grid w-[31rem] shrink-0 grid-cols-3 gap-2">
                     <RecycleFilterControls />
@@ -14275,8 +14279,8 @@ export default function R2Admin() {
                     onClick={() => void restoreSelectedRecycleItems()}
                     disabled={selectedKeys.size === 0 || Boolean(recycleActionLoadingId) || allLoadingVisual}
                     className={recycleToolbarButtonClass}
-                    title="批量恢复到原位置"
-                    aria-label="恢复到原位置"
+                    title={tx("批量恢复到原位置")}
+                    aria-label={tx("恢复到原位置")}
                   >
                     {recycleActionLoadingId === "restore:selected" || allLoadingVisual ? <FadeArc aria-hidden="true" className={toolbarIconClass} /> : <ArchiveRestore className={toolbarIconClass} />}
                     <span className="whitespace-nowrap text-[10px] leading-none">{recycleActionLoadingId === "restore:selected" || allLoadingVisual ? "恢复中" : "恢复"}</span>
@@ -14285,8 +14289,8 @@ export default function R2Admin() {
                     onClick={() => void permanentlyDeleteSelectedRecycleItems()}
                     disabled={!trashCanPermanentDelete || selectedKeys.size === 0 || Boolean(recycleActionLoadingId) || allLoadingVisual}
                     className={recycleToolbarDangerButtonClass}
-                    title={trashCanPermanentDelete ? "批量彻底删除" : "协作成员不能彻底删除"}
-                    aria-label="彻底删除"
+                    title={trashCanPermanentDelete ? tx("批量彻底删除") : tx("协作成员不能彻底删除")}
+                    aria-label={tx("彻底删除")}
                   >
                     {recycleActionLoadingId === "delete:selected" || allLoadingVisual ? <FadeArc aria-hidden="true" className={toolbarIconClass} /> : <Trash2 className={toolbarIconClass} />}
                     <span className="whitespace-nowrap text-[10px] leading-none">彻底删除</span>
@@ -14296,8 +14300,8 @@ export default function R2Admin() {
                       onClick={() => void clearRecycleBin()}
                       disabled={Boolean(recycleActionLoadingId) || allLoadingVisual || filteredFiles.length === 0}
                       className={recycleToolbarDangerButtonClass}
-                      title="清空回收站"
-                      aria-label="清空回收站"
+                      title={tx("清空回收站")}
+                      aria-label={tx("清空回收站")}
                     >
                       {recycleActionLoadingId === "clear:all" || allLoadingVisual ? <FadeArc aria-hidden="true" className={toolbarIconClass} /> : <CircleX className={toolbarIconClass} />}
                       <span className="whitespace-nowrap text-[10px] leading-none">清空回收站</span>
@@ -14310,7 +14314,7 @@ export default function R2Admin() {
                   onClick={openMkdir}
                   disabled={!selectedBucket || !isFilesSpace || !!searchTerm.trim()}
                   className={toolbarButtonClass}
-                  title={searchTerm.trim() ? "搜索中无法新建文件夹" : "新建文件夹"}
+                  title={searchTerm.trim() ? tx("搜索中无法新建文件夹") : tx("新建文件夹")}
                   aria-label={t("action.new")}
                 >
                   <FolderClosed className={toolbarIconClass} />
@@ -14321,7 +14325,7 @@ export default function R2Admin() {
                 onClick={() => void handleBatchDownload()}
                 disabled={selectedKeys.size === 0 || Boolean(selectionActionLoading)}
                 className={isTrashSpace ? recycleToolbarButtonClass : toolbarButtonClass}
-                title="下载所选文件或文件夹"
+                title={tx("下载所选文件或文件夹")}
                 aria-label={t("action.download")}
               >
                 {selectionActionLoading === "download" || allLoadingVisual ? <FadeArc aria-hidden="true" className={toolbarIconClass} /> : <Download className={toolbarIconClass} />}
@@ -14333,7 +14337,7 @@ export default function R2Admin() {
                     onClick={openShareForSelection}
                     disabled={!selectedBucket || selectedKeys.size === 0 || Boolean(selectionActionLoading)}
                     className={toolbarButtonClass}
-                    title="为所选文件或文件夹创建分享链接"
+                    title={tx("为所选文件或文件夹创建分享链接")}
                     aria-label={t("action.share")}
                   >
                     <Share2 className={toolbarIconClass} />
@@ -14343,7 +14347,7 @@ export default function R2Admin() {
                     onClick={openBatchMove}
                     disabled={selectedKeys.size === 0 || !isFilesSpace}
                     className={toolbarButtonClass}
-                    title="批量移动（所选项）"
+                    title={tx("批量移动（所选项）")}
                     aria-label={t("action.move")}
                   >
                     <ArrowRightLeft className={toolbarIconClass} />
@@ -14353,7 +14357,7 @@ export default function R2Admin() {
                     onClick={handleRenameFromToolbar}
                     disabled={!isFilesSpace || selectedKeys.size > 1 || (selectedKeys.size === 0 && !selectedItem)}
                     className={toolbarButtonClass}
-                    title="重命名（仅支持单选）"
+                    title={tx("重命名（仅支持单选）")}
                     aria-label={t("action.rename")}
                   >
                     <TextCursorInput className={toolbarIconClass} />
@@ -14364,7 +14368,7 @@ export default function R2Admin() {
                       onClick={() => void toggleFavoriteForSelection()}
                       disabled={!selectedBucket || Boolean(favoriteActionLoadingKey) || Boolean(selectionActionLoading) || allLoadingVisual || (selectedKeys.size === 0 && !selectedItem)}
                       className={toolbarButtonClass}
-                      title={isFavoritesRoot ? "取消收藏" : "添加/取消收藏"}
+                      title={isFavoritesRoot ? tx("取消收藏") : tx("添加/取消收藏")}
                       aria-label={isFavoritesRoot ? t("action.removeFavorite") : t("action.favorite")}
                     >
                       {favoriteActionLoadingKey || allLoadingVisual ? <FadeArc aria-hidden="true" className={toolbarIconClass} /> : selectedItem?.isFavorite || isFavoritesRoot ? <StarOff className={toolbarIconClass} /> : <Star className={toolbarIconClass} />}
@@ -14377,8 +14381,8 @@ export default function R2Admin() {
                       onClick={() => void openFolderLockManageDialog(singleSelectedFolder)}
                       disabled={!canManageFolderLocks}
                       className={toolbarButtonClass}
-                      title={canManageFolderLocks ? `管理文件夹「${singleSelectedFolder.name}」的访问保护` : "仅管理员可管理文件夹访问保护"}
-                      aria-label="访问保护"
+                      title={canManageFolderLocks ? tx("管理文件夹「{name}」的访问保护", { name: singleSelectedFolder.name }) : tx("仅管理员可管理文件夹访问保护")}
+                      aria-label={tx("访问保护")}
                     >
                       <Lock className={toolbarIconClass} />
                       <HoverMarqueeText className="w-full text-[10px] leading-none">{t("action.protect")}</HoverMarqueeText>
@@ -14388,7 +14392,7 @@ export default function R2Admin() {
                     onClick={handleDelete}
                     disabled={!showFavoriteActions || (selectedKeys.size === 0 && !selectedItem)}
                     className={toolbarDangerButtonClass}
-                    title="移入回收站（所选项）"
+                    title={tx("移入回收站（所选项）")}
                     aria-label={t("action.delete")}
                   >
                     <Trash2 className={toolbarIconClass} />
@@ -14405,7 +14409,7 @@ export default function R2Admin() {
                     )
                   }
                   className={isTrashSpace ? recycleToolbarButtonClass : toolbarButtonClass}
-                  title={themeMode === "system" ? "主题：跟随系统" : themeMode === "dark" ? "主题：深色" : "主题：浅色"}
+                  title={themeMode === "system" ? tx("主题：跟随系统") : themeMode === "dark" ? tx("主题：深色") : tx("主题：浅色")}
                   aria-label={t("action.theme")}
                 >
                   {themeMode === "dark" ? (
@@ -14435,7 +14439,7 @@ export default function R2Admin() {
                     <RefreshCw className="w-4 h-4 text-gray-400 animate-spin dark:text-gray-500" />
                   </div>
                 ) : null}
-                {searchTerm ? <button type="button" onClick={() => setSearchTerm("")} title="清除搜索内容" aria-label="清除搜索内容" className="absolute right-1.5 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-gray-500 dark:hover:bg-gray-800 dark:hover:text-gray-200"><X className="h-4 w-4" /></button> : null}
+                {searchTerm ? <button type="button" onClick={() => setSearchTerm("")} title={tx("清除搜索内容")} aria-label={tx("清除搜索内容")} className="absolute right-1.5 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-gray-500 dark:hover:bg-gray-800 dark:hover:text-gray-200"><X className="h-4 w-4" /></button> : null}
               </div>
               <div className="relative shrink-0">
                 <button
@@ -14589,8 +14593,8 @@ export default function R2Admin() {
                   }
                 }}
                 className="ml-auto inline-flex h-9 min-w-0 max-w-[38vw] shrink-0 items-center gap-1.5 rounded-full px-1.5 text-xs text-gray-600 transition-colors hover:bg-blue-50 hover:text-blue-700 active:scale-95 dark:text-gray-200 dark:hover:bg-blue-950/30 dark:hover:text-blue-200"
-                title="账号中心"
-                aria-label="账号中心"
+                title={tx("账号中心")}
+                aria-label={tx("账号中心")}
                 aria-haspopup="dialog"
                 aria-expanded={mobileAccountDrawerOpen}
               >
@@ -14624,7 +14628,7 @@ export default function R2Admin() {
                     <RefreshCw className="w-4 h-4 text-gray-400 animate-spin dark:text-gray-500" />
                   </div>
                 ) : null}
-                {searchTerm ? <button type="button" onClick={() => setSearchTerm("")} title="清除搜索内容" aria-label="清除搜索内容" className="absolute right-1.5 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-gray-500 dark:hover:bg-gray-800 dark:hover:text-gray-200"><X className="h-4 w-4" /></button> : null}
+                {searchTerm ? <button type="button" onClick={() => setSearchTerm("")} title={tx("清除搜索内容")} aria-label={tx("清除搜索内容")} className="absolute right-1.5 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-gray-500 dark:hover:bg-gray-800 dark:hover:text-gray-200"><X className="h-4 w-4" /></button> : null}
               </div>
 	              <div className="relative">
 	                <button
@@ -14660,8 +14664,8 @@ export default function R2Admin() {
 	                    type="button"
 	                    onClick={() => handleBreadcrumbClick(path.length - 2)}
 	                    className="inline-flex h-8 items-center gap-1 rounded-lg px-0 text-[13px] font-medium text-slate-600 transition-colors active:bg-slate-100 dark:text-slate-200 dark:active:bg-slate-800"
-	                    aria-label="返回上级目录"
-	                    title="返回上级目录"
+	                    aria-label={tx("返回上级目录")}
+	                    title={tx("返回上级目录")}
 	                  >
 	                    <ChevronLeft className="h-4.5 w-4.5" />
 	                    <span>返回</span>
@@ -14674,8 +14678,8 @@ export default function R2Admin() {
 	                  onClick={() => void refreshCurrentView()}
 	                  disabled={!selectedBucket || loading || fileListLoadingVisual}
 	                  className="inline-flex h-8 items-center justify-center rounded-lg px-2 text-[13px] font-medium text-blue-600 transition-colors active:bg-blue-50 active:text-blue-700 disabled:cursor-not-allowed disabled:opacity-40 dark:text-blue-300 dark:active:bg-blue-950/40 dark:active:text-blue-200"
-	                  aria-label="刷新列表"
-	                  title="刷新"
+	                  aria-label={tx("刷新列表")}
+	                  title={tx("刷新")}
 	                >
 	                  <span>{fileListLoadingVisual ? "正在刷新" : "刷新列表"}</span>
 	                </button>
@@ -14685,8 +14689,8 @@ export default function R2Admin() {
 	                    onClick={openMkdir}
                     disabled={!selectedBucket || Boolean(searchTerm.trim())}
 	                    className="inline-flex h-8 items-center rounded-lg px-0 text-[13px] font-medium text-blue-600 transition-colors active:bg-blue-50 active:text-blue-700 disabled:cursor-not-allowed disabled:opacity-40 dark:text-blue-300 dark:active:bg-blue-950/40 dark:active:text-blue-200"
-	                    title={searchTerm.trim() ? "搜索中无法新建文件夹" : "新建文件夹"}
-	                    aria-label="新建文件夹"
+	                    title={searchTerm.trim() ? tx("搜索中无法新建文件夹") : tx("新建文件夹")}
+	                    aria-label={tx("新建文件夹")}
 	                  >
 	                    <span>新建文件夹</span>
 	                  </button>
@@ -14917,8 +14921,8 @@ export default function R2Admin() {
                                 ? "text-blue-600 dark:text-blue-300"
                                 : "text-gray-400 hover:text-gray-500 dark:text-gray-500 dark:hover:text-gray-400"
                             }`}
-                            title={`名称排序（${fileSortKey === "name" ? (fileSortDirection === "asc" ? "升序" : "降序") : "未启用"}）`}
-                            aria-label="按名称排序"
+                            title={tx("名称排序（{direction}）", { direction: tx(fileSortKey === "name" ? (fileSortDirection === "asc" ? "升序" : "降序") : "未启用") })}
+                            aria-label={tx("按名称排序")}
                           >
                             <SortTriangleIcon active={fileSortKey === "name"} direction={fileSortDirection} />
                           </button>
@@ -14959,8 +14963,8 @@ export default function R2Admin() {
                               ? "text-blue-600 dark:text-blue-300"
                               : "text-gray-400 hover:text-gray-500 dark:text-gray-500 dark:hover:text-gray-400"
                           }`}
-                          title={`类型排序（${fileSortKey === "type" ? (fileSortDirection === "asc" ? "升序" : "降序") : "未启用"}）`}
-                          aria-label="按类型排序"
+                          title={tx("类型排序（{direction}）", { direction: tx(fileSortKey === "type" ? (fileSortDirection === "asc" ? "升序" : "降序") : "未启用") })}
+                          aria-label={tx("按类型排序")}
                         >
                           <SortTriangleIcon active={fileSortKey === "type"} direction={fileSortDirection} />
                         </button>
@@ -14983,8 +14987,8 @@ export default function R2Admin() {
                               ? "text-blue-600 dark:text-blue-300"
                               : "text-gray-400 hover:text-gray-500 dark:text-gray-500 dark:hover:text-gray-400"
                           }`}
-                          title={`大小排序（${fileSortKey === "size" ? (fileSortDirection === "asc" ? "升序" : "降序") : "未启用"}）`}
-                          aria-label="按大小排序"
+                          title={tx("大小排序（{direction}）", { direction: tx(fileSortKey === "size" ? (fileSortDirection === "asc" ? "升序" : "降序") : "未启用") })}
+                          aria-label={tx("按大小排序")}
                         >
                           <SortTriangleIcon active={fileSortKey === "size"} direction={fileSortDirection} />
                         </button>
@@ -15006,8 +15010,8 @@ export default function R2Admin() {
                             ? "text-blue-600 dark:text-blue-300"
                             : "text-gray-400 hover:text-gray-500 dark:text-gray-500 dark:hover:text-gray-400"
                         }`}
-                        title={`时间排序（${fileSortKey === "time" ? (fileSortDirection === "asc" ? "升序" : "降序") : "未启用"}）`}
-                        aria-label="按时间排序"
+                        title={tx("时间排序（{direction}）", { direction: tx(fileSortKey === "time" ? (fileSortDirection === "asc" ? "升序" : "降序") : "未启用") })}
+                        aria-label={tx("按时间排序")}
                       >
                         <SortTriangleIcon active={fileSortKey === "time"} direction={fileSortDirection} />
                       </button>
@@ -15023,7 +15027,7 @@ export default function R2Admin() {
                         </div>
                         <div className="hidden items-center justify-start gap-px text-left md:flex md:pl-3">
                           <span>删除时间</span>
-                          <span className="inline-flex h-5 w-5 items-center justify-center text-blue-600 dark:text-blue-300" title="按删除时间倒序排列">
+                          <span className="inline-flex h-5 w-5 items-center justify-center text-blue-600 dark:text-blue-300" title={tx("按删除时间倒序排列")}>
                             <SortTriangleIcon active direction="desc" />
                           </span>
                         </div>
@@ -15102,7 +15106,7 @@ export default function R2Admin() {
                                       {file.name}
                                     </div>
                                     {file.hasNameConflict ? (
-                                      <span title="当前目录存在同名或大小写冲突的文件/文件夹" className="shrink-0 rounded border border-amber-200 bg-amber-50 px-1 py-0.5 text-[10px] font-medium leading-none text-amber-700 dark:border-amber-800 dark:bg-amber-950/35 dark:text-amber-200">
+                                      <span title={tx("当前目录存在同名或大小写冲突的文件/文件夹")} className="shrink-0 rounded border border-amber-200 bg-amber-50 px-1 py-0.5 text-[10px] font-medium leading-none text-amber-700 dark:border-amber-800 dark:bg-amber-950/35 dark:text-amber-200">
                                         同名
                                       </span>
                                     ) : null}
@@ -15135,7 +15139,7 @@ export default function R2Admin() {
                             ) : null}
                             {isTrashSpace ? (
                               <>
-                                <div className="hidden min-w-0 truncate text-left text-xs text-gray-500 md:block md:pl-3 dark:text-gray-400" title={file.originalPath || "全部文件"}>
+                                <div className="hidden min-w-0 truncate text-left text-xs text-gray-500 md:block md:pl-3 dark:text-gray-400" title={file.originalPath || tx("全部文件")}>
                                   {file.originalPath || "全部文件"}
                                 </div>
                                 <div className="hidden truncate text-left text-xs text-gray-500 md:block md:pl-3 dark:text-gray-400" title={file.deletedByEmail || file.deletedBy || ""}>
@@ -15155,8 +15159,8 @@ export default function R2Admin() {
                                   setMobileDetailOpen(true);
                                 }}
                                 className="h-9 w-9 translate-x-1.5 inline-flex items-center justify-center rounded-md text-gray-500 hover:bg-blue-50/70 hover:text-blue-600 active:scale-95 transition dark:text-gray-300 dark:hover:bg-blue-950/30 dark:hover:text-blue-300"
-                                aria-label="操作"
-                                title="操作"
+                                aria-label={tx("操作")}
+                                title={tx("操作")}
                               >
                                 <Ellipsis className="h-5 w-5" />
                               </button>
@@ -15219,8 +15223,8 @@ export default function R2Admin() {
                                     setMobileDetailOpen(true);
                                   }}
                                   className="inline-flex h-8 w-8 items-center justify-center rounded-md text-gray-500 hover:bg-blue-50/70 hover:text-blue-600 active:scale-95 transition dark:text-gray-300 dark:hover:bg-blue-950/30 dark:hover:text-blue-300"
-                                  aria-label="操作"
-                                  title="操作"
+                                  aria-label={tx("操作")}
+                                  title={tx("操作")}
                                 >
                                   <Ellipsis className="h-5 w-5" />
                                 </button>
@@ -15296,8 +15300,8 @@ export default function R2Admin() {
             aria-haspopup="menu"
             aria-expanded={accountMenuOpen}
             className={`${workspaceStyles.control} group flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-xl px-2 text-left transition-colors active:scale-[0.99]`}
-            title="账号中心"
-            aria-label="账号中心"
+            title={tx("账号中心")}
+            aria-label={tx("账号中心")}
           >
             <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-600 text-sm font-semibold text-white shadow-sm shadow-blue-600/20">
               {accountInitial}
@@ -15507,7 +15511,7 @@ export default function R2Admin() {
                 setSelectedItem(null);
               }}
               className="inline-flex min-h-8 min-w-[4.5rem] items-center justify-end gap-1 px-0 text-[13px] font-normal text-blue-700 transition-colors active:text-blue-900 disabled:cursor-wait disabled:opacity-60 dark:text-blue-200 dark:active:text-blue-100"
-              title="取消选择"
+              title={tx("取消选择")}
             >
               <X className="h-3.5 w-3.5" />
               取消
@@ -15864,7 +15868,7 @@ export default function R2Admin() {
             <button
               type="button"
               disabled={!canDeleteObject}
-              title={canDeleteObject ? "旧文件会先移入回收站" : "当前身份没有删除文件权限"}
+              title={canDeleteObject ? tx("旧文件会先移入回收站") : tx("当前身份没有删除文件权限")}
               onClick={() => resolveUploadConflictDialog("replace")}
               className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-45"
             >
@@ -16937,17 +16941,21 @@ export default function R2Admin() {
                       }}
                       disabled={!hasPermission("account.self.manage")}
                       className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-gray-200 px-2.5 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+                      title={locale.startsWith("zh") ? undefined : tx("修改用户名")}
+                      aria-label={tx("修改用户名")}
                     >
                       <Edit2 className="h-3.5 w-3.5" />
-                      {tx("修改用户名")}
+                      <AccountActionLabel source="修改用户名" />
                     </button>
                     <button
                       type="button"
                       onClick={() => setChangePasswordOpen(true)}
                       className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-gray-200 px-2.5 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+                      title={locale.startsWith("zh") ? undefined : tx("修改密码")}
+                      aria-label={tx("修改密码")}
                     >
                       <KeyRound className="h-3.5 w-3.5" />
-                      {tx("修改密码")}
+                      <AccountActionLabel source="修改密码" />
                     </button>
                     <button
                       type="button"
@@ -16955,17 +16963,21 @@ export default function R2Admin() {
                         setLogoutOpen(true);
                       }}
                       className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-gray-200 px-2.5 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+                      title={locale.startsWith("zh") ? undefined : tx("退出登录")}
+                      aria-label={tx("退出登录")}
                     >
                       <LogOut className="h-3.5 w-3.5" />
-                      {tx("退出登录")}
+                      <AccountActionLabel source="退出登录" />
                     </button>
                     <button
                       type="button"
                       onClick={() => setDeleteAccountOpen(true)}
                       className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-red-200 px-2.5 py-2 text-xs font-medium text-red-600 hover:bg-red-50 dark:border-red-900 dark:text-red-200 dark:hover:bg-red-950/30"
+                      title={locale.startsWith("zh") ? undefined : tx("注销账号")}
+                      aria-label={tx("注销账号")}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
-                      {tx("注销账号")}
+                      <AccountActionLabel source="注销账号" />
                     </button>
                   </div>
                 </div>
@@ -16979,9 +16991,11 @@ export default function R2Admin() {
                           openPermissionReviewMessages();
                         }}
                         className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-2 text-xs font-medium text-indigo-700 hover:bg-indigo-100/70 dark:border-indigo-900 dark:bg-indigo-950/20 dark:text-indigo-200 dark:hover:bg-indigo-950/35"
+                      title={locale.startsWith("zh") ? undefined : tx("权限审批")}
+                      aria-label={tx("权限审批")}
                       >
                         <KeyRound className="h-3.5 w-3.5" />
-                        {tx("权限审批")}
+                        <AccountActionLabel source="权限审批" />
                         {(meInfo?.stats.pendingRequestCount ?? 0) > 0 ? (
                           <span className="rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] leading-none text-white">
                             {meInfo?.stats.pendingRequestCount}
@@ -16997,9 +17011,11 @@ export default function R2Admin() {
                           setPermissionOverviewOpen(true);
                         }}
                         className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-cyan-200 bg-cyan-50 px-2.5 py-2 text-xs font-medium text-cyan-700 hover:bg-cyan-100/70 dark:border-cyan-900 dark:bg-cyan-950/20 dark:text-cyan-200 dark:hover:bg-cyan-950/35"
+                      title={locale.startsWith("zh") ? undefined : tx("我的权限")}
+                      aria-label={tx("我的权限")}
                       >
                         <ShieldCheck className="h-3.5 w-3.5" />
-                        {tx("我的权限")}
+                        <AccountActionLabel source="我的权限" />
                       </button>
                     ) : null}
                     {canCreatePermissionRequest && !canReviewPermissionRequest ? (
@@ -17010,9 +17026,11 @@ export default function R2Admin() {
                           setPermissionRequestOpen(true);
                         }}
                         className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-2 text-xs font-medium text-indigo-700 hover:bg-indigo-100/70 dark:border-indigo-900 dark:bg-indigo-950/20 dark:text-indigo-200 dark:hover:bg-indigo-950/35"
+                      title={locale.startsWith("zh") ? undefined : tx("权限申请")}
+                      aria-label={tx("权限申请")}
                       >
                         <KeyRound className="h-3.5 w-3.5" />
-                        {tx("权限申请")}
+                        <AccountActionLabel source="权限申请" />
                       </button>
                     ) : null}
                     {canManageShare ? (
@@ -17022,9 +17040,11 @@ export default function R2Admin() {
                           openShareManageDialog();
                         }}
                         className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-2 text-xs font-medium text-blue-700 hover:bg-blue-100/70 dark:border-blue-900 dark:bg-blue-950/20 dark:text-blue-200 dark:hover:bg-blue-950/35"
+                      title={locale.startsWith("zh") ? undefined : tx("分享管理")}
+                      aria-label={tx("分享管理")}
                       >
                         <Share2 className="h-3.5 w-3.5" />
-                        {tx("分享管理")}
+                        <AccountActionLabel source="分享管理" />
                       </button>
                     ) : null}
                     {canViewTeamConsole && meInfo?.profile.role !== "member" ? (
@@ -17034,9 +17054,11 @@ export default function R2Admin() {
                           setTeamConsoleOpen(true);
                         }}
                         className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-2 text-xs font-medium text-indigo-700 hover:bg-indigo-100/70 dark:border-indigo-900 dark:bg-indigo-950/20 dark:text-indigo-200 dark:hover:bg-indigo-950/35"
+                      title={locale.startsWith("zh") ? undefined : tx("团队管理")}
+                      aria-label={tx("团队管理")}
                       >
                         <Users className="h-3.5 w-3.5" />
-                        {tx("团队管理")}
+                        <AccountActionLabel source="团队管理" />
                       </button>
                     ) : null}
                     {canReadTeamMembers && meInfo?.profile.role === "member" ? (
@@ -17044,9 +17066,11 @@ export default function R2Admin() {
                         type="button"
                         onClick={openTeamMemberViewerDialog}
                         className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-2 text-xs font-medium text-indigo-700 hover:bg-indigo-100/70 dark:border-indigo-900 dark:bg-indigo-950/20 dark:text-indigo-200 dark:hover:bg-indigo-950/35"
+                      title={locale.startsWith("zh") ? undefined : tx("团队成员")}
+                      aria-label={tx("团队成员")}
                       >
                         <Users className="h-3.5 w-3.5" />
-                        {tx("团队成员")}
+                        <AccountActionLabel source="团队成员" />
                       </button>
                     ) : null}
                     {canViewPlatformConsole ? (
@@ -17056,9 +17080,11 @@ export default function R2Admin() {
                           setPlatformConsoleOpen(true);
                         }}
                         className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs font-medium text-amber-700 hover:bg-amber-100/70 dark:border-amber-900 dark:bg-amber-950/20 dark:text-amber-200 dark:hover:bg-amber-950/35"
+                      title={locale.startsWith("zh") ? undefined : tx("平台管理")}
+                      aria-label={tx("平台管理")}
                       >
                         <Crown className="h-3.5 w-3.5" />
-                        {tx("平台管理")}
+                        <AccountActionLabel source="平台管理" />
                       </button>
                     ) : null}
                     {!canCreatePermissionRequest && !canReviewPermissionRequest && !canOpenPermissionOverview && !canManageShare && !canReadTeamMembers && !(canViewTeamConsole && meInfo?.profile.role !== "member") && !canViewPlatformConsole ? (
@@ -17415,7 +17441,7 @@ export default function R2Admin() {
                 </div>
                 <div className="relative h-8" data-team-member-search>
                 <div inert={teamMemberSearchOpen} className={`grid h-8 gap-1.5 transition-opacity duration-200 ${hasPermission("team.member.manage") ? "grid-cols-[32px_repeat(3,minmax(0,1fr))]" : "grid-cols-[32px_minmax(0,1fr)]"} ${teamMemberSearchOpen ? "pointer-events-none opacity-0" : "opacity-100"}`}>
-                  <button ref={teamMemberSearchButtonRef} type="button" onClick={() => setTeamMemberSearchOpen(true)} aria-label="搜索成员" title="搜索成员" aria-expanded={teamMemberSearchOpen} aria-controls="team-member-search-input" className="inline-flex h-8 items-center justify-center rounded-md border border-gray-200 bg-white text-gray-600 transition-colors hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800"><Search className="h-3.5 w-3.5" /></button>
+                  <button ref={teamMemberSearchButtonRef} type="button" onClick={() => setTeamMemberSearchOpen(true)} aria-label={tx("搜索成员")} title={tx("搜索成员")} aria-expanded={teamMemberSearchOpen} aria-controls="team-member-search-input" className="inline-flex h-8 items-center justify-center rounded-md border border-gray-200 bg-white text-gray-600 transition-colors hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800"><Search className="h-3.5 w-3.5" /></button>
                   {hasPermission("team.member.manage") ? <>
                     <button type="button" onClick={() => { setNewMemberPasswordVisible(false); setMemberImportMode("single"); setTeamMemberCreateOpen(true); }} aria-pressed={teamMemberCreateOpen && memberImportMode === "single"} className={`inline-flex h-8 items-center justify-center gap-1 rounded-md border px-1 text-[11px] font-medium transition-colors ${teamMemberCreateOpen && memberImportMode === "single" ? "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300" : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800"}`}><UserPlus className="h-3.5 w-3.5 shrink-0" />{tx("新增成员")}</button>
                     <button type="button" onClick={() => { setMemberImportMode("batch"); setTeamMemberCreateOpen(true); }} aria-pressed={teamMemberCreateOpen && memberImportMode === "batch"} className={`inline-flex h-8 items-center justify-center gap-1 rounded-md border px-1 text-[11px] font-medium transition-colors ${teamMemberCreateOpen && memberImportMode === "batch" ? "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300" : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800"}`}><FileSpreadsheet className="h-3.5 w-3.5 shrink-0" />{tx("导入成员")}</button>
@@ -17425,7 +17451,7 @@ export default function R2Admin() {
                   <div inert={!teamMemberSearchOpen} aria-hidden={!teamMemberSearchOpen} className={`absolute inset-0 origin-left transition-[opacity,scale] duration-200 ease-out motion-reduce:transition-none ${teamMemberSearchOpen ? "scale-x-100 opacity-100" : "pointer-events-none scale-x-95 opacity-0"}`}>
                     <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
                     <input ref={teamMemberSearchInputRef} id="team-member-search-input" aria-label="搜索姓名、邮箱或账号" value={teamMemberSearch} onChange={(e) => setTeamMemberSearch(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeTeamMemberSearch(); } }} placeholder="搜索姓名、邮箱或账号" className="h-8 w-full rounded-md border-0 bg-gray-100 pl-9 pr-9 text-xs outline-none ring-1 ring-transparent focus:bg-white focus:ring-blue-500/40 dark:bg-gray-950 dark:text-gray-100" />
-                    <button type="button" onClick={closeTeamMemberSearch} aria-label="收起成员搜索" title="收起搜索" className="absolute right-1 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-gray-400 transition-colors hover:bg-gray-200 hover:text-gray-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:hover:bg-gray-800 dark:hover:text-gray-200"><X className="h-3.5 w-3.5" /></button>
+                    <button type="button" onClick={closeTeamMemberSearch} aria-label={tx("收起成员搜索")} title={tx("收起搜索")} className="absolute right-1 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-gray-400 transition-colors hover:bg-gray-200 hover:text-gray-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:hover:bg-gray-800 dark:hover:text-gray-200"><X className="h-3.5 w-3.5" /></button>
                   </div>
                 </div>
               </div>
