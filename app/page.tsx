@@ -15,6 +15,9 @@ import FileListLoadMore from "@/components/FileListLoadMore";
 import BrandLogo from "@/components/BrandLogo";
 import HoverMarqueeText from "@/components/HoverMarqueeText";
 import AccountActionLabel from "@/components/AccountActionLabel";
+import AnnouncementSettings from "@/components/announcements/AnnouncementSettings";
+import LoginAnnouncements from "@/components/announcements/LoginAnnouncements";
+import { translateAnnouncement } from "@/lib/announcement-i18n";
 import { APP_LOCALE_OPTIONS, useI18n } from "@/components/I18nProvider";
 import StorageSidebar, { type TransferModeOverride } from "@/components/StorageSidebar";
 import SlidingTabList from "@/components/SlidingTabList";
@@ -102,6 +105,7 @@ type FileOpenMode = "double" | "single";
 const SYSTEM_SETTINGS_TABS = [
   { id: "general", label: "常规设置" },
   { id: "preview", label: "预览源配置" },
+  { id: "announcements", label: "登录公告" },
 ] as const;
 type SystemSettingsTab = (typeof SYSTEM_SETTINGS_TABS)[number]["id"];
 
@@ -2464,16 +2468,16 @@ export default function R2Admin() {
   const dismissToast = useCallback((id: number) => {
     setToastQueue((current) => current.filter((entry) => entry.id !== id));
   }, []);
-  const setToast = useCallback((next: ToastState) => {
+  const setToast = useCallback((next: ToastState, values?: Record<string, string | number>) => {
     const payload = normalizeToast(next);
     if (!payload) {
       setToastQueue([]);
       return;
     }
-    const entry = { ...payload, id: ++toastSequenceRef.current };
+    const entry = { ...payload, values, id: ++toastSequenceRef.current };
     setToastQueue((current) => {
       const last = current[current.length - 1];
-      if (last?.kind === payload.kind && last.message === payload.message) return current;
+      if (last?.kind === payload.kind && last.message === payload.message && JSON.stringify(last.values) === JSON.stringify(values)) return current;
       return [...current, entry];
     });
   }, []);
@@ -3837,7 +3841,7 @@ export default function R2Admin() {
         bucketLabel: prev.bucketLabel.trim() ? prev.bucketLabel : getStorageProviderLabel(provider),
       }));
       setBucketFormErrors((prev) => ({ ...prev, accessToken: undefined }));
-      setToast(`${getStorageProviderLabel(provider)} 授权成功，请点击保存`);
+      setToast("{provider} 授权成功，请点击保存", { provider: getStorageProviderLabel(provider) });
     };
     window.addEventListener("message", onStorageOAuthResult);
     return () => window.removeEventListener("message", onStorageOAuthResult);
@@ -3875,7 +3879,7 @@ export default function R2Admin() {
   const canDeleteObject = hasPermission("object.delete");
   const canManageShare = hasPermission("share.manage");
   const canConfigurePreviewSource = hasPermission("team.member.manage");
-  const activeSettingsTab = systemSettingsTab === "preview" && !canConfigurePreviewSource ? "general" : systemSettingsTab;
+  const activeSettingsTab = (systemSettingsTab === "preview" || systemSettingsTab === "announcements") && !canConfigurePreviewSource ? "general" : systemSettingsTab;
   const teamPreviewMode: TeamPreviewMode = meInfo?.team.previewMode ?? "local";
   const teamPreviewSettings = useMemo(
     () => normalizeTeamPreviewSettings(meInfo?.team.previewSettings, teamPreviewMode),
@@ -4795,7 +4799,7 @@ export default function R2Admin() {
       setShowBucketSecretAccessKey(false);
       resetBucketForm();
       await fetchBuckets();
-      let createToast = isEditing ? "存储连接已更新" : "存储连接已添加";
+      let createToast: ToastState = isEditing ? "存储连接已更新" : "存储连接已添加";
       if (created?.id || selectedBucket) {
         const bucketIdToUse = created?.id ?? selectedBucket;
         if (!bucketIdToUse) return;
@@ -4820,7 +4824,7 @@ export default function R2Admin() {
             checkedAt: Date.now(),
           });
           if (!ok && hint) {
-            createToast = `存储连接已保存，但连通性校验失败：${hint}`;
+            createToast = { kind: "error", message: tx("存储连接已保存，但连通性校验失败：{hint}", { hint: tx(hint) }) };
           }
         } catch {
           // ignore check errors; file list loading will show details if it fails.
@@ -5210,9 +5214,9 @@ export default function R2Admin() {
     const selectedIds = Array.from(auditLogSelectedIds);
     const clearingSelected = selectedIds.length > 0;
     const confirmed = await openConfirmDialog({
-      title: clearingSelected ? `清除已选的 ${selectedIds.length} 条记录` : "清除所有操作记录",
+      title: clearingSelected ? tx("清除已选的 {count} 条记录", { count: selectedIds.length }) : tx("清除所有操作记录"),
       description: clearingSelected
-        ? `确认清除已选的 ${selectedIds.length} 条操作记录吗？记录将从数据库永久删除，且无法恢复。`
+        ? tx("确认清除已选的 {count} 条操作记录吗？记录将从数据库永久删除，且无法恢复。", { count: selectedIds.length })
         : "确认清除当前团队的所有操作记录吗？记录将从数据库永久删除，且无法恢复。",
       confirmLabel: "永久清除",
       danger: true,
@@ -5232,7 +5236,7 @@ export default function R2Admin() {
       if (clearingSelected) {
         const selectedSet = new Set(selectedIds);
         setAuditLogs((current) => current.filter((log) => !selectedSet.has(log.id)));
-        setToast(`已清除 ${selectedIds.length} 条操作记录`);
+        setToast("已清除 {count} 条操作记录", { count: selectedIds.length });
       } else {
         setAuditLogs([]);
         setAuditLogKeyword("");
@@ -5340,7 +5344,7 @@ export default function R2Admin() {
         if (data.error) {
           const message = toChineseErrorMessage(String(data.error), "连接失败，请稍后重试。");
           setConnectionDetail(message);
-          setToast(`连接失败: ${message}`);
+          setToast("连接失败: {message}", { message: tx(message) });
         }
       }
     } catch (e) {
@@ -5523,7 +5527,7 @@ export default function R2Admin() {
       const data = await readJsonSafe(res);
       if (!res.ok) throw new Error(String((data as { error?: unknown }).error ?? "清除已批准申请失败"));
       const deleted = Number((data as { deleted?: unknown }).deleted ?? 0);
-      setToast(`${scope === "team" ? "已清除团队" : "已清除"} ${Number.isFinite(deleted) ? deleted : 0} 条已批准记录`);
+      setToast(scope === "team" ? "已清除团队 {count} 条已批准记录" : "已清除 {count} 条已批准记录", { count: Number.isFinite(deleted) ? deleted : 0 });
       await fetchPermissionRequests();
     } catch (error) {
       setToast(toChineseErrorMessage(error, "清除已批准申请失败，请稍后重试。"));
@@ -5651,8 +5655,9 @@ export default function R2Admin() {
     const invalid = drafts.filter((item) => item.errors.length > 0).length;
     setToast(
       invalid > 0
-        ? `已解析 ${drafts.length} 条，含 ${invalid} 条待修正`
-        : `已解析 ${drafts.length} 条，校验通过`,
+        ? "已解析 {count} 条，含 {invalid} 条待修正"
+        : "已解析 {count} 条，校验通过",
+      { count: drafts.length, ...(invalid > 0 ? { invalid } : {}) },
     );
   };
 
@@ -5794,8 +5799,8 @@ export default function R2Admin() {
       setMemberBatchCompleted(true);
       setToast({
         kind: failedCount === 0 ? "success" : createdCount === 0 ? "error" : "warning",
-        message: `批量导入完成：成功 ${createdCount} 条，失败 ${failedCount} 条`,
-      });
+        message: "批量导入完成：成功 {created} 条，失败 {failed} 条",
+      }, { created: createdCount, failed: failedCount });
 
       if (createdCount > 0) {
         setNewMemberDisplayName("");
@@ -6004,7 +6009,7 @@ export default function R2Admin() {
     }
     const ok = await openConfirmDialog({
       title: "重置成员密码",
-      description: `确认重置成员 ${member.email || member.displayName || member.userId} 的密码吗？重置后会生成新的临时密码。`,
+      description: tx("确认重置成员 {name} 的密码吗？重置后会生成新的临时密码。", { name: member.email || member.displayName || member.userId }),
       confirmLabel: "确认重置",
       danger: true,
     });
@@ -6971,7 +6976,7 @@ export default function R2Admin() {
       setMessageDateFrom("");
       setMessageDateTo("");
       await fetchMessages({ silent: true });
-      setToast(deletedCount > 0 ? `已从数据库销毁 ${deletedCount} 条聊天记录` : "所选范围内没有可销毁的聊天记录");
+      setToast(deletedCount > 0 ? "已从数据库销毁 {count} 条聊天记录" : "所选范围内没有可销毁的聊天记录", deletedCount > 0 ? { count: deletedCount } : undefined);
     } catch (error) {
       setToast(toChineseErrorMessage(error, "销毁聊天记录失败，请稍后重试。"));
     } finally {
@@ -7263,8 +7268,8 @@ export default function R2Admin() {
       const removed = Number.isFinite(Number(removedRaw)) ? Number(removedRaw) : 0;
       setShareRecords((prev) => prev.filter((item) => item.status !== "stopped"));
       setToast(removed > 0
-        ? { kind: "success", message: `已清理 ${removed} 条已停止分享` }
-        : { kind: "info", message: "没有可清理的已停止分享" });
+        ? { kind: "success", message: "已清理 {count} 条已停止分享" }
+        : { kind: "info", message: "没有可清理的已停止分享" }, removed > 0 ? { count: removed } : undefined);
     } catch (error) {
       setToast(toChineseErrorMessage(error, "立即清理失败，请稍后重试。"));
     } finally {
@@ -7292,8 +7297,8 @@ export default function R2Admin() {
       const removed = Number.isFinite(Number(removedRaw)) ? Number(removedRaw) : 0;
       setShareRecords((prev) => prev.filter((item) => item.status !== "expired"));
       setToast(removed > 0
-        ? { kind: "success", message: `已清理 ${removed} 条已过期分享` }
-        : { kind: "info", message: "没有可清理的已过期分享" });
+        ? { kind: "success", message: "已清理 {count} 条已过期分享" }
+        : { kind: "info", message: "没有可清理的已过期分享" }, removed > 0 ? { count: removed } : undefined);
     } catch (error) {
       setToast(toChineseErrorMessage(error, "立即清理失败，请稍后重试。"));
     } finally {
@@ -7642,8 +7647,10 @@ export default function R2Admin() {
       const partial = completed < targets.length;
       setToast({
         kind: partial ? "warning" : "success",
-        message: `${shouldRemove ? "已取消收藏" : "已收藏"} ${completed} 项${partial ? `，另有 ${targets.length - completed} 项未处理` : ""}`,
-      });
+        message: shouldRemove
+          ? partial ? "已取消收藏 {count} 项，另有 {remaining} 项未处理" : "已取消收藏 {count} 项"
+          : partial ? "已收藏 {count} 项，另有 {remaining} 项未处理" : "已收藏 {count} 项",
+      }, { count: completed, ...(partial ? { remaining: targets.length - completed } : {}) });
     } catch (error) {
       setToast(toChineseErrorMessage(error, shouldRemove ? "取消收藏失败" : "添加收藏失败"));
     } finally {
@@ -7723,7 +7730,7 @@ export default function R2Admin() {
     }
     const ok = await openConfirmDialog({
       title: "彻底删除",
-      description: `确认彻底删除「${item.name}」吗？该操作不可恢复。`,
+      description: tx("确认彻底删除「{name}」吗？该操作不可恢复。", { name: item.name }),
       confirmLabel: "彻底删除",
       danger: true,
     });
@@ -7779,7 +7786,7 @@ export default function R2Admin() {
       setSelectedItem(null);
       setSelectedKeys(new Set());
       setObjectPropertiesTarget(null);
-      setToast({ kind: "success", message: `已将 ${targets.length} 项恢复到原位置` });
+      setToast({ kind: "success", message: "已将 {count} 项恢复到原位置" }, { count: targets.length });
     } catch (error) {
       setToast({ kind: "error", message: toChineseErrorMessage(error, "批量恢复失败，请稍后重试") });
     } finally {
@@ -7801,7 +7808,7 @@ export default function R2Admin() {
     }
     const ok = await openConfirmDialog({
       title: "批量彻底删除",
-      description: `确认彻底删除选中的 ${targets.length} 项吗？该操作不可恢复。`,
+      description: tx("确认彻底删除选中的 {count} 项吗？该操作不可恢复。", { count: targets.length }),
       confirmLabel: "彻底删除",
       danger: true,
     });
@@ -7819,7 +7826,7 @@ export default function R2Admin() {
       setSelectedItem(null);
       setSelectedKeys(new Set());
       setObjectPropertiesTarget(null);
-      setToast(`已彻底删除 ${targets.length} 项`);
+      setToast("已彻底删除 {count} 项", { count: targets.length });
     } catch (error) {
       setToast(toChineseErrorMessage(error, "批量彻底删除失败，请稍后重试"));
     } finally {
@@ -7853,7 +7860,8 @@ export default function R2Admin() {
       setSelectedItem(null);
       setSelectedKeys(new Set());
       setObjectPropertiesTarget(null);
-      setToast(`已清空回收站${typeof (data as { count?: unknown }).count === "number" ? `（${(data as { count: number }).count} 项）` : ""}`);
+      const count = (data as { count?: unknown }).count;
+      setToast(typeof count === "number" ? "已清空回收站（{count} 项）" : "已清空回收站", typeof count === "number" ? { count } : undefined);
     } catch (error) {
       setToast(toChineseErrorMessage(error, "清空回收站失败，请稍后重试"));
     } finally {
@@ -8475,7 +8483,7 @@ export default function R2Admin() {
     setSelectedKeys(new Set([attachment.key]));
     setObjectPropertiesTarget(null);
     setFileContextMenu(null);
-    setToast(`已定位到：${attachment.name}`);
+    setToast("已定位到：{name}", { name: attachment.name });
   };
 
   const triggerDownloadUrl = (url: string, filename: string) => {
@@ -8725,7 +8733,7 @@ export default function R2Admin() {
       triggerDownloadUrl(url, getArchiveName());
       window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
       updateDownloadTask(downloadTaskId, (task) => ({ ...task, status: "done", speedBps: 0, completedItems: archiveItems.length, totalItems: archiveItems.length, loadedBytes: archiveTotalBytes || task.loadedBytes, totalBytes: hasArchiveByteTotal ? archiveTotalBytes : task.totalBytes, resultLabel: "压缩包下载完成" }));
-      setToast({ kind: "success", message: `压缩包下载完成，共包含 ${archiveItems.length} 个文件` });
+      setToast({ kind: "success", message: "压缩包下载完成，共包含 {count} 个文件" }, { count: archiveItems.length });
     } catch (error) {
       const stoppedStatus = downloadStopReasonsRef.current.get(downloadTaskId);
       if (!stoppedStatus) {
@@ -8775,7 +8783,7 @@ export default function R2Admin() {
       const hint = String((data as { hint?: unknown }).hint ?? "").trim();
       upsertS3BucketNameCheck(selectedBucket, { bucketName: s3BucketName, ok, hint: hint || undefined, checkedAt: Date.now() });
       if (!ok) {
-        setToast(`桶名校验失败：${hint || "请检查桶名"}`);
+        setToast("桶名校验失败：{hint}", { hint: tx(hint || "请检查桶名") });
         return;
       }
 
@@ -9670,11 +9678,11 @@ export default function R2Admin() {
         setToast({
           kind: failedCount === 0 ? "success" : completedCount === 0 ? "error" : "warning",
           message: failedCount === 0
-            ? `上传完成：${completedCount} 项`
+            ? "上传完成：{completed} 项"
             : completedCount === 0
-              ? `上传失败：${failedCount} 项，请在传输记录中查看原因`
-              : `上传完成 ${completedCount} 项，失败 ${failedCount} 项`,
-        });
+              ? "上传失败：{failed} 项，请在传输记录中查看原因"
+              : "上传完成 {completed} 项，失败 {failed} 项",
+        }, { ...(completedCount > 0 ? { completed: completedCount } : {}), ...(failedCount > 0 ? { failed: failedCount } : {}) });
       }
     }
   };
@@ -9731,7 +9739,7 @@ export default function R2Admin() {
 
     const initialAvailableSlots = Math.max(0, MAX_UPLOAD_TASKS - uploadTasksRef.current.length);
     if (initialAvailableSlots === 0) {
-      setToast({ kind: "warning", message: `上传队列已满（最多 ${MAX_UPLOAD_TASKS} 条）` });
+      setToast({ kind: "warning", message: "上传队列已满（最多 {max} 条）" }, { max: MAX_UPLOAD_TASKS });
       return;
     }
     const plannedCandidates = candidates.slice(0, initialAvailableSlots);
@@ -9781,8 +9789,8 @@ export default function R2Admin() {
       if (localDecisionPromise) resolveUploadConflictDialog("cancel");
       setToast({
         kind: "error",
-        message: `为防止覆盖原文件，本次上传已取消：${toChineseErrorMessage(conflictCheck.error, "无法检查同名文件")}`,
-      });
+        message: "为防止覆盖原文件，本次上传已取消：{reason}",
+      }, { reason: tx(toChineseErrorMessage(conflictCheck.error, "无法检查同名文件")) });
       return;
     }
     for (const key of conflictCheck.conflicts) existingKeys.add(key);
@@ -9833,18 +9841,18 @@ export default function R2Admin() {
     }
 
     const notes: string[] = [];
-    if (renamedCount > 0) notes.push(`已自动重命名 ${renamedCount} 个同名文件`);
-    if (replacementCount > 0) notes.push(`将替换 ${replacementCount} 个同名文件，旧版会进入回收站`);
-    if (skippedInvalid > 0) notes.push(`跳过 ${skippedInvalid} 个异常路径`);
-    if (skippedByLimit > 0) notes.push(`超出队列上限未加入 ${skippedByLimit} 个（最多 ${MAX_UPLOAD_TASKS} 条）`);
+    if (renamedCount > 0) notes.push(tx("已自动重命名 {count} 个同名文件", { count: renamedCount }));
+    if (replacementCount > 0) notes.push(tx("将替换 {count} 个同名文件，旧版会进入回收站", { count: replacementCount }));
+    if (skippedInvalid > 0) notes.push(tx("跳过 {count} 个异常路径", { count: skippedInvalid }));
+    if (skippedByLimit > 0) notes.push(tx("超出队列上限未加入 {count} 个（最多 {max} 条）", { count: skippedByLimit, max: MAX_UPLOAD_TASKS }));
     if (acceptedTasks.length === 0) {
-      setToast({ kind: "warning", message: notes[0] ?? `上传队列已满（最多 ${MAX_UPLOAD_TASKS} 条）` });
+      setToast({ kind: "warning", message: notes[0] ?? "上传队列已满（最多 {max} 条）" }, notes.length ? undefined : { max: MAX_UPLOAD_TASKS });
       return;
     }
     setToast({
       kind: notes.length ? "warning" : "success",
-      message: notes.length ? `已加入 ${acceptedTasks.length} 个上传任务（${notes.join("，")}）` : `已加入 ${acceptedTasks.length} 个上传任务`,
-    });
+      message: notes.length ? "已加入 {count} 个上传任务（{notes}）" : "已加入 {count} 个上传任务",
+    }, { count: acceptedTasks.length, ...(notes.length ? { notes: notes.join(locale.startsWith("zh") ? "，" : "; ") } : {}) });
   };
 
   const handleUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -11558,7 +11566,7 @@ export default function R2Admin() {
         onSelect: (value: TransferModeOverride) => {
           setTransferModeOverride(selectedBucket, value);
           const name = value === "auto" ? t("transfer.auto") : value === "presigned" ? t("transfer.direct") : t("transfer.proxy");
-          setToast(`已切换传输模式（${name}）`);
+          setToast("已切换传输模式（{name}）", { name });
         },
       };
     })() : visibleConnectionStatus === "connected" && connectionPreviewActive ? {
@@ -12936,10 +12944,10 @@ export default function R2Admin() {
           <SlidingTabList
             activeKey={activeTab}
             variant="underline"
-            className="flex min-w-0 gap-5"
+            className="flex min-w-0 gap-5 overflow-x-auto pb-px"
             indicatorClassName="bg-[var(--workspace-accent)]"
             role="tablist"
-            aria-label="系统设置选项"
+            aria-label={t("settings.title")}
           >
             {visibleSettingsTabs.map(({ id }, index) => (
               <button
@@ -12966,7 +12974,7 @@ export default function R2Admin() {
                   document.getElementById(`system-settings-tab-${nextTab}`)?.focus();
                 }}
               >
-                {t(id === "general" ? "settings.tabs.general" : "settings.tabs.preview")}
+                {id === "announcements" ? translateAnnouncement(locale, "tab") : t(id === "general" ? "settings.tabs.general" : "settings.tabs.preview")}
               </button>
             ))}
           </SlidingTabList>
@@ -12991,7 +12999,7 @@ export default function R2Admin() {
             tabIndex={0}
             className="mx-auto w-full max-w-5xl px-4 py-5 md:px-6"
           >
-            {activeTab === id ? (id === "preview" ? renderPreviewSourceSettings() : renderGeneralSettings()) : null}
+            {activeTab === id ? (id === "announcements" ? <AnnouncementSettings fetcher={fetchWithAuth} onNotify={setToast} /> : id === "preview" ? renderPreviewSourceSettings() : renderGeneralSettings()) : null}
           </section>
         ))}
       </div>
@@ -13290,7 +13298,7 @@ export default function R2Admin() {
               <div className="flex min-w-0 flex-1 flex-col justify-center">
                 <div className="flex min-w-0 items-center gap-2 leading-4">
                   {selectedMessagePeerId === "group" ? <button type="button" onClick={() => setMessageGroupMembersOpen(true)} title={tx("查看团队成员")} className="truncate text-left text-base font-normal text-gray-900 hover:text-indigo-600 dark:text-gray-100 dark:hover:text-indigo-300">{meInfo?.team.name || tx("团队群聊")}</button> : <div className="truncate text-base font-normal text-gray-900 dark:text-gray-100">{selectedMessagePeerId === "system" ? tx("系统消息") : selectedPeer?.displayName || tx("请选择成员")}</div>}
-                  {selectedMessagePeerId !== "system" && selectedMessagePeerId !== "group" && selectedPeer ? <span className="shrink-0 rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-normal leading-none text-blue-600 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300">{getRoleLabel(selectedPeer.role)}</span> : null}
+                  {selectedMessagePeerId !== "system" && selectedMessagePeerId !== "group" && selectedPeer ? <span className="shrink-0 rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-normal leading-none text-blue-600 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300">{tx(getRoleLabel(selectedPeer.role))}</span> : null}
                 </div>
                 {selectedMessagePeerId === "group" ? <button type="button" onClick={() => setMessageGroupMembersOpen(true)} className="truncate text-left text-[11px] font-normal leading-[0.875rem] text-gray-400 hover:text-indigo-500">{tx("群聊共 {count} 人 · 当前在线 {online} 人", { count: messageMembers.length, online: onlineMessageMemberCount })}</button> : selectedMessagePeerId !== "system" && selectedPeer ? <div className={`truncate text-[11px] font-normal leading-[0.875rem] ${selectedPeerOnline ? "text-blue-600 dark:text-blue-300" : "text-gray-400"}`}>{tx("最近登录：{status}", { status: selectedPeerOnline ? tx("当前在线") : formatStandardDateTimeMinute(selectedPeer.lastSignInAt) })}</div> : null}
               </div>
@@ -13480,7 +13488,7 @@ export default function R2Admin() {
                       </button>
                     ) : <span title={own ? displayName : selectedPeer?.displayName || tx("成员")} className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold text-white shadow-sm ${own ? "bg-blue-600" : "bg-gradient-to-br from-blue-500 to-indigo-600"}`}>{Array.from(own ? displayName : selectedPeer?.displayName || "员")[0]?.toUpperCase()}</span>}
                     <div className={`flex min-w-0 max-w-[calc(100%_-_2.5rem)] flex-col sm:max-w-[76%] ${own ? "items-end" : "items-start"}`}>
-                      <button type="button" onClick={() => senderMember && setMessageMemberDetail(senderMember)} disabled={!senderMember} className="mb-0.5 px-1 text-[10px] leading-4 text-gray-500 hover:text-blue-600 disabled:cursor-default disabled:hover:text-gray-500 dark:text-gray-400 dark:hover:text-blue-300"><span>{senderMember?.displayName || (own ? displayName : selectedPeer?.displayName || "未命名成员")}</span>{senderRole ? <span className="ml-1 text-gray-400 dark:text-gray-500">· {getRoleLabel(senderRole)}</span> : null}</button>
+                      <button type="button" onClick={() => senderMember && setMessageMemberDetail(senderMember)} disabled={!senderMember} className="mb-0.5 px-1 text-[10px] leading-4 text-gray-500 hover:text-blue-600 disabled:cursor-default disabled:hover:text-gray-500 dark:text-gray-400 dark:hover:text-blue-300"><span>{senderMember?.displayName || (own ? displayName : selectedPeer?.displayName || "未命名成员")}</span>{senderRole ? <span className="ml-1 text-gray-400 dark:text-gray-500">· {tx(getRoleLabel(senderRole))}</span> : null}</button>
                       <div onContextMenu={(event) => openMessageContextMenu(event, message)} title={tx("右键打开消息操作")} className={`w-full rounded-lg px-3 py-2 text-[14px] font-normal leading-5 shadow-sm ${own ? "bg-blue-600 text-white" : "border border-gray-200 bg-gray-100/90 text-gray-800 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"}`}>
                         {parsedMessage.quote ? <button type="button" onClick={(event) => { event.stopPropagation(); locateQuotedMessage(parsedMessage.quote!, message.id); }} title={tx("点击跳转到原消息")} className={`mb-1.5 block w-full cursor-pointer overflow-hidden rounded-lg border-l-2 px-2.5 py-1.5 text-left transition-colors ${own ? "border-white/70 bg-white/10 hover:bg-white/20" : "border-blue-500 bg-white/70 hover:bg-blue-50 dark:bg-gray-900/50 dark:hover:bg-gray-900/80"}`}>
                           <div className={`flex items-center gap-1 text-[10px] font-medium leading-4 ${own ? "text-blue-100" : "text-blue-600 dark:text-blue-300"}`}><Quote className="h-3 w-3" />引用 {parsedMessage.quote.sender}</div>
@@ -13524,9 +13532,9 @@ export default function R2Admin() {
               })}
               {conversationMessages.length > 0 ? <div ref={messageListEndRef} /> : null}
             </div>
-            {selectedMessagePeerId !== "system" && messageShowJumpToBottom ? <button type="button" onClick={() => scrollMessageListToBottom()} className="absolute bottom-4 right-4 inline-flex h-9 items-center gap-1.5 rounded-full border border-blue-200 bg-white px-3 text-xs font-medium text-blue-600 shadow-lg shadow-blue-900/10 transition-transform hover:-translate-y-0.5 hover:bg-blue-50 dark:border-blue-800 dark:bg-gray-900 dark:text-blue-300 dark:hover:bg-blue-950/40"><ChevronDown className="h-4 w-4" />回到底部</button> : null}
+            {selectedMessagePeerId !== "system" && messageShowJumpToBottom ? <button type="button" onClick={() => scrollMessageListToBottom()} className="absolute bottom-4 right-4 inline-flex h-9 items-center gap-1.5 rounded-full border border-blue-200 bg-white px-3 text-xs font-medium text-blue-600 shadow-lg shadow-blue-900/10 transition-transform hover:-translate-y-0.5 hover:bg-blue-50 dark:border-blue-800 dark:bg-gray-900 dark:text-blue-300 dark:hover:bg-blue-950/40"><ChevronDown className="h-4 w-4" />{tx("回到底部")}</button> : null}
             </div>
-            {selectedMessagePeerId === "system" ? <div className="shrink-0 border-t border-gray-200 bg-white px-3 py-3 text-center text-xs font-normal text-gray-400 dark:border-gray-800 dark:bg-gray-900">系统消息仅用于通知，无需回复</div> : <div className="shrink-0 bg-white px-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] pt-1 dark:bg-gray-900 sm:px-3 sm:pb-3 sm:pt-1">
+            {selectedMessagePeerId === "system" ? <div className="shrink-0 border-t border-gray-200 bg-white px-3 py-3 text-center text-xs font-normal text-gray-400 dark:border-gray-800 dark:bg-gray-900">{tx("系统消息仅用于通知，无需回复")}</div> : <div className="shrink-0 bg-white px-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] pt-1 dark:bg-gray-900 sm:px-3 sm:pb-3 sm:pt-1">
               <div style={{ height: messageComposerHeight + (messageQuoteTarget ? 54 : 0) }} className="relative flex flex-col overflow-hidden rounded-xl border border-gray-200 bg-white pt-3 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/15 dark:border-gray-700 dark:bg-gray-950">
                 <button
                   type="button"
@@ -13551,22 +13559,22 @@ export default function R2Admin() {
                   <span className="h-1 w-10 rounded-full bg-gray-300 transition-colors hover:bg-blue-400 dark:bg-gray-600" />
                 </button>
                 {messageQuoteTarget ? (() => {
-                  const quoteSender = messageQuoteTarget.senderUserId === currentUserId ? displayName : messageMembers.find((member) => member.userId === messageQuoteTarget.senderUserId)?.displayName || "成员";
+                  const quoteSender = messageQuoteTarget.senderUserId === currentUserId ? displayName : messageMembers.find((member) => member.userId === messageQuoteTarget.senderUserId)?.displayName || tx("成员");
                   return <div className="mx-3 mb-1 flex h-12 shrink-0 items-center gap-2 rounded-lg border-l-2 border-blue-500 bg-blue-50/80 px-2.5 dark:bg-blue-950/25">
                     <Quote className="h-4 w-4 shrink-0 text-blue-500" />
-                    <div className="min-w-0 flex-1"><div className="text-[10px] font-medium leading-4 text-blue-600 dark:text-blue-300">引用 {quoteSender}</div><div className="truncate text-xs leading-4 text-gray-600 dark:text-gray-300">{messageQuoteTarget.attachment ? `文件：${messageQuoteTarget.attachment.name}` : parseMessageQuote(messageQuoteTarget.body).body}</div></div>
+                    <div className="min-w-0 flex-1"><div className="text-[10px] font-medium leading-4 text-blue-600 dark:text-blue-300">{tx("引用 {name}", { name: quoteSender })}</div><div className="truncate text-xs leading-4 text-gray-600 dark:text-gray-300">{messageQuoteTarget.attachment ? `文件：${messageQuoteTarget.attachment.name}` : parseMessageQuote(messageQuoteTarget.body).body}</div></div>
                     <button type="button" onClick={() => setMessageQuoteTarget(null)} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-gray-400 hover:bg-white hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-gray-200" title={tx("取消引用")} aria-label={tx("取消引用")}><X className="h-4 w-4" /></button>
                   </div>;
                 })() : null}
-                <textarea ref={messageDraftRef} value={messageDraft} onChange={(event) => setMessageDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void sendMessage(); } }} maxLength={2000} placeholder={isMobile ? "输入消息…" : "输入消息，Enter 发送，Shift + Enter 换行"} className="min-h-0 w-full flex-1 resize-none bg-transparent px-3 pb-2 pt-1 text-justify text-sm font-normal leading-5 text-gray-900 outline-none [text-justify:inter-character] placeholder:text-gray-400 dark:text-gray-100" />
+                <textarea ref={messageDraftRef} value={messageDraft} onChange={(event) => setMessageDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void sendMessage(); } }} maxLength={2000} placeholder={isMobile ? tx("输入消息…") : tx("输入消息，Enter 发送，Shift + Enter 换行")} className="min-h-0 w-full flex-1 resize-none bg-transparent px-3 pb-2 pt-1 text-justify text-sm font-normal leading-5 text-gray-900 outline-none [text-justify:inter-character] placeholder:text-gray-400 dark:text-gray-100" />
                 <div className="flex h-11 shrink-0 items-center justify-between gap-3 border-t border-gray-100 bg-gray-50/70 px-2.5 dark:border-gray-800 dark:bg-gray-900/70">
                   <div className="flex min-w-0 items-center gap-2">
-                    <button type="button" onClick={openMessageFilePicker} disabled={messageSending} className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-normal text-gray-600 transition-colors hover:bg-blue-50 hover:text-blue-600 disabled:opacity-40 dark:text-gray-300 dark:hover:bg-blue-950/30 dark:hover:text-blue-300" aria-label="选择文件"><Paperclip className="h-4 w-4" /><span>选择文件</span></button>
-                    <span className="hidden truncate text-[10px] font-normal text-gray-400 sm:block">支持从全部文件多选发送</span>
+                    <button type="button" onClick={openMessageFilePicker} disabled={messageSending} className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-normal text-gray-600 transition-colors hover:bg-blue-50 hover:text-blue-600 disabled:opacity-40 dark:text-gray-300 dark:hover:bg-blue-950/30 dark:hover:text-blue-300" aria-label={tx("选择文件")}><Paperclip className="h-4 w-4" /><span>{tx("选择文件")}</span></button>
+                    <span className="hidden truncate text-[10px] font-normal text-gray-400 sm:block">{tx("支持从全部文件多选发送")}</span>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
                     <span className="text-[10px] font-normal tabular-nums text-gray-400">{messageDraft.length}/2000</span>
-                    <button type="button" onClick={() => void sendMessage()} disabled={!messageDraft.trim() || messageSending} className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3.5 text-xs font-normal text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40" aria-label="发送消息"><SendHorizontal className="h-3.5 w-3.5" /><span>发送</span></button>
+                    <button type="button" onClick={() => void sendMessage()} disabled={!messageDraft.trim() || messageSending} className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3.5 text-xs font-normal text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40" aria-label={tx("发送消息")}><SendHorizontal className="h-3.5 w-3.5" /><span>{tx("发送")}</span></button>
                   </div>
                 </div>
               </div>
@@ -14231,7 +14239,7 @@ export default function R2Admin() {
                     aria-label={tx("清空")}
                   >
                     {recycleActionLoadingId === "clear:all" || allLoadingVisual ? <FadeArc aria-hidden="true" className={toolbarIconClass} /> : <CircleX className={toolbarIconClass} />}
-                    <span className="text-[10px] leading-none">清空</span>
+                    <span className="text-[10px] leading-none">{tx("清空")}</span>
                   </button>
                 </div>
 
@@ -14283,7 +14291,7 @@ export default function R2Admin() {
                     aria-label={tx("恢复到原位置")}
                   >
                     {recycleActionLoadingId === "restore:selected" || allLoadingVisual ? <FadeArc aria-hidden="true" className={toolbarIconClass} /> : <ArchiveRestore className={toolbarIconClass} />}
-                    <span className="whitespace-nowrap text-[10px] leading-none">{recycleActionLoadingId === "restore:selected" || allLoadingVisual ? "恢复中" : "恢复"}</span>
+                    <HoverMarqueeText className="w-full text-[10px] leading-none">{tx(recycleActionLoadingId === "restore:selected" || allLoadingVisual ? "恢复中" : "恢复")}</HoverMarqueeText>
                   </button>
                   <button
                     onClick={() => void permanentlyDeleteSelectedRecycleItems()}
@@ -14293,7 +14301,7 @@ export default function R2Admin() {
                     aria-label={tx("彻底删除")}
                   >
                     {recycleActionLoadingId === "delete:selected" || allLoadingVisual ? <FadeArc aria-hidden="true" className={toolbarIconClass} /> : <Trash2 className={toolbarIconClass} />}
-                    <span className="whitespace-nowrap text-[10px] leading-none">彻底删除</span>
+                    <HoverMarqueeText className="w-full text-[10px] leading-none">{tx("彻底删除")}</HoverMarqueeText>
                   </button>
                   {trashCanPermanentDelete ? (
                     <button
@@ -14304,7 +14312,7 @@ export default function R2Admin() {
                       aria-label={tx("清空回收站")}
                     >
                       {recycleActionLoadingId === "clear:all" || allLoadingVisual ? <FadeArc aria-hidden="true" className={toolbarIconClass} /> : <CircleX className={toolbarIconClass} />}
-                      <span className="whitespace-nowrap text-[10px] leading-none">清空回收站</span>
+                      <HoverMarqueeText className="w-full text-[10px] leading-none">{tx("清空回收站")}</HoverMarqueeText>
                     </button>
                   ) : null}
                 </>
@@ -14722,8 +14730,8 @@ export default function R2Admin() {
                 <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-white/90 shadow-sm dark:bg-gray-900/90">
                   <Upload className="h-6 w-6" />
                 </span>
-                <span className="text-sm font-semibold">释放以上传到当前目录</span>
-                <span className="text-xs text-blue-600/70 dark:text-blue-100/70">文件会加入现有上传队列</span>
+                <span className="text-sm font-semibold">{tx("释放以上传到当前目录")}</span>
+                <span className="text-xs text-blue-600/70 dark:text-blue-100/70">{tx("文件会加入现有上传队列")}</span>
               </div>
             </div>
           ) : null}
@@ -15020,13 +15028,13 @@ export default function R2Admin() {
                     {useMobileLineList && isTrashSpace ? (
                       <>
                         <div className="hidden min-w-0 text-left md:block md:pl-3">
-                          <span>原始路径</span>
+                          <span>{tx("原始路径")}</span>
                         </div>
                         <div className="hidden text-left md:block md:pl-3">
-                          <span>删除人</span>
+                          <span>{tx("删除人")}</span>
                         </div>
                         <div className="hidden items-center justify-start gap-px text-left md:flex md:pl-3">
-                          <span>删除时间</span>
+                          <span>{tx("删除时间")}</span>
                           <span className="inline-flex h-5 w-5 items-center justify-center text-blue-600 dark:text-blue-300" title={tx("按删除时间倒序排列")}>
                             <SortTriangleIcon active direction="desc" />
                           </span>
@@ -15116,12 +15124,12 @@ export default function R2Admin() {
                                   <div className="mt-1 flex items-center gap-1.5 text-[11px] leading-none text-gray-400 md:hidden dark:text-gray-500">
                                     <span>{formatSize(file.size)}</span>
                                     <span className="text-gray-300 dark:text-gray-600">|</span>
-                                    <span className="truncate">{isTrashSpace ? `删：${formatDateOnly(file.deletedAt)}` : formatDateOnly(file.lastModified)}</span>
+                                    <span className="truncate">{isTrashSpace ? tx("删：{date}", { date: formatDateOnly(file.deletedAt) }) : formatDateOnly(file.lastModified)}</span>
                                   </div>
                                 ) : null}
                                 {isTrashSpace ? (
                                   <div className="mt-1 truncate text-[11px] text-gray-400 md:hidden dark:text-gray-500">
-                                    原路径：{file.originalPath || "全部文件"} · 删除人：{file.deletedBy || "-"}
+                                    {tx("原路径：{path} · 删除人：{name}", { path: file.originalPath || tx("全部文件"), name: file.deletedBy || "-" })}
                                   </div>
                                 ) : null}
                               </div>
@@ -15140,7 +15148,7 @@ export default function R2Admin() {
                             {isTrashSpace ? (
                               <>
                                 <div className="hidden min-w-0 truncate text-left text-xs text-gray-500 md:block md:pl-3 dark:text-gray-400" title={file.originalPath || tx("全部文件")}>
-                                  {file.originalPath || "全部文件"}
+                                  {file.originalPath || tx("全部文件")}
                                 </div>
                                 <div className="hidden truncate text-left text-xs text-gray-500 md:block md:pl-3 dark:text-gray-400" title={file.deletedByEmail || file.deletedBy || ""}>
                                   {file.deletedBy || "-"}
@@ -15704,27 +15712,27 @@ export default function R2Admin() {
 
       <Modal
         open={messageClearOpen}
-        title="销毁聊天记录"
+        title={tx("销毁聊天记录")}
         showHeaderClose
         closeOnBackdropClick={!messageClearSubmitting}
         panelClassName="max-w-[94vw] sm:max-w-lg"
         onClose={() => { if (!messageClearSubmitting) setMessageClearOpen(false); }}
-        footer={<div className="flex items-center justify-end gap-2"><button type="button" disabled={messageClearSubmitting} onClick={() => setMessageClearOpen(false)} className={MODAL_CANCEL_BUTTON_CLASS}>取消</button><button type="button" disabled={messageClearSubmitting || (messageClearMode === "range" && (!messageClearFrom || !messageClearTo))} onClick={() => void clearMessageConversation()} className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-red-600 px-4 text-sm font-medium text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-40">{messageClearSubmitting ? <FadeArc aria-hidden="true" className="h-4 w-4" /> : <Trash2 className="h-4 w-4" />}确认销毁</button></div>}
+        footer={<div className="flex items-center justify-end gap-2"><button type="button" disabled={messageClearSubmitting} onClick={() => setMessageClearOpen(false)} className={MODAL_CANCEL_BUTTON_CLASS}>{tx("取消")}</button><button type="button" disabled={messageClearSubmitting || (messageClearMode === "range" && (!messageClearFrom || !messageClearTo))} onClick={() => void clearMessageConversation()} className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-red-600 px-4 text-sm font-medium text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-40">{messageClearSubmitting ? <FadeArc aria-hidden="true" className="h-4 w-4" /> : <Trash2 className="h-4 w-4" />}{tx("确认销毁")}</button></div>}
       >
         <div className="space-y-4">
-          <div className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 dark:border-gray-800 dark:bg-gray-900/60"><div className="text-xs text-gray-400">当前会话</div><div className="mt-1 truncate text-sm font-medium text-gray-800 dark:text-gray-100">{selectedMessagePeerId === "system" ? "系统消息" : selectedMessagePeerId === "group" ? meInfo?.team.name || "团队群聊" : messageMembers.find((member) => member.userId === selectedMessagePeerId)?.displayName || "单独聊天"}</div></div>
+          <div className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 dark:border-gray-800 dark:bg-gray-900/60"><div className="text-xs text-gray-400">{tx("当前会话")}</div><div className="mt-1 truncate text-sm font-medium text-gray-800 dark:text-gray-100">{selectedMessagePeerId === "system" ? tx("系统消息") : selectedMessagePeerId === "group" ? meInfo?.team.name || tx("团队群聊") : messageMembers.find((member) => member.userId === selectedMessagePeerId)?.displayName || tx("单独聊天")}</div></div>
           <div className="grid grid-cols-2 gap-2">
-            <button type="button" onClick={() => setMessageClearMode("range")} className={`rounded-xl border px-3 py-3 text-left transition-colors ${messageClearMode === "range" ? "border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-950/30 dark:text-blue-200" : "border-gray-200 hover:border-blue-300 dark:border-gray-700"}`}><span className="block text-sm font-medium">按日期范围销毁</span><span className="mt-1 block text-[11px] text-gray-400">仅销毁所选日期内的记录</span></button>
-            <button type="button" onClick={() => setMessageClearMode("all")} className={`rounded-xl border px-3 py-3 text-left transition-colors ${messageClearMode === "all" ? "border-red-400 bg-red-50 text-red-700 dark:bg-red-950/25 dark:text-red-200" : "border-gray-200 hover:border-red-300 dark:border-gray-700"}`}><span className="block text-sm font-medium">全部销毁</span><span className="mt-1 block text-[11px] text-gray-400">销毁当前会话全部记录</span></button>
+            <button type="button" onClick={() => setMessageClearMode("range")} className={`rounded-xl border px-3 py-3 text-left transition-colors ${messageClearMode === "range" ? "border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-950/30 dark:text-blue-200" : "border-gray-200 hover:border-blue-300 dark:border-gray-700"}`}><span className="block text-sm font-medium">{tx("按日期范围销毁")}</span><span className="mt-1 block text-[11px] text-gray-400">{tx("仅销毁所选日期内的记录")}</span></button>
+            <button type="button" onClick={() => setMessageClearMode("all")} className={`rounded-xl border px-3 py-3 text-left transition-colors ${messageClearMode === "all" ? "border-red-400 bg-red-50 text-red-700 dark:bg-red-950/25 dark:text-red-200" : "border-gray-200 hover:border-red-300 dark:border-gray-700"}`}><span className="block text-sm font-medium">{tx("全部销毁")}</span><span className="mt-1 block text-[11px] text-gray-400">{tx("销毁当前会话全部记录")}</span></button>
           </div>
-          {messageClearMode === "range" ? <div className="grid grid-cols-1 gap-3 rounded-xl border border-blue-100 bg-blue-50/50 p-3 sm:grid-cols-2 dark:border-blue-950/70 dark:bg-blue-950/15"><label className="text-xs text-gray-500 dark:text-gray-400">开始日期<input type="date" value={messageClearFrom} max={messageClearTo || undefined} onChange={(event) => setMessageClearFrom(event.target.value)} className="mt-1.5 h-9 w-full rounded-lg border border-gray-200 bg-white px-2.5 text-sm text-gray-700 outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200" /></label><label className="text-xs text-gray-500 dark:text-gray-400">结束日期<input type="date" value={messageClearTo} min={messageClearFrom || undefined} onChange={(event) => setMessageClearTo(event.target.value)} className="mt-1.5 h-9 w-full rounded-lg border border-gray-200 bg-white px-2.5 text-sm text-gray-700 outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200" /></label></div> : null}
-          <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-xs leading-5 text-red-700 dark:border-red-900/70 dark:bg-red-950/25 dark:text-red-300"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><span>{selectedMessagePeerId === "group" ? "将从数据库销毁您收到的群消息以及您发送的消息副本，销毁后不可恢复。" : selectedMessagePeerId === "system" ? "将从数据库销毁当前账号的系统消息，销毁后不可恢复。" : "单聊记录由双方共享；从数据库销毁后，双方均无法恢复这些记录。"}</span></div>
+          {messageClearMode === "range" ? <div className="grid grid-cols-1 gap-3 rounded-xl border border-blue-100 bg-blue-50/50 p-3 sm:grid-cols-2 dark:border-blue-950/70 dark:bg-blue-950/15"><label className="text-xs text-gray-500 dark:text-gray-400">{tx("开始日期")}<input type="date" value={messageClearFrom} max={messageClearTo || undefined} onChange={(event) => setMessageClearFrom(event.target.value)} className="mt-1.5 h-9 w-full rounded-lg border border-gray-200 bg-white px-2.5 text-sm text-gray-700 outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200" /></label><label className="text-xs text-gray-500 dark:text-gray-400">{tx("结束日期")}<input type="date" value={messageClearTo} min={messageClearFrom || undefined} onChange={(event) => setMessageClearTo(event.target.value)} className="mt-1.5 h-9 w-full rounded-lg border border-gray-200 bg-white px-2.5 text-sm text-gray-700 outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200" /></label></div> : null}
+          <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-xs leading-5 text-red-700 dark:border-red-900/70 dark:bg-red-950/25 dark:text-red-300"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><span>{selectedMessagePeerId === "group" ? tx("将从数据库销毁您收到的群消息以及您发送的消息副本，销毁后不可恢复。") : selectedMessagePeerId === "system" ? tx("将从数据库销毁当前账号的系统消息，销毁后不可恢复。") : tx("单聊记录由双方共享；从数据库销毁后，双方均无法恢复这些记录。")}</span></div>
         </div>
       </Modal>
 
       <Modal
         open={Boolean(messageForwardTarget)}
-        title="转发消息"
+        title={tx("转发消息")}
         showHeaderClose
         panelClassName="max-w-[94vw] sm:max-w-md"
         contentClassName="p-3"
@@ -15732,19 +15740,19 @@ export default function R2Admin() {
       >
         {messageForwardTarget ? <div className="space-y-3">
           <div className="max-h-24 overflow-y-auto whitespace-pre-wrap break-words rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-justify text-xs leading-[1.125rem] text-gray-600 [text-justify:inter-character] dark:border-gray-800 dark:bg-gray-950/50 dark:text-gray-300">{parseMessageQuote(messageForwardTarget.body).body}</div>
-          <div className="text-xs font-medium text-gray-500 dark:text-gray-400">选择转发到</div>
+          <div className="text-xs font-medium text-gray-500 dark:text-gray-400">{tx("选择转发到")}</div>
           <div className="max-h-[52vh] divide-y divide-gray-100 overflow-y-auto rounded-xl border border-gray-200 dark:divide-gray-800 dark:border-gray-800">
-            <button type="button" disabled={messageForwardSending} onClick={() => void forwardTextMessage("group")} className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-indigo-50 disabled:opacity-50 dark:hover:bg-indigo-950/25"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-white"><UsersRound className="h-4 w-4" /></span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium text-gray-900 dark:text-gray-100">{meInfo?.team.name || "团队群聊"}</span><span className="block text-[11px] text-gray-400">{messageMembers.length} 位团队成员</span></span>{messageForwardSending ? <FadeArc aria-hidden="true" className="h-4 w-4 text-gray-400" /> : <ChevronRight className="h-4 w-4 text-gray-300" />}</button>
-            {messageMembers.filter((member) => member.userId !== meInfo?.profile.userId).map((member) => <button key={member.userId} type="button" disabled={messageForwardSending} onClick={() => void forwardTextMessage(member.userId)} className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-blue-50 disabled:opacity-50 dark:hover:bg-blue-950/25"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-sm font-medium text-white">{Array.from(member.displayName || "员")[0]?.toUpperCase()}</span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium text-gray-900 dark:text-gray-100">{member.displayName || "未命名成员"}</span><span className="block truncate text-[11px] text-gray-400">{member.email || getRoleLabel(member.role)}</span></span><ChevronRight className="h-4 w-4 text-gray-300" /></button>)}
+            <button type="button" disabled={messageForwardSending} onClick={() => void forwardTextMessage("group")} className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-indigo-50 disabled:opacity-50 dark:hover:bg-indigo-950/25"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-white"><UsersRound className="h-4 w-4" /></span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium text-gray-900 dark:text-gray-100">{meInfo?.team.name || tx("团队群聊")}</span><span className="block text-[11px] text-gray-400">{tx("{count} 位团队成员", { count: messageMembers.length })}</span></span>{messageForwardSending ? <FadeArc aria-hidden="true" className="h-4 w-4 text-gray-400" /> : <ChevronRight className="h-4 w-4 text-gray-300" />}</button>
+            {messageMembers.filter((member) => member.userId !== meInfo?.profile.userId).map((member) => <button key={member.userId} type="button" disabled={messageForwardSending} onClick={() => void forwardTextMessage(member.userId)} className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-blue-50 disabled:opacity-50 dark:hover:bg-blue-950/25"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-sm font-medium text-white">{Array.from(member.displayName || tx("员"))[0]?.toUpperCase()}</span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium text-gray-900 dark:text-gray-100">{member.displayName || tx("未命名成员")}</span><span className="block truncate text-[11px] text-gray-400">{member.email || tx(getRoleLabel(member.role))}</span></span><ChevronRight className="h-4 w-4 text-gray-300" /></button>)}
           </div>
         </div> : null}
       </Modal>
 
       <Modal
         open={messageFilePickerOpen}
-        title="从全部文件选择"
+        title={tx("从全部文件选择")}
         loading={messageFilePickerLoading}
-        loadingLabel="正在读取文件列表…"
+        loadingLabel={tx("正在读取文件列表…")}
         containerClassName="!p-1 sm:!p-4"
         panelClassName="h-[calc(100dvh-0.5rem)] max-h-[calc(100dvh-0.5rem)] max-w-none rounded-md sm:h-[680px] sm:max-h-[calc(100dvh-2rem)] sm:max-w-2xl sm:rounded-lg"
         contentClassName="flex min-h-0 flex-col overflow-hidden p-0"
@@ -15752,10 +15760,10 @@ export default function R2Admin() {
         onClose={() => { if (!messageSending) setMessageFilePickerOpen(false); }}
         footer={
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-            <span className="text-[11px] leading-4 text-gray-500 dark:text-gray-400 sm:text-xs">已选择 {Object.keys(messageFilePickerSelected).length} 项，文件和文件夹合计最多 20 项</span>
+            <span className="text-[11px] leading-4 text-gray-500 dark:text-gray-400 sm:text-xs">{tx("已选择 {count} 项，文件和文件夹合计最多 {max} 项", { count: Object.keys(messageFilePickerSelected).length, max: 20 })}</span>
             <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
-              <button type="button" onClick={() => setMessageFilePickerOpen(false)} disabled={messageSending} className={MODAL_CANCEL_BUTTON_CLASS}>取消</button>
-              <button type="button" onClick={() => void sendMessage(Object.values(messageFilePickerSelected))} disabled={Object.keys(messageFilePickerSelected).length === 0 || messageSending} className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40"><SendHorizontal className="h-4 w-4" />发送所选</button>
+              <button type="button" onClick={() => setMessageFilePickerOpen(false)} disabled={messageSending} className={MODAL_CANCEL_BUTTON_CLASS}>{tx("取消")}</button>
+              <button type="button" onClick={() => void sendMessage(Object.values(messageFilePickerSelected))} disabled={Object.keys(messageFilePickerSelected).length === 0 || messageSending} className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40"><SendHorizontal className="h-4 w-4" />{tx("发送所选")}</button>
             </div>
           </div>
         }
@@ -15763,18 +15771,18 @@ export default function R2Admin() {
         <div className="flex h-full min-h-0 flex-col">
           <div className="shrink-0 border-b border-gray-100 dark:border-gray-800">
             <div className="px-3 pt-3 sm:px-4">
-              <div className="relative"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" /><input value={messageFilePickerSearch} onChange={(event) => setMessageFilePickerSearch(event.target.value)} placeholder="搜索当前目录中的文件或文件夹" className="h-10 w-full rounded-xl border border-gray-200 bg-white pl-9 pr-3 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-100" /></div>
+              <div className="relative"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" /><input value={messageFilePickerSearch} onChange={(event) => setMessageFilePickerSearch(event.target.value)} placeholder={tx("搜索当前目录中的文件或文件夹")} className="h-10 w-full rounded-xl border border-gray-200 bg-white pl-9 pr-3 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-100" /></div>
             </div>
-            <nav aria-label="当前文件路径" className="mt-2 flex min-h-9 items-center gap-1 overflow-x-auto whitespace-nowrap bg-gray-50/80 px-3 py-1.5 text-xs text-gray-500 dark:bg-gray-900/60 dark:text-gray-400 sm:px-4">
-              <button type="button" onClick={() => void loadMessageFilePicker([], messageFilePickerBucketId)} className="shrink-0 font-medium text-blue-600 active:text-blue-700 dark:text-blue-300 sm:rounded-md sm:px-1 sm:py-0.5 sm:hover:bg-blue-50 dark:sm:hover:bg-blue-950/30">全部文件</button>
+            <nav aria-label={tx("当前文件路径")} className="mt-2 flex min-h-9 items-center gap-1 overflow-x-auto whitespace-nowrap bg-gray-50/80 px-3 py-1.5 text-xs text-gray-500 dark:bg-gray-900/60 dark:text-gray-400 sm:px-4">
+              <button type="button" onClick={() => void loadMessageFilePicker([], messageFilePickerBucketId)} className="shrink-0 font-medium text-blue-600 active:text-blue-700 dark:text-blue-300 sm:rounded-md sm:px-1 sm:py-0.5 sm:hover:bg-blue-50 dark:sm:hover:bg-blue-950/30">{tx("全部文件")}</button>
               {messageFilePickerPath.map((segment, index) => <React.Fragment key={`${segment}-${index}`}><ChevronRight className="h-3.5 w-3.5 shrink-0 text-gray-300 dark:text-gray-600" /><button type="button" onClick={() => void loadMessageFilePicker(messageFilePickerPath.slice(0, index + 1), messageFilePickerBucketId)} className="max-w-36 shrink-0 truncate text-left text-gray-600 active:text-blue-600 dark:text-gray-300 dark:active:text-blue-300 sm:rounded-md sm:px-1 sm:py-0.5 sm:hover:bg-gray-100 dark:sm:hover:bg-gray-800">{segment}</button></React.Fragment>)}
             </nav>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto px-1.5 py-1 sm:p-2">
-            {messageFilePickerLoading ? <div className="flex min-h-72 items-center justify-center text-sm text-gray-400"><RefreshCw className="mr-2 h-4 w-4 animate-spin" />正在读取全部文件...</div> : (() => {
+            {messageFilePickerLoading ? <div className="flex min-h-72 items-center justify-center text-sm text-gray-400"><RefreshCw className="mr-2 h-4 w-4 animate-spin" />{tx("正在读取全部文件...")}</div> : (() => {
               const term = messageFilePickerSearch.trim().toLowerCase();
               const visibleItems = messageFilePickerItems.filter((item) => !term || item.name.toLowerCase().includes(term));
-              if (visibleItems.length === 0) return <div className="flex min-h-72 flex-col items-center justify-center text-sm text-gray-400"><FileIcon className="mb-3 h-9 w-9" />当前目录暂无匹配文件</div>;
+              if (visibleItems.length === 0) return <div className="flex min-h-72 flex-col items-center justify-center text-sm text-gray-400"><FileIcon className="mb-3 h-9 w-9" />{tx("当前目录暂无匹配文件")}</div>;
               return <div className="divide-y divide-gray-100 dark:divide-gray-800">{visibleItems.map((item) => {
                 const selected = Boolean(messageFilePickerSelected[item.key]);
                 return <div key={item.key} className={`flex min-h-14 items-center transition-colors ${selected ? "bg-blue-50 dark:bg-blue-950/25" : "active:bg-gray-50 dark:active:bg-gray-800/50 sm:hover:bg-gray-50 dark:sm:hover:bg-gray-800/50"}`}>
@@ -15782,12 +15790,12 @@ export default function R2Admin() {
                     <FileSelectionCheckbox
                       checked={selected}
                       onChange={() => toggleMessageFilePickerItem(item)}
-                      label={`${selected ? "取消选择" : "选择"}${item.type === "folder" ? "文件夹" : "文件"}：${item.name}`}
+                      label={tx(selected ? "取消选择{type}：{name}" : "选择{type}：{name}", { type: tx(item.type === "folder" ? "文件夹" : "文件"), name: item.name })}
                     />
                   </span>
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center">{getIcon(item.type, item.name)}</span>
                   <button type="button" onClick={() => item.type === "folder" ? void loadMessageFilePicker([...messageFilePickerPath, item.name], messageFilePickerBucketId) : toggleMessageFilePickerItem(item)} className="flex min-w-0 flex-1 items-center self-stretch px-2 text-left">
-                    <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium leading-5 text-gray-800 dark:text-gray-100">{item.name}</span><span className="block truncate text-[11px] font-normal leading-4 text-gray-400">{item.type === "folder" ? "文件夹 · 可勾选发送，点击名称进入" : `${formatSize(item.size)}${item.lastModified ? ` · ${formatDateYmd(item.lastModified)}` : ""}`}</span></span>
+                    <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium leading-5 text-gray-800 dark:text-gray-100">{item.name}</span><span className="block truncate text-[11px] font-normal leading-4 text-gray-400">{item.type === "folder" ? tx("文件夹 · 可勾选发送，点击名称进入") : `${formatSize(item.size)}${item.lastModified ? ` · ${formatDateYmd(item.lastModified)}` : ""}`}</span></span>
                     {item.type === "folder" ? <ChevronRight className="ml-2 h-4 w-4 shrink-0 text-gray-300 dark:text-gray-600" /> : null}
                   </button>
                 </div>;
@@ -15799,7 +15807,7 @@ export default function R2Admin() {
 
       <Modal
         open={messageGroupMembersOpen}
-        title={`团队成员（${messageMembers.length}）`}
+        title={tx("团队成员（{count}）", { count: messageMembers.length })}
         showHeaderClose
         panelClassName="max-w-[94vw] sm:max-w-lg"
         contentClassName="p-2"
@@ -15810,11 +15818,11 @@ export default function R2Admin() {
             const online = isMessageMemberOnline(member);
             return <button key={member.userId} type="button" onClick={() => { setMessageGroupMembersOpen(false); setMessageMemberDetail(member); }} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-gray-50 dark:hover:bg-gray-900">
               <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-sm font-normal text-white">
-                {Array.from(member.displayName || "员")[0]?.toUpperCase()}
+                {Array.from(member.displayName || tx("员"))[0]?.toUpperCase()}
                 <span className={`absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-white dark:border-slate-950 ${online ? "bg-blue-500" : "bg-gray-300 dark:bg-gray-600"}`} />
               </span>
-              <span className="min-w-0 flex-1"><span className="flex items-center gap-2"><span className="truncate text-sm font-normal text-gray-900 dark:text-gray-100">{member.displayName || "未命名成员"}</span><span className="shrink-0 rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-normal leading-none text-blue-600 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300">{getRoleLabel(member.role)}</span></span><span className="mt-0.5 block truncate text-[11px] font-normal leading-4 text-gray-400">{member.email || "暂无邮箱信息"}</span><span className={`mt-0.5 block truncate text-[10px] font-normal sm:hidden ${online ? "text-blue-600 dark:text-blue-300" : "text-gray-400"}`}>{online ? "当前在线" : `最近登录：${formatStandardDateTimeMinute(member.lastSignInAt)}`}</span></span>
-              <span className={`hidden shrink-0 text-[11px] font-normal sm:block ${online ? "text-blue-600 dark:text-blue-300" : "text-gray-400"}`}>{online ? "当前在线" : formatStandardDateTimeMinute(member.lastSignInAt)}</span>
+              <span className="min-w-0 flex-1"><span className="flex items-center gap-2"><span className="truncate text-sm font-normal text-gray-900 dark:text-gray-100">{member.displayName || tx("未命名成员")}</span><span className="shrink-0 rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-normal leading-none text-blue-600 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300">{tx(getRoleLabel(member.role))}</span></span><span className="mt-0.5 block truncate text-[11px] font-normal leading-4 text-gray-400">{member.email || tx("暂无邮箱信息")}</span><span className={`mt-0.5 block truncate text-[10px] font-normal sm:hidden ${online ? "text-blue-600 dark:text-blue-300" : "text-gray-400"}`}>{online ? tx("当前在线") : tx("最近登录：{status}", { status: formatStandardDateTimeMinute(member.lastSignInAt) })}</span></span>
+              <span className={`hidden shrink-0 text-[11px] font-normal sm:block ${online ? "text-blue-600 dark:text-blue-300" : "text-gray-400"}`}>{online ? tx("当前在线") : formatStandardDateTimeMinute(member.lastSignInAt)}</span>
             </button>;
           })}
         </div>
@@ -15822,23 +15830,23 @@ export default function R2Admin() {
 
       <Modal
         open={Boolean(messageMemberDetail)}
-        title="成员信息"
+        title={tx("成员信息")}
         showHeaderClose
         panelClassName="max-w-[94vw] sm:max-w-md"
         onClose={() => setMessageMemberDetail(null)}
       >
         {messageMemberDetail ? <div className="space-y-4">
           <div className="flex items-center gap-3 rounded-2xl border border-blue-100 bg-blue-50/70 p-4 dark:border-blue-900 dark:bg-blue-950/25">
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-base font-semibold text-white">{Array.from(messageMemberDetail.displayName || "员")[0]?.toUpperCase()}</span>
-            <div className="min-w-0 flex-1"><div className="truncate text-base font-semibold text-gray-900 dark:text-gray-100">{messageMemberDetail.displayName}</div><div className="mt-1 truncate text-xs text-gray-500 dark:text-gray-400">{messageMemberDetail.email || "暂无邮箱信息"}</div></div>
-            <span className="shrink-0 rounded-full border border-blue-200 bg-white px-2 py-1 text-xs text-blue-700 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-200">{getRoleLabel(messageMemberDetail.role)}</span>
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-base font-semibold text-white">{Array.from(messageMemberDetail.displayName || tx("员"))[0]?.toUpperCase()}</span>
+            <div className="min-w-0 flex-1"><div className="truncate text-base font-semibold text-gray-900 dark:text-gray-100">{messageMemberDetail.displayName}</div><div className="mt-1 truncate text-xs text-gray-500 dark:text-gray-400">{messageMemberDetail.email || tx("暂无邮箱信息")}</div></div>
+            <span className="shrink-0 rounded-full border border-blue-200 bg-white px-2 py-1 text-xs text-blue-700 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-200">{tx(getRoleLabel(messageMemberDetail.role))}</span>
           </div>
           <div className="divide-y divide-gray-100 rounded-2xl border border-gray-200 bg-white px-4 dark:divide-gray-800 dark:border-gray-800 dark:bg-gray-900">
-            <PropertyRow label="姓名" value={messageMemberDetail.displayName || "未命名成员"} />
-            <PropertyRow label="邮箱" value={messageMemberDetail.email || <PropertyUnavailable>暂无记录</PropertyUnavailable>} />
-            <PropertyRow label="注册时间" value={messageMemberDetail.registeredAt ? formatStandardDateTimeMinute(messageMemberDetail.registeredAt) : <PropertyUnavailable>暂无记录</PropertyUnavailable>} />
-            <PropertyRow label="加入团队" value={messageMemberDetail.joinedAt ? formatStandardDateTimeMinute(messageMemberDetail.joinedAt) : <PropertyUnavailable>暂无记录</PropertyUnavailable>} />
-            <PropertyRow label="最近登录" value={isMessageMemberOnline(messageMemberDetail) ? <span className="font-normal text-blue-600 dark:text-blue-300">当前在线</span> : messageMemberDetail.lastSignInAt ? formatStandardDateTimeMinute(messageMemberDetail.lastSignInAt) : <PropertyUnavailable>暂无记录</PropertyUnavailable>} />
+            <PropertyRow label={tx("姓名")} value={messageMemberDetail.displayName || tx("未命名成员")} />
+            <PropertyRow label={tx("邮箱")} value={messageMemberDetail.email || <PropertyUnavailable>{tx("暂无记录")}</PropertyUnavailable>} />
+            <PropertyRow label={tx("注册时间")} value={messageMemberDetail.registeredAt ? formatStandardDateTimeMinute(messageMemberDetail.registeredAt) : <PropertyUnavailable>{tx("暂无记录")}</PropertyUnavailable>} />
+            <PropertyRow label={tx("加入团队")} value={messageMemberDetail.joinedAt ? formatStandardDateTimeMinute(messageMemberDetail.joinedAt) : <PropertyUnavailable>{tx("暂无记录")}</PropertyUnavailable>} />
+            <PropertyRow label={tx("最近登录")} value={isMessageMemberOnline(messageMemberDetail) ? <span className="font-normal text-blue-600 dark:text-blue-300">{tx("当前在线")}</span> : messageMemberDetail.lastSignInAt ? formatStandardDateTimeMinute(messageMemberDetail.lastSignInAt) : <PropertyUnavailable>{tx("暂无记录")}</PropertyUnavailable>} />
           </div>
         </div> : null}
       </Modal>
@@ -15891,7 +15899,7 @@ export default function R2Admin() {
 
       <Modal
         open={Boolean(confirmDialog)}
-        title={confirmDialog?.title ?? "确认操作"}
+        title={tx(confirmDialog?.title ?? "确认操作")}
         zIndex={400}
         onClose={() => resolveConfirmDialog(false)}
         contentClassName={confirmDialog?.description ? "r2-modal-confirm-content" : undefined}
@@ -15902,7 +15910,7 @@ export default function R2Admin() {
               onClick={() => resolveConfirmDialog(false)}
               className={MODAL_CANCEL_BUTTON_CLASS}
             >
-              {confirmDialog?.cancelLabel ?? "取消"}
+              {tx(confirmDialog?.cancelLabel ?? "取消")}
             </button>
             <button
               type="button"
@@ -15913,14 +15921,14 @@ export default function R2Admin() {
                   : "bg-blue-600 hover:bg-blue-700"
               }`}
             >
-              {confirmDialog?.confirmLabel ?? "确定"}
+              {tx(confirmDialog?.confirmLabel ?? "确定")}
             </button>
           </div>
         }
       >
         {confirmDialog?.description ? (
           <div className="text-sm leading-relaxed text-gray-700 dark:text-gray-200">
-            {confirmDialog.description}
+            {typeof confirmDialog.description === "string" ? tx(confirmDialog.description) : confirmDialog.description}
           </div>
         ) : null}
       </Modal>
@@ -17443,10 +17451,10 @@ export default function R2Admin() {
                 <div inert={teamMemberSearchOpen} className={`grid h-8 gap-1.5 transition-opacity duration-200 ${hasPermission("team.member.manage") ? "grid-cols-[32px_repeat(3,minmax(0,1fr))]" : "grid-cols-[32px_minmax(0,1fr)]"} ${teamMemberSearchOpen ? "pointer-events-none opacity-0" : "opacity-100"}`}>
                   <button ref={teamMemberSearchButtonRef} type="button" onClick={() => setTeamMemberSearchOpen(true)} aria-label={tx("搜索成员")} title={tx("搜索成员")} aria-expanded={teamMemberSearchOpen} aria-controls="team-member-search-input" className="inline-flex h-8 items-center justify-center rounded-md border border-gray-200 bg-white text-gray-600 transition-colors hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800"><Search className="h-3.5 w-3.5" /></button>
                   {hasPermission("team.member.manage") ? <>
-                    <button type="button" onClick={() => { setNewMemberPasswordVisible(false); setMemberImportMode("single"); setTeamMemberCreateOpen(true); }} aria-pressed={teamMemberCreateOpen && memberImportMode === "single"} className={`inline-flex h-8 items-center justify-center gap-1 rounded-md border px-1 text-[11px] font-medium transition-colors ${teamMemberCreateOpen && memberImportMode === "single" ? "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300" : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800"}`}><UserPlus className="h-3.5 w-3.5 shrink-0" />{tx("新增成员")}</button>
-                    <button type="button" onClick={() => { setMemberImportMode("batch"); setTeamMemberCreateOpen(true); }} aria-pressed={teamMemberCreateOpen && memberImportMode === "batch"} className={`inline-flex h-8 items-center justify-center gap-1 rounded-md border px-1 text-[11px] font-medium transition-colors ${teamMemberCreateOpen && memberImportMode === "batch" ? "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300" : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800"}`}><FileSpreadsheet className="h-3.5 w-3.5 shrink-0" />{tx("导入成员")}</button>
+                    <button type="button" onClick={() => { setNewMemberPasswordVisible(false); setMemberImportMode("single"); setTeamMemberCreateOpen(true); }} aria-pressed={teamMemberCreateOpen && memberImportMode === "single"} className={`inline-flex min-w-0 h-8 items-center justify-center gap-1 rounded-md border px-1 text-[11px] font-medium transition-colors ${teamMemberCreateOpen && memberImportMode === "single" ? "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300" : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800"}`}><UserPlus className="h-3.5 w-3.5 shrink-0" /><HoverMarqueeText className="min-w-0 flex-1 text-center">{tx("新增成员")}</HoverMarqueeText></button>
+                    <button type="button" onClick={() => { setMemberImportMode("batch"); setTeamMemberCreateOpen(true); }} aria-pressed={teamMemberCreateOpen && memberImportMode === "batch"} className={`inline-flex min-w-0 h-8 items-center justify-center gap-1 rounded-md border px-1 text-[11px] font-medium transition-colors ${teamMemberCreateOpen && memberImportMode === "batch" ? "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300" : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800"}`}><FileSpreadsheet className="h-3.5 w-3.5 shrink-0" /><HoverMarqueeText className="min-w-0 flex-1 text-center">{tx("导入成员")}</HoverMarqueeText></button>
                   </> : null}
-                  <button type="button" onClick={() => void exportTeamMembers()} disabled={memberExporting || teamMembersLoadingVisual || !teamMembers.length} aria-busy={memberExporting} className={`inline-flex h-8 items-center justify-center gap-1 rounded-md border px-1 text-[11px] font-medium transition-colors disabled:cursor-not-allowed ${memberExporting ? "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300" : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50 disabled:opacity-40 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800"}`}><Download className={`h-3.5 w-3.5 shrink-0 ${memberExporting ? "animate-pulse" : ""}`} />{tx("导出成员")}</button>
+                  <button type="button" onClick={() => void exportTeamMembers()} disabled={memberExporting || teamMembersLoadingVisual || !teamMembers.length} aria-busy={memberExporting} className={`inline-flex min-w-0 h-8 items-center justify-center gap-1 rounded-md border px-1 text-[11px] font-medium transition-colors disabled:cursor-not-allowed ${memberExporting ? "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300" : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50 disabled:opacity-40 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800"}`}><Download className={`h-3.5 w-3.5 shrink-0 ${memberExporting ? "animate-pulse" : ""}`} /><HoverMarqueeText className="min-w-0 flex-1 text-center">{tx("导出成员")}</HoverMarqueeText></button>
                 </div>
                   <div inert={!teamMemberSearchOpen} aria-hidden={!teamMemberSearchOpen} className={`absolute inset-0 origin-left transition-[opacity,scale] duration-200 ease-out motion-reduce:transition-none ${teamMemberSearchOpen ? "scale-x-100 opacity-100" : "pointer-events-none scale-x-95 opacity-0"}`}>
                     <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
@@ -17601,8 +17609,8 @@ export default function R2Admin() {
                     <div className="min-h-[106px] border-b border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
                       <div className="flex items-center gap-3">
                         <div className="flex h-10 w-10 shrink-0 self-center items-center justify-center rounded-xl bg-blue-600 text-lg font-semibold text-white shadow-sm shadow-blue-600/20">{Array.from(member.displayName || member.email || "员")[0]}</div>
-                        <div className="flex min-w-0 flex-1 flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
-                          <div className="min-w-0 flex-1">
+                        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-3">
+                          <div className="min-w-[min(100%,16rem)] flex-[1_1_16rem]">
                             <div className="flex h-7 min-w-0 items-center gap-2">
                               {memberDisplayNameEditId === member.id ? (
                                 <div className="h-7 min-w-[14rem]">
@@ -17610,7 +17618,7 @@ export default function R2Admin() {
                                 </div>
                               ) : (
                                 <>
-                                  <div className="text-base font-semibold leading-5 text-gray-800 break-words dark:text-gray-100">
+                                  <div className="min-w-0 truncate text-base font-semibold leading-5 text-gray-800 dark:text-gray-100" title={member.displayName || tx("未命名成员")}>
                                     {member.displayName || tx("未命名成员")}
                                   </div>
                                   {hasPermission("team.member.manage") && !isProtectedSuperAdmin ? (
@@ -17632,9 +17640,9 @@ export default function R2Admin() {
                                 </span>
                               ) : null}
                             </div>
-                            <div className="text-xs leading-4 text-gray-500 break-all dark:text-gray-400">{member.email || member.userId}</div>
+                            <div className="truncate text-xs leading-4 text-gray-500 dark:text-gray-400" title={member.email || member.userId}>{member.email || member.userId}</div>
                           </div>
-                          <div className="flex max-w-full flex-wrap items-center gap-2 xl:shrink-0 xl:flex-nowrap xl:justify-end">
+                          <div className="flex max-w-full flex-[0_1_auto] flex-wrap items-center gap-2 [&>button]:whitespace-nowrap">
                             {isProtectedSuperAdmin ? (
                               <div className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-700 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
                                 <Crown className="h-3.5 w-3.5" />
@@ -18991,6 +18999,7 @@ export default function R2Admin() {
           </>
       ) : null}
 	      {ToastView}
+      {!authRequired && auth?.userId && meInfo?.profile.userId === auth.userId ? <LoginAnnouncements key={`${auth.userId}:${meInfo.team.id}`} userId={auth.userId} teamId={meInfo.team.id} fetcher={fetchWithAuth} /> : null}
 
       {process.env.NODE_ENV === "development" ? (
         <details className="group fixed bottom-20 right-3 z-[9998] sm:bottom-4 sm:right-4" aria-label="界面效果临时测试">

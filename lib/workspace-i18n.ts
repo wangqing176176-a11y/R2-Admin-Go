@@ -1,5 +1,6 @@
 import { WORKSPACE_PREVIEW_BY_LOCALE, WORKSPACE_PREVIEW_EN } from "./workspace-preview-i18n";
 import { WORKSPACE_INTERACTION_TEXT } from "./workspace-interaction-i18n";
+import { WORKSPACE_NOTICE_TEXT } from "./workspace-notice-i18n";
 
 export type WorkspaceLocale = "zh-CN" | "zh-TW" | "en" | "ja" | "de" | "ru";
 
@@ -60,7 +61,7 @@ const TEXT_BY_LOCALE: Record<WorkspaceLocale, WorkspaceTextMap> = {
 };
 
 export function translateWorkspaceText(locale: WorkspaceLocale, source: string, values?: Record<string, string | number>): string {
-  const localeText = TEXT_BY_LOCALE[locale][source];
+  const localeText = locale === "zh-CN" ? undefined : WORKSPACE_NOTICE_TEXT[locale][source] ?? TEXT_BY_LOCALE[locale][source];
   let message = locale === "zh-CN" ? source : localeText ?? EN[source] ?? source;
   for (const [name, value] of Object.entries(values ?? {})) {
     message = message.replaceAll(`{${name}}`, String(value));

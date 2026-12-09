@@ -34,6 +34,7 @@ function loader(mocks = {}) {
 const load = loader();
 const { translateWorkspaceText } = load("lib/workspace-i18n.ts");
 const { WORKSPACE_INTERACTION_TEXT } = load("lib/workspace-interaction-i18n.ts");
+const { WORKSPACE_NOTICE_TEXT } = load("lib/workspace-notice-i18n.ts");
 const tx = (source, values) => translateWorkspaceText("en", source, values);
 const textOf = (node) => typeof node === "string" || typeof node === "number" ? String(node)
   : React.Children.toArray(node?.props?.children).map(textOf).join(" ");
@@ -88,6 +89,62 @@ test("toolbar hover titles translate their conditional states and preserve folde
   }
   assert.equal(evaluate("为所选文件或文件夹创建分享链接", "zh-CN"), "为所选文件或文件夹创建分享链接");
   assert.equal(evaluate("管理文件夹「{name}」的访问保护", "zh-CN"), "管理文件夹「项目文件」的访问保护");
+});
+
+test("product notices and handled errors have complete translations and matching parameters", () => {
+  const placeholders = (text) => [...text.matchAll(/\{([^}]+)\}/g)].map((match) => match[1]).sort();
+  const keys = Object.keys(WORKSPACE_NOTICE_TEXT.en);
+  for (const [locale, dictionary] of Object.entries(WORKSPACE_NOTICE_TEXT)) {
+    assert.deepEqual(Object.keys(dictionary), keys);
+    for (const source of keys) {
+      assert.ok(dictionary[source]);
+      assert.deepEqual(placeholders(dictionary[source]), placeholders(source), `${locale}: ${source}`);
+    }
+  }
+  const files = ["app/page.tsx", "lib/error-zh.ts", ...fs.readdirSync(path.resolve(__dirname, "../components")).filter((file) => file.endsWith(".tsx")).map((file) => `components/${file}`)];
+  const notices = new Set();
+  for (const file of files) {
+    const source = fs.readFileSync(path.resolve(__dirname, "..", file), "utf8");
+    const parsed = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    function literals(node) {
+      if (ts.isStringLiteralLike(node) && /[\u3400-\u9fff]/.test(node.text)) notices.add(node.text);
+      ts.forEachChild(node, literals);
+    }
+    function visit(node) {
+      if (ts.isCallExpression(node) && ["setToast", "toChineseErrorMessage", "onNotify"].includes(node.expression.getText(parsed))) literals(node);
+      ts.forEachChild(node, visit);
+    }
+    if (file === "lib/error-zh.ts") literals(parsed); else visit(parsed);
+  }
+  for (const source of notices) assert.notEqual(tx(source), source, `Untranslated notice: ${source}`);
+  for (const locale of ["en", "zh-TW", "ja", "de", "ru"]) {
+    for (const source of ["协作成员", "加入团队", "最近登录", "原始路径", "释放以上传到当前目录", "文件会加入现有上传队列"]) assert.ok(Object.hasOwn(WORKSPACE_NOTICE_TEXT[locale], source));
+    const name = "项目资料.zip";
+    assert.ok(translateWorkspaceText(locale, "已定位到：{name}", { name }).includes(name));
+    assert.ok(translateWorkspaceText(locale, "已彻底删除 {count} 项", { count: 12 }).includes("12"));
+  }
+});
+
+test("notice queue keeps different counts and names while deduplicating identical notices", () => {
+  const source = fs.readFileSync(path.resolve(__dirname, "../app/page.tsx"), "utf8");
+  const parsed = ts.createSourceFile("page.tsx", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const declarations = {};
+  function visit(node) {
+    if (ts.isVariableDeclaration(node) && ["normalizeToast", "setToast"].includes(node.name.getText(parsed))) declarations[node.name.getText(parsed)] = node.getText(parsed);
+    ts.forEachChild(node, visit);
+  }
+  visit(parsed);
+  const javascript = ts.transpileModule(`const ${declarations.normalizeToast}; const ${declarations.setToast}; return setToast;`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+  let queue = [];
+  const notify = new Function("useCallback", "setToastQueue", "toastSequenceRef", javascript)((fn) => fn, (update) => { queue = typeof update === "function" ? update(queue) : update; }, { current: 0 });
+  notify("已彻底删除 {count} 项", { count: 1 });
+  notify("已彻底删除 {count} 项", { count: 2 });
+  notify("已彻底删除 {count} 项", { count: 2 });
+  assert.equal(queue.length, 2);
+  assert.deepEqual(queue.map((notice) => notice.kind), ["success", "success"]);
+  assert.deepEqual(queue.map((notice) => tx(notice.message, notice.values)), ["Permanently deleted 1 items", "Permanently deleted 2 items"]);
+  notify("已定位到：{name}", { name: "项目文件.txt" });
+  assert.equal(tx(queue.at(-1).message, queue.at(-1).values), "Located: 项目文件.txt");
 });
 
 test("account action labels preserve Chinese and use short foreign text with full hover descriptions", () => {
@@ -176,7 +233,7 @@ test("stacked notices keep independent lifetimes and remove only the dismissed i
     const Stack = loader({ react: mockReact, "react-dom": { createPortal: (node) => node }, "./I18nProvider": { useI18n: () => ({ tx }) } })("components/ToastStack.tsx").default;
     const removed = [];
     const onDismiss = (id) => removed.push(id);
-    const entries = [{ id: 1, kind: "info", message: "已保存" }, { id: 2, kind: "warning", message: "下载失败" }];
+    const entries = [{ id: 1, kind: "info", message: "已清空回收站（{count} 项）", values: { count: 3 } }, { id: 2, kind: "warning", message: "下载失败" }];
     const children = React.Children.toArray(Stack({ entries, onDismiss }).props.children);
     assert.equal(children.length, 2);
     const fixture = (element) => {
@@ -184,6 +241,7 @@ test("stacked notices keep independent lifetimes and remove only the dismissed i
       state.render(); current = state; for (const effect of state.effects) effect(); state.mounted = true; return state;
     };
     const first = fixture(children[0]);
+    assert.match(textOf(first.render()), /Recycle bin emptied \(3 items\)/);
     advance(300);
     const second = fixture(children[1]);
     advance(5000);

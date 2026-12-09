@@ -443,7 +443,7 @@ export default function LocalZipPreview({ sourceUrl, name = "压缩包", size, o
       link.download = selectedNode.name;
       link.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
-      onNotify?.({ kind: "success", message: `已开始下载「${selectedNode.name}」` });
+      onNotify?.({ kind: "success", message: tx("已开始下载「{name}」", { name: selectedNode.name }) });
     } catch (reason) {
       if (shouldRequestArchivePassword(reason, name)) {
         pendingUnlockPathRef.current = selectedNode.path;

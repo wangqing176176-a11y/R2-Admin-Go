@@ -10,6 +10,7 @@ export type ToastEntry = {
   id: number;
   kind: "success" | "error" | "warning" | "info";
   message: string;
+  values?: Record<string, string | number>;
   detail?: string;
 };
 
@@ -68,7 +69,7 @@ function ToastItem({ entry, onDismiss }: { entry: ToastEntry; onDismiss: (id: nu
           aria-live={entry.kind === "error" || entry.kind === "warning" ? "assertive" : "polite"}>
           <div className="r2-toast-message min-w-0 flex-1">
             <ToastIcon kind={entry.kind} />
-            <span className="min-w-0 break-words">{tx(entry.message)}</span>
+            <span className="min-w-0 break-words">{tx(entry.message, entry.values)}</span>
           </div>
           <button type="button" onClick={dismiss} aria-label={tx("关闭提示")} title={tx("关闭提示")}
             className="ml-3 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white/80 transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">

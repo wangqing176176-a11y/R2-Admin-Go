@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 
 import * as account from "@/lib/api-routes/account/route";
+import * as announcements from "@/lib/api-routes/announcements/route";
 import * as auditLogs from "@/lib/api-routes/audit-logs/route";
 import * as registerCode from "@/lib/api-routes/auth/register-code/route";
 import * as bucketCheck from "@/lib/api-routes/bucket-check/route";
@@ -39,6 +40,7 @@ type RouteModule = Partial<Record<Method, (request: NextRequest, context: unknow
 
 const routes: Record<string, RouteModule> = {
   account,
+  announcements,
   "audit-logs": auditLogs,
   "auth/register-code": registerCode,
   "bucket-check": bucketCheck,
