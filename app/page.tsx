@@ -2761,7 +2761,6 @@ export default function R2Admin() {
   const storageProviderPopupRef = useRef<HTMLDivElement>(null);
   const auditLogDateRangeRef = useRef<HTMLDivElement>(null);
   const messageDateRangeRef = useRef<HTMLDivElement>(null);
-  const messageConversationPanelRef = useRef<HTMLElement>(null);
   const messageListRef = useRef<HTMLDivElement>(null);
   const messageListEndRef = useRef<HTMLDivElement>(null);
   const messageDraftRef = useRef<HTMLTextAreaElement>(null);
@@ -6338,23 +6337,6 @@ export default function R2Admin() {
     document.addEventListener("pointerdown", closeSearchWhenOutside);
     return () => document.removeEventListener("pointerdown", closeSearchWhenOutside);
   }, [messageMemberSearchOpen]);
-
-  useEffect(() => {
-    if (!messagesPageOpen || !selectedMessagePeerId) return;
-    const closeConversationWhenOutside = (event: PointerEvent) => {
-      const target = event.target as Node | null;
-      if (!target || messageConversationPanelRef.current?.contains(target)) return;
-      setSelectedMessagePeerId("");
-      setMessageMobileConversationOpen(false);
-      setMessageUnreadBoundary(null);
-      setMessageQuoteTarget(null);
-      setMessageContextMenu(null);
-      setMessageDateRangeOpen(false);
-      setMessageShowJumpToBottom(false);
-    };
-    document.addEventListener("pointerdown", closeConversationWhenOutside);
-    return () => document.removeEventListener("pointerdown", closeConversationWhenOutside);
-  }, [messagesPageOpen, selectedMessagePeerId]);
 
   useEffect(() => {
     if (!auth) return;
@@ -13249,6 +13231,7 @@ export default function R2Admin() {
     const selectedPeerOnline = isMessageMemberOnline(selectedPeer);
     const onlineMessageMemberCount = messageMembers.filter((member) => isMessageMemberOnline(member)).length;
     const closeSelectedConversation = () => {
+      const previousPeerId = selectedMessagePeerId;
       setSelectedMessagePeerId("");
       setMessageMobileConversationOpen(false);
       setMessageUnreadBoundary(null);
@@ -13256,6 +13239,26 @@ export default function R2Admin() {
       setMessageContextMenu(null);
       setMessageDateRangeOpen(false);
       setMessageShowJumpToBottom(false);
+      window.requestAnimationFrame(() => document.getElementById(`message-channel-${previousPeerId}`)?.focus({ preventScroll: true }));
+    };
+    const openConversation = (peerId: string) => {
+      if (peerId !== selectedMessagePeerId) {
+        setMessageUnreadBoundary(null);
+        setMessageQuoteTarget(null);
+        setMessageContextMenu(null);
+        setMessageDateRangeOpen(false);
+        setMessageShowJumpToBottom(false);
+        setSelectedMessagePeerId(peerId);
+      }
+      setMessageReminderPeers((current) => {
+        if (!current.has(peerId)) return current;
+        const next = new Set(current); next.delete(peerId); return next;
+      });
+      if (isMobile) {
+        setMessageMobileConversationOpen(true);
+        setMessageMemberSearchOpen(false);
+        setMessageMemberSearch("");
+      }
     };
     const ChannelButton = ({ id, label, role, system = false, group = false }: { id: string; label: string; role?: AppRole; system?: boolean; group?: boolean }) => {
       const unread = unreadFor(id);
@@ -13264,7 +13267,7 @@ export default function R2Admin() {
       const latestSummary = latest?.attachment ? `[文件] ${latest.attachment.name}` : latest ? parseMessageQuote(latest.body).body : "";
       const pinned = messagePinnedPeers.has(id);
       const reminder = messageReminderPeers.has(id);
-      return <button type="button" onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); setMessageChannelContextMenu({ id, label, group, x: event.clientX, y: event.clientY }); }} title={tx("管理会话")} onClick={() => { if (id === selectedMessagePeerId) { closeSelectedConversation(); return; } setMessageUnreadBoundary(null); setSelectedMessagePeerId(id); setMessageReminderPeers((current) => { if (!current.has(id)) return current; const next = new Set(current); next.delete(id); return next; }); if (isMobile) { setMessageMobileConversationOpen(true); setMessageMemberSearchOpen(false); setMessageMemberSearch(""); } }} className={`relative flex w-full items-center gap-3 border-b border-gray-100 px-4 py-3.5 text-left transition-colors dark:border-gray-800 md:px-3 md:py-3 ${reminder ? "r2-message-reminder bg-blue-50/60 dark:bg-blue-950/20" : active ? "bg-blue-50/70 dark:bg-blue-950/25" : "hover:bg-gray-50 dark:hover:bg-gray-800/60"}`}><span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white shadow-sm md:h-10 md:w-10 ${group ? "bg-indigo-600 shadow-indigo-600/20" : "bg-blue-600 shadow-blue-600/20"}`}>{system ? <Bell className="h-5 w-5" /> : group ? <UsersRound className="h-5 w-5" /> : Array.from(label)[0]?.toUpperCase()}</span><span className="min-w-0 flex-1"><span className="flex items-center justify-between gap-2"><span className="flex min-w-0 items-center gap-1 truncate text-[15px] font-medium text-gray-900 dark:text-gray-100 md:text-sm">{pinned ? <Pin className="h-3 w-3 shrink-0 fill-current text-blue-500" /> : null}<span className="truncate">{label}</span>{reminder ? <Flag className="h-3 w-3 shrink-0 fill-current text-blue-500" /> : null}</span>{latest ? <span className="shrink-0 text-[11px] text-gray-400 md:text-[10px]">{formatConversationListTime(latest.createdAt, new Date(messageSyncClock), locale)}</span> : null}</span><span className="mt-1 flex items-center gap-2"><span className="min-w-0 flex-1 truncate text-xs text-gray-400">{system ? tx("权限申请与审批提醒") : latestSummary || (group ? tx("{count} 位团队成员", { count: messageMembers.length }) : tx(getRoleLabel(role)))}</span>{unread > 0 ? <span className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] leading-none text-white">{unread > 99 ? "99+" : unread}</span> : null}</span></span><ChevronRight className="h-4 w-4 shrink-0 text-gray-300 md:hidden" /></button>;
+      return <button id={`message-channel-${id}`} type="button" aria-current={active ? "true" : undefined} onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); setMessageChannelContextMenu({ id, label, group, x: event.clientX, y: event.clientY }); }} title={tx("管理会话")} onClick={() => openConversation(id)} className={`relative flex w-full items-center gap-3 border-b border-[var(--workspace-divider)] px-4 py-3.5 text-left transition-colors md:px-3 md:py-3 ${active || reminder ? "bg-[var(--workspace-accent-fill)]" : "bg-[var(--workspace-surface)] hover:bg-[var(--workspace-hover)]"} ${reminder ? "r2-message-reminder" : ""}`}><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm shadow-blue-600/20 md:h-10 md:w-10">{system ? <Bell className="h-5 w-5" /> : group ? <UsersRound className="h-5 w-5" /> : Array.from(label)[0]?.toUpperCase()}</span><span className="min-w-0 flex-1"><span className="flex items-center justify-between gap-2"><span className="flex min-w-0 items-center gap-1 truncate text-[15px] font-medium text-gray-900 dark:text-gray-100 md:text-sm">{pinned ? <Pin className="h-3 w-3 shrink-0 fill-current text-blue-500" /> : null}<span className="truncate">{label}</span>{reminder ? <Flag className="h-3 w-3 shrink-0 fill-current text-blue-500" /> : null}</span>{latest ? <span className="shrink-0 text-[11px] text-gray-400 md:text-[10px]">{formatConversationListTime(latest.createdAt, new Date(messageSyncClock), locale)}</span> : null}</span><span className="mt-1 flex items-center gap-2"><span className="min-w-0 flex-1 truncate text-xs text-gray-400">{system ? tx("权限申请与审批提醒") : latestSummary || (group ? tx("{count} 位团队成员", { count: messageMembers.length }) : tx(getRoleLabel(role)))}</span>{unread > 0 ? <span className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] leading-none text-white">{unread > 99 ? "99+" : unread}</span> : null}</span></span><ChevronRight className="h-4 w-4 shrink-0 text-gray-300 md:hidden" /></button>;
     };
     return <div className="flex min-h-0 flex-1 flex-col bg-gray-50/30 dark:bg-transparent">
       <StandalonePageHeader icon={<Megaphone className="h-7 w-7" />} title={t("messages.title")} actions={<button type="button" onClick={() => void fetchMessages()} disabled={messagesLoadingVisual} title={t("action.refresh")} className="hidden h-9 shrink-0 items-center gap-1.5 rounded-lg px-2 text-[11px] text-gray-500 transition-colors hover:bg-blue-50 hover:text-blue-600 disabled:opacity-60 dark:text-gray-400 dark:hover:bg-blue-950/30 dark:hover:text-blue-300 sm:inline-flex">{messagesLoadingVisual ? <FadeArc aria-hidden="true" className="h-3.5 w-3.5" /> : <RefreshCw className="h-3.5 w-3.5" />}<span>{messagesLoadingVisual ? t("action.processing") : formatMessageSyncAge(messagesLastSyncedAt, messageSyncClock, locale)}</span></button>} />
@@ -13283,7 +13286,7 @@ export default function R2Admin() {
               ) : sortedChannels.map((channel) => <ChannelButton key={channel.id} id={channel.id} label={channel.label} role={channel.role} system={channel.system} group={channel.group} />)}
             </div>
           </aside>
-          <section ref={messageConversationPanelRef} className={`${messageMobileConversationOpen ? "flex r2-message-conversation-enter" : "hidden"} min-w-0 flex-1 flex-col md:flex`}>
+          <section className={`${messageMobileConversationOpen ? "flex r2-message-conversation-enter" : "hidden"} min-w-0 flex-1 flex-col md:flex`}>
             {!selectedMessagePeerId ? (
               <div className="flex min-h-0 flex-1 flex-col items-center justify-center bg-gray-50/50 px-6 text-center text-sm text-gray-400 dark:bg-gray-950/40 dark:text-gray-500">
                 <MessageSquare className="mb-3 h-10 w-10 text-gray-300 dark:text-gray-700" />
@@ -13294,13 +13297,13 @@ export default function R2Admin() {
               <>
             <div className="flex h-14 shrink-0 items-center gap-3 border-b border-gray-200 px-3 py-1 dark:border-gray-800 sm:px-4">
               <button type="button" onClick={closeSelectedConversation} className="-ml-1 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-gray-600 transition-colors hover:bg-gray-100 hover:text-blue-600 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-blue-300 md:hidden" aria-label={tx("返回消息列表")} title={tx("返回消息列表")}><ChevronLeft className="h-5 w-5" /></button>
-              <button type="button" disabled={selectedMessagePeerId === "system"} onClick={() => { if (selectedMessagePeerId === "group") setMessageGroupMembersOpen(true); else if (selectedPeer) setMessageMemberDetail(selectedPeer); }} title={selectedMessagePeerId === "group" ? tx("查看团队成员") : selectedMessagePeerId === "system" ? undefined : tx("查看成员信息")} className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white shadow-sm transition-transform ${selectedMessagePeerId === "group" ? "bg-indigo-600 shadow-indigo-600/20 hover:scale-105" : "bg-blue-600 shadow-blue-600/20 hover:scale-105"} disabled:cursor-default disabled:hover:scale-100`}>{selectedMessagePeerId === "system" ? <Bell className="h-[18px] w-[18px]" /> : selectedMessagePeerId === "group" ? <UsersRound className="h-[18px] w-[18px]" /> : Array.from(selectedPeer?.displayName || tx("成员"))[0]}</button>
+              <button type="button" disabled={selectedMessagePeerId === "system"} onClick={() => { if (selectedMessagePeerId === "group") setMessageGroupMembersOpen(true); else if (selectedPeer) setMessageMemberDetail(selectedPeer); }} title={selectedMessagePeerId === "group" ? tx("查看团队成员") : selectedMessagePeerId === "system" ? undefined : tx("查看成员信息")} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white shadow-sm shadow-blue-600/20 transition-transform hover:scale-105 disabled:cursor-default disabled:hover:scale-100">{selectedMessagePeerId === "system" ? <Bell className="h-[18px] w-[18px]" /> : selectedMessagePeerId === "group" ? <UsersRound className="h-[18px] w-[18px]" /> : Array.from(selectedPeer?.displayName || tx("成员"))[0]}</button>
               <div className="flex min-w-0 flex-1 flex-col justify-center">
                 <div className="flex min-w-0 items-center gap-2 leading-4">
-                  {selectedMessagePeerId === "group" ? <button type="button" onClick={() => setMessageGroupMembersOpen(true)} title={tx("查看团队成员")} className="truncate text-left text-base font-normal text-gray-900 hover:text-indigo-600 dark:text-gray-100 dark:hover:text-indigo-300">{meInfo?.team.name || tx("团队群聊")}</button> : <div className="truncate text-base font-normal text-gray-900 dark:text-gray-100">{selectedMessagePeerId === "system" ? tx("系统消息") : selectedPeer?.displayName || tx("请选择成员")}</div>}
+                  {selectedMessagePeerId === "group" ? <button type="button" onClick={() => setMessageGroupMembersOpen(true)} title={tx("查看团队成员")} className="truncate text-left text-base font-normal text-gray-900 hover:text-blue-600 dark:text-gray-100 dark:hover:text-blue-300">{meInfo?.team.name || tx("团队群聊")}</button> : <div className="truncate text-base font-normal text-gray-900 dark:text-gray-100">{selectedMessagePeerId === "system" ? tx("系统消息") : selectedPeer?.displayName || tx("请选择成员")}</div>}
                   {selectedMessagePeerId !== "system" && selectedMessagePeerId !== "group" && selectedPeer ? <span className="shrink-0 rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-normal leading-none text-blue-600 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300">{tx(getRoleLabel(selectedPeer.role))}</span> : null}
                 </div>
-                {selectedMessagePeerId === "group" ? <button type="button" onClick={() => setMessageGroupMembersOpen(true)} className="truncate text-left text-[11px] font-normal leading-[0.875rem] text-gray-400 hover:text-indigo-500">{tx("群聊共 {count} 人 · 当前在线 {online} 人", { count: messageMembers.length, online: onlineMessageMemberCount })}</button> : selectedMessagePeerId !== "system" && selectedPeer ? <div className={`truncate text-[11px] font-normal leading-[0.875rem] ${selectedPeerOnline ? "text-blue-600 dark:text-blue-300" : "text-gray-400"}`}>{tx("最近登录：{status}", { status: selectedPeerOnline ? tx("当前在线") : formatStandardDateTimeMinute(selectedPeer.lastSignInAt) })}</div> : null}
+                {selectedMessagePeerId === "group" ? <button type="button" onClick={() => setMessageGroupMembersOpen(true)} className="truncate text-left text-[11px] font-normal leading-[0.875rem] text-gray-400 hover:text-blue-500">{tx("群聊共 {count} 人 · 当前在线 {online} 人", { count: messageMembers.length, online: onlineMessageMemberCount })}</button> : selectedMessagePeerId !== "system" && selectedPeer ? <div className={`truncate text-[11px] font-normal leading-[0.875rem] ${selectedPeerOnline ? "text-blue-600 dark:text-blue-300" : "text-gray-400"}`}>{tx("最近登录：{status}", { status: selectedPeerOnline ? tx("当前在线") : formatStandardDateTimeMinute(selectedPeer.lastSignInAt) })}</div> : null}
               </div>
               {selectedMessagePeerId === "system" ? <div className="flex h-8 shrink-0 items-center gap-1"><button type="button" onClick={() => setMessageSystemFilter("pending")} className={`inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-[11px] font-medium transition-colors ${messageSystemFilter === "pending" ? "bg-blue-600 text-white shadow-sm" : "bg-gray-50 text-gray-500 hover:bg-blue-50 hover:text-blue-600 dark:bg-gray-800/70 dark:text-gray-400 dark:hover:bg-blue-950/30 dark:hover:text-blue-300"}`}>{tx("待处理")}<span className={`rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${messageSystemFilter === "pending" ? "bg-white/20" : "bg-gray-200/70 dark:bg-gray-700"}`}>{systemPendingCount}</span></button><button type="button" onClick={() => setMessageSystemFilter("processed")} className={`inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-[11px] font-medium transition-colors ${messageSystemFilter === "processed" ? "bg-blue-600 text-white shadow-sm" : "bg-gray-50 text-gray-500 hover:bg-blue-50 hover:text-blue-600 dark:bg-gray-800/70 dark:text-gray-400 dark:hover:bg-blue-950/30 dark:hover:text-blue-300"}`}>{tx("已处理")}<span className={`rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${messageSystemFilter === "processed" ? "bg-white/20" : "bg-gray-200/70 dark:bg-gray-700"}`}>{systemProcessedCount}</span></button></div> : null}
               <div ref={messageDateRangeRef} className="relative hidden shrink-0 lg:block">
@@ -13337,6 +13340,7 @@ export default function R2Admin() {
                 ) : null}
               </div>
               <button type="button" onClick={openMessageClearDialog} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-red-200 bg-white px-2.5 text-[11px] font-medium text-red-600 transition-colors hover:bg-red-50 dark:border-red-900/70 dark:bg-gray-900 dark:text-red-300 dark:hover:bg-red-950/25" title={tx("销毁当前会话记录")}><Trash2 className="h-3.5 w-3.5" /><span className="hidden xl:inline">{tx("销毁记录")}</span></button>
+              <button type="button" onClick={closeSelectedConversation} className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700 md:inline-flex dark:hover:bg-gray-800 dark:hover:text-gray-200" title={tx("关闭会话")} aria-label={tx("关闭会话")}><X className="h-4 w-4" /></button>
             </div>
             <div className="relative min-h-0 flex-1">
             <div

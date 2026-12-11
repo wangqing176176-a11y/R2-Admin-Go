@@ -2,6 +2,7 @@
 // interpolated separately so they are never treated as translation keys.
 type Translation = [string | string[], string, string, string, string, string];
 const copy: Translation[] = [
+  ["关闭会话", "Close conversation", "關閉對話", "会話を閉じる", "Unterhaltung schließen", "Закрыть диалог"],
   ["清空", "Empty", "清空", "空にする", "Leeren", "Очистить"],
   ["清空回收站", "Empty recycle bin", "清空資源回收筒", "ごみ箱を空にする", "Papierkorb leeren", "Очистить корзину"],
   ["批量彻底删除", "Permanently delete selected items", "批次永久刪除", "選択項目を完全に削除", "Auswahl endgültig löschen", "Удалить выбранное навсегда"],
