@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, Check, Eye, FileText, Megaphone, Plus, RefreshCw, Save, Search, Send, Trash2, Users } from "lucide-react";
+import { useI18n } from "../I18nProvider";
 import Modal, { MODAL_CANCEL_BUTTON_CLASS } from "../Modal";
 import DashRing from "../loading-ui/DashRing";
 import { ANNOUNCEMENT_MAX_PRIORITY, announcementContent, announcementText, emptyAnnouncementConfig, emptyAnnouncementContent, matchesAnnouncementAudience, normalizeAnnouncementConfig, type Announcement, type AnnouncementConfig, type AnnouncementContent, type AnnouncementFetcher, type AnnouncementMember, type AnnouncementReceipt } from "@/lib/announcements";
@@ -24,6 +25,7 @@ const errorKey = (error: unknown) => error instanceof Error && error.message.sta
 
 export default function AnnouncementSettings({ fetcher, onNotify }: { fetcher: AnnouncementFetcher; onNotify: (notice: { kind: "success" | "error"; message: string }) => void }) {
   const { locale, a } = useAnnouncementI18n();
+  const { timeZone } = useI18n();
   const api = useAnnouncementApi(fetcher);
   const fetcherRef = useRef(fetcher);
   useLayoutEffect(() => { fetcherRef.current = fetcher; }, [fetcher]);
@@ -184,7 +186,7 @@ export default function AnnouncementSettings({ fetcher, onNotify }: { fetcher: A
         <input aria-label={a("search")} placeholder={a("search")} value={receiptSearch} onChange={(event) => setReceiptSearch(event.target.value)} className={inputClass} />
         <div className="max-h-80 divide-y divide-gray-100 overflow-y-auto rounded-xl border border-gray-200 dark:divide-gray-800 dark:border-gray-800">{currentRecipients.length ? currentRecipients.filter((member) => `${member.displayName} ${member.email}`.toLowerCase().includes(receiptSearch.toLowerCase())).map((member) => {
           const row = receiptMap.get(member.userId);
-          return <div key={member.userId} className="flex items-center gap-3 px-3 py-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-50 text-sm font-medium text-blue-600 dark:bg-blue-950/40 dark:text-blue-300">{Array.from(member.displayName || member.email || "?")[0]}</span><div className="min-w-0 flex-1"><div className="truncate text-sm text-gray-800 dark:text-gray-100">{member.displayName || member.email}</div><div className="truncate text-[11px] text-gray-400">{member.email}</div></div><div className="shrink-0 text-right"><span className={`inline-flex items-center gap-1 text-xs ${row?.acknowledgedAt ? "text-green-600 dark:text-green-300" : "text-gray-400"}`}>{row?.acknowledgedAt ? <Check className="h-3.5 w-3.5" /> : null}{a(row?.acknowledgedAt ? "acknowledged" : row ? "seen" : "unread")}</span>{row ? <div className="mt-1 text-[10px] tabular-nums text-gray-400">{new Date(row.acknowledgedAt || row.lastSeenAt).toLocaleString(locale)}</div> : null}</div></div>;
+          return <div key={member.userId} className="flex items-center gap-3 px-3 py-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-50 text-sm font-medium text-blue-600 dark:bg-blue-950/40 dark:text-blue-300">{Array.from(member.displayName || member.email || "?")[0]}</span><div className="min-w-0 flex-1"><div className="truncate text-sm text-gray-800 dark:text-gray-100">{member.displayName || member.email}</div><div className="truncate text-[11px] text-gray-400">{member.email}</div></div><div className="shrink-0 text-right"><span className={`inline-flex items-center gap-1 text-xs ${row?.acknowledgedAt ? "text-green-600 dark:text-green-300" : "text-gray-400"}`}>{row?.acknowledgedAt ? <Check className="h-3.5 w-3.5" /> : null}{a(row?.acknowledgedAt ? "acknowledged" : row ? "seen" : "unread")}</span>{row ? <div className="mt-1 text-[10px] tabular-nums text-gray-400">{new Date(row.acknowledgedAt || row.lastSeenAt).toLocaleString(locale, { timeZone })}</div> : null}</div></div>;
         }) : <div className="p-6 text-center text-xs text-gray-400">{a("noRecords")}</div>}</div>
       </>}</div>
     </Modal>

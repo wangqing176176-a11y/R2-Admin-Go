@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import useTimeZonePreference from "./useTimeZonePreference";
 import { translateWorkspaceText } from "@/lib/workspace-i18n";
 
 export type AppLocale = "zh-CN" | "zh-TW" | "en" | "ja" | "de" | "ru";
@@ -419,6 +420,9 @@ const translations: Record<AppLocale, Messages> = {
 
 type I18nContextValue = {
   locale: AppLocale;
+  timeZone?: string;
+  timeZonePreference: string;
+  setTimeZonePreference: (value: string) => void;
   localePreference: AppLocalePreference;
   setLocale: (locale: AppLocale) => void;
   setLocalePreference: (locale: AppLocalePreference) => void;
@@ -450,6 +454,7 @@ const getSystemLocale = (): AppLocale => {
 const resolveLocalePreference = (preference: AppLocalePreference): AppLocale => preference === "system" ? getSystemLocale() : preference;
 
 export function I18nProvider({ children }: { children: ReactNode }) {
+  const { timeZone, timeZonePreference, setTimeZonePreference } = useTimeZonePreference();
   const [locale, setLocaleState] = useState<AppLocale>("zh-CN");
   const [localePreference, setLocalePreferenceState] = useState<AppLocalePreference>("system");
   const [preferenceHydrated, setPreferenceHydrated] = useState(false);
@@ -506,7 +511,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   }, [locale]);
   const tx = useCallback((source: string, values?: Record<string, string | number>) => translateWorkspaceText(locale, source, values), [locale]);
 
-  const value = useMemo(() => ({ locale, localePreference, setLocale, setLocalePreference, t, tx }), [locale, localePreference, setLocale, setLocalePreference, t, tx]);
+  const value = useMemo(() => ({ locale, localePreference, setLocale, setLocalePreference, timeZone, timeZonePreference, setTimeZonePreference, t, tx }), [locale, localePreference, setLocale, setLocalePreference, timeZone, timeZonePreference, setTimeZonePreference, t, tx]);
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
 

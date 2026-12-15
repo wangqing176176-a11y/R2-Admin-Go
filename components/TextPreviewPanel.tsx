@@ -349,7 +349,7 @@ function HtmlPreviewFrame({ html, name }: { html: string; name: string }) {
 }
 
 export default function TextPreviewPanel({ name, text, size, lastModified, initialEncoding = "utf-8", initialLineEnding = "lf", canEdit = false, showEditAction = canEdit, onEditDenied, onSave, onDirtyChange, onEditingChange, presenceEditors = [], presenceStatus = "idle", currentUserId }: TextPreviewPanelProps) {
-  const { locale, tx } = useI18n();
+  const { locale, tx, timeZone } = useI18n();
   const loadingTestMode = useLoadingTestMode();
   const [viewMode, setViewMode] = useState<"preview" | "code" | "edit">(() => {
     const initialExt = getFileExt(name);
@@ -396,7 +396,7 @@ export default function TextPreviewPanel({ name, text, size, lastModified, initi
   const displayedByteSize = dirty ? new Blob([displayedText]).size : (size ?? new Blob([displayedText]).size);
   const editorLanguageLabel = tx(CODE_LANGUAGE_OPTIONS.find((option) => option.value === editorLanguage)?.label ?? "纯文本");
   const encodingLabel = TEXT_ENCODING_OPTIONS.find((option) => option.value === textEncoding)?.label ?? "UTF-8";
-  const modifiedLabel = lastModified ? new Date(lastModified).toLocaleString(locale, { hour12: false }) : tx("未知");
+  const modifiedLabel = lastModified ? new Date(lastModified).toLocaleString(locale, { timeZone, hour12: false }) : tx("未知");
   const headings = extractMarkdownHeadings(displayedText);
   const findMatchCount = (() => {
     if (!findText) return 0;

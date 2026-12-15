@@ -74,7 +74,9 @@ const parseFileAttachment = (body: string): MessageFileAttachment | null => {
   }
 };
 
-const toMessage = (row: MessageRow) => {
+type ConversationRow = MessageRow & { readByOther?: boolean; readByOtherAt?: string | null };
+
+const toMessage = (row: ConversationRow) => {
   const attachment = parseFileAttachment(row.body);
   return {
     id: row.id,
@@ -86,6 +88,8 @@ const toMessage = (row: MessageRow) => {
     relatedType: row.related_type,
     relatedId: row.related_id,
     readAt: row.read_at,
+    readByOther: row.readByOther,
+    readByOtherAt: row.readByOtherAt,
     createdAt: row.created_at,
     isGroup: row.related_type === GROUP_RELATED_TYPE,
     attachment,
@@ -134,15 +138,26 @@ const normalizeAttachment = (value: unknown): MessageFileAttachment | null => {
 
 const dedupeGroupRows = (rows: MessageRow[], currentUserId: string) => {
   const directRows: MessageRow[] = [];
-  const groupRows = new Map<string, MessageRow>();
+  const groupRows = new Map<string, ConversationRow>();
   for (const row of rows) {
     if (row.related_type !== GROUP_RELATED_TYPE) {
       directRows.push(row);
       continue;
     }
-    const key = row.related_id || row.id;
+    const key = `${row.sender_user_id}:${row.related_id || row.id}`;
     const existing = groupRows.get(key);
-    if (!existing || row.recipient_user_id === currentUserId) groupRows.set(key, row);
+    const selected = !existing || row.recipient_user_id === currentUserId ? row : existing;
+    // A sender's own copy starts out read. Only another recipient can confirm a group read.
+    if (row.sender_user_id === currentUserId) {
+      const readByOther = existing?.readByOther || (row.recipient_user_id !== currentUserId && !!row.read_at);
+      const recipientReadAt = row.recipient_user_id !== currentUserId ? row.read_at : null;
+      const readByOtherAt = [existing?.readByOtherAt, recipientReadAt]
+        .filter((value): value is string => !!value && Number.isFinite(Date.parse(value)))
+        .sort((a, b) => Date.parse(a) - Date.parse(b))[0] ?? null;
+      groupRows.set(key, { ...selected, readByOther, readByOtherAt });
+    } else {
+      groupRows.set(key, selected);
+    }
   }
   return [...directRows, ...groupRows.values()].sort(
     (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at),

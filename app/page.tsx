@@ -13,6 +13,11 @@ import FadeArc from "@/components/loading-ui/FadeArc";
 import FileSelectionCheckbox from "@/components/FileSelectionCheckbox";
 import FileListLoadMore from "@/components/FileListLoadMore";
 import BrandLogo from "@/components/BrandLogo";
+import MessageBubble, { type MessageMeta } from "@/components/MessageBubble";
+import { createTimeFormatters, getTimeZoneOptions } from "@/lib/time-zone";
+import MessageHistoryViewport, { type MessageReadingPosition } from "@/components/MessageHistoryViewport";
+import MessageEmojiPicker from "@/components/MessageEmojiPicker";
+import MessageEmojiText from "@/components/MessageEmojiText";
 import HoverMarqueeText from "@/components/HoverMarqueeText";
 import AccountActionLabel from "@/components/AccountActionLabel";
 import AnnouncementSettings from "@/components/announcements/AnnouncementSettings";
@@ -1293,8 +1298,7 @@ type ShareRecord = {
 };
 type ShareStatusFilter = "active" | "expired" | "stopped";
 type ShareExpireDays = 0 | 1 | 7 | 30;
-type TeamMessage = {
-  id: string;
+type TeamMessage = MessageMeta & {
   teamId: string;
   senderUserId: string | null;
   recipientUserId: string;
@@ -1302,11 +1306,7 @@ type TeamMessage = {
   body: string;
   relatedType?: string | null;
   relatedId?: string | null;
-  readAt?: string | null;
-  createdAt: string;
-  isGroup?: boolean;
   attachment?: MessageFileAttachment | null;
-  deliveryState?: "sending" | "sent" | "failed";
 };
 type MessageFileAttachment = {
   bucketId: string;
@@ -1503,92 +1503,6 @@ const formatSize = (bytes?: number) => {
   const sizes = ["B", "KB", "MB", "GB", "TB"];
   const i = Math.min(sizes.length - 1, Math.max(0, Math.floor(Math.log(bytes) / Math.log(k))));
   return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
-};
-
-const formatDateYmd = (value?: string) => {
-  if (!value) return "-";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "-";
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}/${month}/${day}`;
-};
-
-const formatDateTime = (value?: string | null) => {
-  if (!value) return "-";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "-";
-  return date.toLocaleString();
-};
-
-const formatDateOnly = (value?: string | null) => {
-  if (!value) return "-";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "-";
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-};
-
-const formatStandardDateTime = (value?: string | null) => {
-  if (!value) return "-";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "-";
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  const hour = String(date.getHours()).padStart(2, "0");
-  const minute = String(date.getMinutes()).padStart(2, "0");
-  const second = String(date.getSeconds()).padStart(2, "0");
-  return `${year}-${month}-${day} ${hour}:${minute}:${second}`;
-};
-
-const formatStandardDateTimeMinute = (value?: string | null) => {
-  if (!value) return "-";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "-";
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  const hour = String(date.getHours()).padStart(2, "0");
-  const minute = String(date.getMinutes()).padStart(2, "0");
-  return `${year}-${month}-${day} ${hour}:${minute}`;
-};
-
-const formatTimeOnly = (value?: string | null) => {
-  if (!value) return "-";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "-";
-  return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-};
-
-const isSameLocalDate = (left: Date, right: Date) =>
-  left.getFullYear() === right.getFullYear()
-  && left.getMonth() === right.getMonth()
-  && left.getDate() === right.getDate();
-
-const startOfLocalDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-
-const formatConversationListTime = (value?: string | null, now = new Date(), locale: string = "zh-CN") => {
-  if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  if (isSameLocalDate(date, now)) return formatTimeOnly(value).slice(0, 5);
-  const dayDifference = Math.round((startOfLocalDay(now) - startOfLocalDay(date)) / 86_400_000);
-  if (dayDifference === 1) return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-1, "day");
-  return new Intl.DateTimeFormat(locale, { year: date.getFullYear() === now.getFullYear() ? undefined : "numeric", month: "short", day: "numeric" }).format(date);
-};
-
-const formatMessageDateGroup = (value?: string | null, now = new Date(), locale: string = "zh-CN") => {
-  if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  if (isSameLocalDate(date, now)) return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(0, "day");
-  const dayDifference = Math.round((startOfLocalDay(now) - startOfLocalDay(date)) / 86_400_000);
-  if (dayDifference === 1) return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-1, "day");
-  return new Intl.DateTimeFormat(locale, { year: "numeric", month: "short", day: "numeric" }).format(date);
 };
 
 const formatMessageSyncAge = (value: string | null, nowMs: number, locale: string = "zh-CN") => {
@@ -2355,7 +2269,11 @@ const ScreenWatermark = ({
 
 export default function R2Admin() {
   // --- 状态管理 ---
-  const { locale, localePreference, setLocalePreference, t, tx } = useI18n();
+  const { locale, localePreference, setLocalePreference, timeZone, timeZonePreference, setTimeZonePreference, t, tx } = useI18n();
+  const {
+    formatDateYmd, formatDateTime, formatDateOnly, formatStandardDateTime, formatStandardDateTimeMinute,
+    formatTimeOnly, isSameLocalDate, messageTime, messageDateTime, formatConversationListTime, formatMessageDateGroup,
+  } = useMemo(() => createTimeFormatters(locale, timeZone), [locale, timeZone]);
   const loadingTestMode = useLoadingTestMode();
   const [auth, setAuth] = useState<AppSession | null>(null);
   const authRef = useRef<AppSession | null>(null);
@@ -2574,6 +2492,7 @@ export default function R2Admin() {
   const [messageSystemFilter, setMessageSystemFilter] = useState<"pending" | "processed">("pending");
   const [messageUnreadBoundary, setMessageUnreadBoundary] = useState<{ peerId: string; messageId: string } | null>(null);
   const [messageShowJumpToBottom, setMessageShowJumpToBottom] = useState(false);
+  const [messageJumpButtonPreview, setMessageJumpButtonPreview] = useState(false);
   const [messageContextMenu, setMessageContextMenu] = useState<MessageContextMenuState | null>(null);
   const [messageChannelContextMenu, setMessageChannelContextMenu] = useState<MessageChannelContextMenuState | null>(null);
   const [messageQuoteTarget, setMessageQuoteTarget] = useState<TeamMessage | null>(null);
@@ -2764,8 +2683,8 @@ export default function R2Admin() {
   const messageDraftRef = useRef<HTMLTextAreaElement>(null);
   const messageContextMenuRef = useRef<HTMLDivElement>(null);
   const messageChannelContextMenuRef = useRef<HTMLDivElement>(null);
+  const messageReadingPositionsRef = useRef(new Map<string, MessageReadingPosition>());
   const messageNearBottomRef = useRef(true);
-  const messageRenderedPeerRef = useRef("");
   const messageLocateTargetRef = useRef<{ bucketId: string; path: string[]; target: FileItem } | null>(null);
   const messagesLoadingRef = useRef(false);
   const recycleDateRangeRef = useRef<HTMLDivElement>(null);
@@ -6387,26 +6306,6 @@ export default function R2Admin() {
     };
   }, [messageQuoteHighlightId, messageDateFrom, messageDateTo]);
 
-  useEffect(() => {
-    if (!messagesPageOpen || !selectedMessagePeerId) return;
-    if (isMobile && !messageMobileConversationOpen) return;
-    const peerChanged = messageRenderedPeerRef.current !== selectedMessagePeerId;
-    if (peerChanged) {
-      messageRenderedPeerRef.current = selectedMessagePeerId;
-      messageNearBottomRef.current = true;
-      setMessageShowJumpToBottom(false);
-    }
-    if (selectedMessagePeerId === "system") {
-      if (peerChanged) messageListRef.current?.scrollTo({ top: 0, behavior: "auto" });
-      return;
-    }
-    if (peerChanged || messageNearBottomRef.current) {
-      messageListEndRef.current?.scrollIntoView({ behavior: "auto", block: "end" });
-      setMessageShowJumpToBottom(false);
-    } else {
-      setMessageShowJumpToBottom(true);
-    }
-  }, [messagesPageOpen, selectedMessagePeerId, messages.length, isMobile, messageMobileConversationOpen]);
 
   useEffect(() => {
     if (!objectPropertiesTarget || objectPropertiesTab !== "activity") return;
@@ -6748,7 +6647,6 @@ export default function R2Admin() {
     setObjectPropertiesTarget(null);
     setRequestRecordsHydrated(false);
     setMessageUnreadBoundary(null);
-    messageRenderedPeerRef.current = "";
     messageNearBottomRef.current = true;
     setMessageShowJumpToBottom(false);
     void fetchMessages();
@@ -12611,14 +12509,15 @@ export default function R2Admin() {
     );
   };
 
-  const StandalonePageHeader = ({ icon, title, actions }: { icon: React.ReactNode; title: string; actions?: React.ReactNode }) => (
+  const StandalonePageHeader = ({ icon, title, titleAside, actions }: { icon: React.ReactNode; title: string; titleAside?: React.ReactNode; actions?: React.ReactNode }) => (
     <div className={`${workspaceStyles.toolbar} flex h-16 shrink-0 items-center gap-3 border-b px-3 md:px-6`}>
       <button type="button" onClick={() => setMobileNavOpen(true)} className="-ml-1 rounded-lg p-2.5 text-gray-600 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-800 md:hidden" aria-label="打开菜单">
         <Menu className="h-5 w-5" />
       </button>
       <span className="text-blue-600 dark:text-blue-300">{icon}</span>
-      <div className="min-w-0 flex-1">
+      <div className={`min-w-0 flex-1 ${titleAside ? "flex items-baseline gap-3" : ""}`}>
         <h1 className="truncate text-lg font-semibold text-gray-900 dark:text-gray-100 md:text-xl">{title}</h1>
+        {titleAside}
       </div>
       {actions}
       <button
@@ -12917,6 +12816,21 @@ export default function R2Admin() {
               ariaLabel={t("settings.language.title")}
             />
           </fieldset>
+          <fieldset aria-label={tx("时区")} className={`${workspaceStyles.generalSetting} flex min-w-0 flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5`}>
+            <span className="min-w-0">
+              <span className="block text-sm font-medium text-gray-900 dark:text-gray-100">{tx("时区")}</span>
+              <span className={`${workspaceStyles.generalSettingDescription} mt-1 block text-xs`}>{tx("设置日期与时间的显示时区")}</span>
+            </span>
+            <PreviewSourceDropdown
+              value={timeZonePreference}
+              options={[{ value: "system", label: tx("跟随设备时区") }, ...getTimeZoneOptions(locale)]}
+              onChange={setTimeZonePreference}
+              rootClassName="relative w-full shrink-0 sm:w-64"
+              buttonClassName="!h-9"
+              menuClassName="!max-h-[min(18rem,50dvh)] !overflow-y-auto overscroll-contain"
+              ariaLabel={tx("时区")}
+            />
+          </fieldset>
         </div>
       </section>
 
@@ -13186,7 +13100,7 @@ export default function R2Admin() {
       ? statusFilteredConversationMessages.filter((message) => {
           const date = new Date(message.createdAt);
           if (Number.isNaN(date.getTime())) return false;
-          const localDate = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+          const localDate = formatDateOnly(message.createdAt);
           return (!messageDateFrom || localDate >= messageDateFrom) && (!messageDateTo || localDate <= messageDateTo);
         })
       : statusFilteredConversationMessages;
@@ -13299,7 +13213,15 @@ export default function R2Admin() {
       return <button id={`message-channel-${id}`} type="button" aria-current={active ? "true" : undefined} onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); setMessageChannelContextMenu({ id, label, group, x: event.clientX, y: event.clientY }); }} title={tx("管理会话")} onClick={() => openConversation(id)} className={`relative flex w-full items-center gap-3 border-b border-[var(--workspace-divider)] px-4 py-3.5 text-left transition-colors md:px-3 md:py-3 ${active || reminder ? "bg-[var(--workspace-accent-fill)]" : "bg-[var(--workspace-surface)] hover:bg-[var(--workspace-hover)]"} ${reminder ? "r2-message-reminder" : ""}`}><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm shadow-blue-600/20 md:h-10 md:w-10">{system ? <Bell className="h-5 w-5" /> : group ? <UsersRound className="h-5 w-5" /> : Array.from(label)[0]?.toUpperCase()}</span><span className="min-w-0 flex-1"><span className="flex items-center justify-between gap-2"><span className="flex min-w-0 items-center gap-1 truncate text-[15px] font-medium text-gray-900 dark:text-gray-100 md:text-sm">{pinned ? <Pin className="h-3 w-3 shrink-0 fill-current text-blue-500" /> : null}<span className="truncate">{label}</span>{reminder ? <Flag className="h-3 w-3 shrink-0 fill-current text-blue-500" /> : null}</span>{latest ? <span className="shrink-0 text-[11px] text-gray-400 md:text-[10px]">{formatConversationListTime(latest.createdAt, new Date(messageSyncClock), locale)}</span> : null}</span><span className="mt-1 flex items-center gap-2"><span className="min-w-0 flex-1 truncate text-xs text-gray-400">{system ? tx("权限申请与审批提醒") : latestSummary || (group ? tx("{count} 位团队成员", { count: messageMembers.length }) : tx(getRoleLabel(role)))}</span>{unread > 0 ? <span className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] leading-none text-white">{unread > 99 ? "99+" : unread}</span> : null}</span></span><ChevronRight className="h-4 w-4 shrink-0 text-gray-300 md:hidden" /></button>;
     };
     return <div className="flex min-h-0 flex-1 flex-col bg-gray-50/30 dark:bg-transparent">
-      <StandalonePageHeader icon={<Megaphone className="h-7 w-7" />} title={t("messages.title")} actions={<button type="button" onClick={() => void fetchMessages()} disabled={messagesLoadingVisual} title={t("action.refresh")} className="hidden h-9 shrink-0 items-center gap-1.5 rounded-lg px-2 text-[11px] text-gray-500 transition-colors hover:bg-blue-50 hover:text-blue-600 disabled:opacity-60 dark:text-gray-400 dark:hover:bg-blue-950/30 dark:hover:text-blue-300 sm:inline-flex">{messagesLoadingVisual ? <FadeArc aria-hidden="true" className="h-3.5 w-3.5" /> : <RefreshCw className="h-3.5 w-3.5" />}<span>{messagesLoadingVisual ? t("action.processing") : formatMessageSyncAge(messagesLastSyncedAt, messageSyncClock, locale)}</span></button>} />
+      <StandalonePageHeader icon={<Megaphone className="h-7 w-7" />} title={t("messages.title")} titleAside={
+        <button type="button" onClick={() => void fetchMessages()} disabled={messagesLoadingVisual}
+          title={messagesLastSyncedAt
+            ? tx("上次同步：{time}，点击重新同步", { time: formatStandardDateTime(messagesLastSyncedAt) })
+            : tx("点击同步消息")}
+          className="hidden min-w-0 truncate rounded text-[11px] font-normal text-gray-400 transition-colors hover:text-gray-600 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:cursor-default dark:text-gray-500 dark:hover:text-gray-300 sm:block">
+          {tx("同步时间：{status}", { status: messagesLoadingVisual ? tx("正在同步") : messagesError ? tx("同步失败") : !messagesLastSyncedAt ? tx("尚未同步") : messageSyncClock - Date.parse(messagesLastSyncedAt) < 60_000 ? tx("即时消息") : formatMessageSyncAge(messagesLastSyncedAt, messageSyncClock, locale) })}
+        </button>
+      } />
       <div className="flex min-h-0 flex-1 p-0 md:p-4 md:px-6 md:pb-0">
         <div className="flex min-h-0 w-full overflow-hidden border-gray-200 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900 md:rounded-t-2xl md:border">
           <aside className={`${messageMobileConversationOpen ? "hidden" : "flex r2-message-list-enter"} w-full min-w-0 flex-1 flex-col border-gray-200 dark:border-gray-800 md:flex md:w-[18rem] md:max-w-[20rem] md:flex-none md:border-r`}>
@@ -13326,14 +13248,18 @@ export default function R2Admin() {
               <>
             <div className="flex h-14 shrink-0 items-center gap-3 border-b border-gray-200 px-3 py-1 dark:border-gray-800 sm:px-4">
               <button type="button" onClick={closeSelectedConversation} className="-ml-1 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-gray-600 transition-colors hover:bg-gray-100 hover:text-blue-600 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-blue-300 md:hidden" aria-label={tx("返回消息列表")} title={tx("返回消息列表")}><ChevronLeft className="h-5 w-5" /></button>
-              <button type="button" disabled={selectedMessagePeerId === "system"} onClick={() => { if (selectedMessagePeerId === "group") setMessageGroupMembersOpen(true); else if (selectedPeer) setMessageMemberDetail(selectedPeer); }} title={selectedMessagePeerId === "group" ? tx("查看团队成员") : selectedMessagePeerId === "system" ? undefined : tx("查看成员信息")} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white shadow-sm shadow-blue-600/20 transition-transform hover:scale-105 disabled:cursor-default disabled:hover:scale-100">{selectedMessagePeerId === "system" ? <Bell className="h-[18px] w-[18px]" /> : selectedMessagePeerId === "group" ? <UsersRound className="h-[18px] w-[18px]" /> : Array.from(selectedPeer?.displayName || tx("成员"))[0]}</button>
-              <div className="flex min-w-0 flex-1 flex-col justify-center">
-                <div className="flex min-w-0 items-center gap-2 leading-4">
-                  {selectedMessagePeerId === "group" ? <button type="button" onClick={() => setMessageGroupMembersOpen(true)} title={tx("查看团队成员")} className="truncate text-left text-base font-normal text-gray-900 hover:text-blue-600 dark:text-gray-100 dark:hover:text-blue-300">{meInfo?.team.name || tx("团队群聊")}</button> : <div className="truncate text-base font-normal text-gray-900 dark:text-gray-100">{selectedMessagePeerId === "system" ? tx("系统消息") : selectedPeer?.displayName || tx("请选择成员")}</div>}
+              <button type="button" disabled={selectedMessagePeerId === "system"} onClick={() => { if (selectedMessagePeerId === "group") setMessageGroupMembersOpen(true); else if (selectedPeer) setMessageMemberDetail(selectedPeer); }}
+                title={selectedMessagePeerId === "group" ? tx("查看团队成员") : selectedMessagePeerId === "system" ? undefined : tx("查看成员信息")}
+                className="group/conversation flex min-w-0 flex-1 items-center gap-3 rounded-lg text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-default">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white shadow-sm shadow-blue-600/20">{selectedMessagePeerId === "system" ? <Bell className="h-[18px] w-[18px]" /> : selectedMessagePeerId === "group" ? <UsersRound className="h-[18px] w-[18px]" /> : Array.from(selectedPeer?.displayName || tx("成员"))[0]}</span>
+              <span className="flex min-w-0 flex-1 flex-col justify-center">
+                <span className="flex min-w-0 items-center gap-2 leading-4">
+                  {selectedMessagePeerId === "group" ? <span className="truncate text-left text-base font-normal text-gray-900 group-hover/conversation:text-blue-600 dark:text-gray-100 dark:group-hover/conversation:text-blue-300">{meInfo?.team.name || tx("团队群聊")}</span> : <span className="truncate text-base font-normal text-gray-900 dark:text-gray-100">{selectedMessagePeerId === "system" ? tx("系统消息") : selectedPeer?.displayName || tx("请选择成员")}</span>}
                   {selectedMessagePeerId !== "system" && selectedMessagePeerId !== "group" && selectedPeer ? <span className="shrink-0 rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-normal leading-none text-blue-600 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300">{tx(getRoleLabel(selectedPeer.role))}</span> : null}
-                </div>
-                {selectedMessagePeerId === "group" ? <button type="button" onClick={() => setMessageGroupMembersOpen(true)} className="truncate text-left text-[11px] font-normal leading-[0.875rem] text-gray-400 hover:text-blue-500">{tx("群聊共 {count} 人 · 当前在线 {online} 人", { count: messageMembers.length, online: onlineMessageMemberCount })}</button> : selectedMessagePeerId !== "system" && selectedPeer ? <div className={`truncate text-[11px] font-normal leading-[0.875rem] ${selectedPeerOnline ? "text-blue-600 dark:text-blue-300" : "text-gray-400"}`}>{tx("最近登录：{status}", { status: selectedPeerOnline ? tx("当前在线") : formatStandardDateTimeMinute(selectedPeer.lastSignInAt) })}</div> : null}
-              </div>
+                </span>
+                {selectedMessagePeerId === "group" ? <span className="truncate text-left text-[11px] font-normal leading-[0.875rem] text-gray-400 group-hover/conversation:text-blue-500">{tx("群聊共 {count} 人 · 当前在线 {online} 人", { count: messageMembers.length, online: onlineMessageMemberCount })}</span> : selectedMessagePeerId !== "system" && selectedPeer ? <span className={`truncate text-[11px] font-normal leading-[0.875rem] ${selectedPeerOnline ? "text-blue-600 dark:text-blue-300" : "text-gray-400"}`}>{tx("最近登录：{status}", { status: selectedPeerOnline ? tx("当前在线") : formatStandardDateTimeMinute(selectedPeer.lastSignInAt) })}</span> : null}
+              </span>
+              </button>
               {selectedMessagePeerId === "system" ? <div className="flex h-8 shrink-0 items-center gap-1"><button type="button" onClick={() => setMessageSystemFilter("pending")} className={`inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-[11px] font-medium transition-colors ${messageSystemFilter === "pending" ? "bg-blue-600 text-white shadow-sm" : "bg-gray-50 text-gray-500 hover:bg-blue-50 hover:text-blue-600 dark:bg-gray-800/70 dark:text-gray-400 dark:hover:bg-blue-950/30 dark:hover:text-blue-300"}`}>{tx("待处理")}<span className={`rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${messageSystemFilter === "pending" ? "bg-white/20" : "bg-gray-200/70 dark:bg-gray-700"}`}>{systemPendingCount}</span></button><button type="button" onClick={() => setMessageSystemFilter("processed")} className={`inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-[11px] font-medium transition-colors ${messageSystemFilter === "processed" ? "bg-blue-600 text-white shadow-sm" : "bg-gray-50 text-gray-500 hover:bg-blue-50 hover:text-blue-600 dark:bg-gray-800/70 dark:text-gray-400 dark:hover:bg-blue-950/30 dark:hover:text-blue-300"}`}>{tx("已处理")}<span className={`rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${messageSystemFilter === "processed" ? "bg-white/20" : "bg-gray-200/70 dark:bg-gray-700"}`}>{systemProcessedCount}</span></button></div> : null}
               <div ref={messageDateRangeRef} className="relative hidden shrink-0 lg:block">
                 <button
@@ -13372,8 +13298,20 @@ export default function R2Admin() {
               <button type="button" onClick={closeSelectedConversation} className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700 md:inline-flex dark:hover:bg-gray-800 dark:hover:text-gray-200" title={tx("关闭会话")} aria-label={tx("关闭会话")}><X className="h-4 w-4" /></button>
             </div>
             <div className="relative min-h-0 flex-1">
-            <div
-              ref={messageListRef}
+            <MessageHistoryViewport
+              listRef={messageListRef}
+              positions={messageReadingPositionsRef}
+              conversationKey={JSON.stringify([currentUserId, meInfo?.team.id, selectedMessagePeerId, messageDateFrom, messageDateTo, selectedMessagePeerId === "system" ? messageSystemFilter : ""])}
+              active={messagesPageOpen && (!isMobile || messageMobileConversationOpen)}
+              system={selectedMessagePeerId === "system"}
+              loading={messagesLoadingVisual}
+              firstUnreadId={messageUnreadBoundary?.peerId === selectedMessagePeerId
+                ? messageUnreadBoundary.messageId
+                : conversationMessages.find(message => !message.readAt && message.recipientUserId === currentUserId && message.senderUserId !== currentUserId)?.id}
+              onPosition={atBottom => {
+                messageNearBottomRef.current = atBottom;
+                setMessageShowJumpToBottom(!atBottom);
+              }}
               onScroll={handleMessageListScroll}
               className={`h-full bg-gray-50/50 p-2.5 dark:bg-gray-950/40 sm:p-4 ${conversationMessages.length > 0 ? "space-y-2 overflow-y-auto" : "overflow-y-hidden"}`}
             >
@@ -13399,17 +13337,9 @@ export default function R2Admin() {
                   && messageUnreadBoundary.messageId === message.id;
                 const messageDecorations = <>
                   {showDateGroup ? <div className="flex items-center justify-center py-0.5" role="separator" aria-label={formatMessageDateGroup(message.createdAt, new Date(messageSyncClock), locale)}><span className="shrink-0 rounded-full bg-gray-200/70 px-2 py-0.5 text-[10px] font-medium text-gray-500 dark:bg-gray-800 dark:text-gray-400">{formatMessageDateGroup(message.createdAt, new Date(messageSyncClock), locale)}</span></div> : null}
-                  {showUnreadDivider ? <div className="flex items-center gap-3 py-1" role="separator" aria-label="以下为未读消息"><span className="h-px flex-1 bg-red-200 dark:bg-red-900/70" /><span className="shrink-0 text-[11px] font-medium text-red-500 dark:text-red-300">以下为未读消息</span><span className="h-px flex-1 bg-red-200 dark:bg-red-900/70" /></div> : null}
+                  {showUnreadDivider ? <div className="flex items-center gap-3 py-1" role="separator" aria-label={tx("以下为未读消息")}><span className="h-px flex-1 bg-red-200 dark:bg-red-900/70" /><span className="shrink-0 text-[11px] font-medium text-red-500 dark:text-red-300">{tx("以下为未读消息")}</span><span className="h-px flex-1 bg-red-200 dark:bg-red-900/70" /></div> : null}
                 </>;
                 const reviewing = Boolean(message.relatedId && messageReviewLoadingId === message.relatedId);
-                const deliveryLabel = message.deliveryState === "sending"
-                  ? "发送中"
-                  : message.deliveryState === "failed"
-                    ? "发送失败"
-                    : message.isGroup
-                      ? "发送完毕"
-                      : `发送完毕 · ${message.readAt ? "已读" : "未读"}`;
-                const parsedMessage = parseMessageQuote(message.body);
                 if (message.kind === "system") {
                   const statusLabel = relatedRequest?.status === "approved"
                     ? "已批准"
@@ -13511,61 +13441,67 @@ export default function R2Admin() {
                     </React.Fragment>
                   );
                 }
+                const attachment = message.attachment;
+                const attachmentButtons = attachment && (
+                  <span className={`@container grid gap-1.5 md:gap-1 ${attachment.itemType === "folder" ? "grid-cols-1" : "grid-cols-3"}`}>
+                    {[
+                      { label: tx("预览"), icon: Eye, onClick: () => void previewMessageAttachment(attachment), fileOnly: true },
+                      { label: tx("下载"), icon: Download, onClick: () => void downloadMessageAttachment(attachment), fileOnly: true },
+                      { label: tx("定位"), icon: FolderOpen, onClick: () => locateMessageAttachment(attachment) },
+                    ].map(({ label, icon: Icon, onClick, fileOnly }) => fileOnly && attachment.itemType === "folder" ? null : (
+                      <button key={label} type="button" onClick={onClick} title={label} aria-label={label}
+                        className={`inline-flex h-8 items-center justify-center gap-0.5 rounded-lg border text-[11px] font-normal transition-colors md:h-[22px] md:rounded-md md:text-[10px] ${own
+                          ? "border-white/30 bg-white/15 text-white hover:bg-white/25 active:bg-white/25"
+                          : "border-blue-200 bg-blue-50 text-blue-600 hover:bg-blue-100 active:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/50 dark:text-blue-300 dark:hover:bg-blue-900/60"}`}>
+                        <Icon className="size-4 shrink-0 @[14rem]:size-3.5 md:size-3" />
+                        <span className={attachment.itemType === "folder" ? "truncate" : "hidden truncate @[14rem]:block md:block"}>{label}</span>
+                      </button>
+                    ))}
+                  </span>
+                );
+                const parsedMessage = parseMessageQuote(message.body);
+                const validDate = !Number.isNaN(currentDate.getTime());
                 return (
                   <React.Fragment key={message.id}>
-                  {messageDecorations}
-                  <div id={`message-row-${message.id}`} className={`flex items-start gap-2 transition-colors ${own ? "flex-row-reverse" : "flex-row"} ${messageQuoteHighlightId === message.id ? "r2-message-quote-highlight -mx-2.5 px-2.5 sm:-mx-4 sm:px-4" : ""}`}>
-                    {message.isGroup ? (
-                      <button type="button" onClick={() => senderMember && setMessageMemberDetail(senderMember)} title={tx("查看成员信息")} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-xs font-semibold text-white shadow-sm transition-transform hover:scale-105">
-                        {Array.from(senderMember?.displayName || (own ? displayName : "员"))[0]?.toUpperCase()}
-                      </button>
-                    ) : <span title={own ? displayName : selectedPeer?.displayName || tx("成员")} className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold text-white shadow-sm ${own ? "bg-blue-600" : "bg-gradient-to-br from-blue-500 to-indigo-600"}`}>{Array.from(own ? displayName : selectedPeer?.displayName || "员")[0]?.toUpperCase()}</span>}
-                    <div className={`flex min-w-0 max-w-[calc(100%_-_2.5rem)] flex-col sm:max-w-[76%] ${own ? "items-end" : "items-start"}`}>
-                      <button type="button" onClick={() => senderMember && setMessageMemberDetail(senderMember)} disabled={!senderMember} className="mb-0.5 px-1 text-[10px] leading-4 text-gray-500 hover:text-blue-600 disabled:cursor-default disabled:hover:text-gray-500 dark:text-gray-400 dark:hover:text-blue-300"><span>{senderMember?.displayName || (own ? displayName : selectedPeer?.displayName || "未命名成员")}</span>{senderRole ? <span className="ml-1 text-gray-400 dark:text-gray-500">· {tx(getRoleLabel(senderRole))}</span> : null}</button>
-                      <div onContextMenu={(event) => openMessageContextMenu(event, message)} title={tx("右键打开消息操作")} className={`w-full rounded-lg px-3 py-2 text-[14px] font-normal leading-5 shadow-sm ${own ? "bg-blue-600 text-white" : "border border-gray-200 bg-gray-100/90 text-gray-800 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"}`}>
-                        {parsedMessage.quote ? <button type="button" onClick={(event) => { event.stopPropagation(); locateQuotedMessage(parsedMessage.quote!, message.id); }} title={tx("点击跳转到原消息")} className={`mb-1.5 block w-full cursor-pointer overflow-hidden rounded-lg border-l-2 px-2.5 py-1.5 text-left transition-colors ${own ? "border-white/70 bg-white/10 hover:bg-white/20" : "border-blue-500 bg-white/70 hover:bg-blue-50 dark:bg-gray-900/50 dark:hover:bg-gray-900/80"}`}>
-                          <div className={`flex items-center gap-1 text-[10px] font-medium leading-4 ${own ? "text-blue-100" : "text-blue-600 dark:text-blue-300"}`}><Quote className="h-3 w-3" />引用 {parsedMessage.quote.sender}</div>
-                          {parsedMessage.quote.attachment ? <div className={`mt-0.5 flex items-center gap-1.5 text-xs ${own ? "text-white" : "text-gray-700 dark:text-gray-200"}`}><FileIcon className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{parsedMessage.quote.attachment.name}</span><span className={`shrink-0 text-[10px] ${own ? "text-blue-100" : "text-gray-400"}`}>{formatSize(parsedMessage.quote.attachment.size)}</span></div> : <div className={`mt-0.5 line-clamp-2 text-xs leading-4 ${own ? "text-blue-50" : "text-gray-600 dark:text-gray-300"}`}>{parsedMessage.quote.text || "消息内容"}</div>}
-                        </button> : null}
-                        {message.attachment ? (
-                          <div className="min-w-[11rem] sm:min-w-[16rem]">
-                            <div className={`group/file flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 ${own ? "bg-white/10" : "bg-white/60 dark:bg-gray-900/45"}`}>
-                              <span className="flex h-10 w-10 shrink-0 items-center justify-center"><img src={getFileIconSrc(message.attachment.itemType === "folder" ? "folder" : "file", message.attachment.name)} alt="" aria-hidden="true" className="h-9 w-9 object-contain" draggable={false} /></span>
-                              <span className="relative min-w-0 flex-1 overflow-hidden">
-                                <span className="block transition-all duration-200 ease-out md:group-hover/file:-translate-y-1 md:group-hover/file:opacity-0 md:group-focus-within/file:-translate-y-1 md:group-focus-within/file:opacity-0">
-                                  <span className={`block truncate text-sm font-normal leading-5 ${own ? "text-white" : "text-gray-900 dark:text-gray-100"}`}>{message.attachment.name}</span>
-                                  <span className={`block truncate text-[10px] font-normal leading-[0.875rem] ${own ? "text-blue-100" : "text-gray-400"}`}>{message.attachment.itemType === "folder" ? "文件夹" : formatSize(message.attachment.size)}<span className="hidden md:inline"> · 移入显示操作</span></span>
-                                </span>
-                                <span className="pointer-events-none absolute inset-0 hidden translate-y-1 flex-col justify-center gap-0.5 opacity-0 transition-all duration-200 ease-out md:flex md:group-hover/file:pointer-events-auto md:group-hover/file:translate-y-0 md:group-hover/file:opacity-100 md:group-focus-within/file:pointer-events-auto md:group-focus-within/file:translate-y-0 md:group-focus-within/file:opacity-100">
-                                  <span title={message.attachment.name} className={`block truncate px-0.5 text-[9px] font-medium leading-[10px] ${own ? "text-blue-50" : "text-gray-700 dark:text-gray-200"}`}>{message.attachment.name}</span>
-                                  <span className={`grid gap-1 ${message.attachment.itemType === "folder" ? "grid-cols-1" : "grid-cols-3"}`}>
-                                  {message.attachment.itemType === "folder" ? null : <button type="button" onClick={() => void previewMessageAttachment(message.attachment!)} className={`inline-flex h-[22px] items-center justify-center gap-0.5 rounded-md border text-[10px] font-normal transition-colors ${own ? "border-white/30 bg-white/15 text-white hover:bg-white/25" : "border-blue-200 bg-blue-50 text-blue-600 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/50 dark:text-blue-300 dark:hover:bg-blue-900/60"}`}><Eye className="h-3 w-3" />预览</button>}
-                                  {message.attachment.itemType === "folder" ? null : <button type="button" onClick={() => void downloadMessageAttachment(message.attachment!)} className={`inline-flex h-[22px] items-center justify-center gap-0.5 rounded-md border text-[10px] font-normal transition-colors ${own ? "border-white/30 bg-white/15 text-white hover:bg-white/25" : "border-blue-200 bg-blue-50 text-blue-600 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/50 dark:text-blue-300 dark:hover:bg-blue-900/60"}`}><Download className="h-3 w-3" />下载</button>}
-                                  <button type="button" onClick={() => locateMessageAttachment(message.attachment!)} className={`inline-flex h-[22px] items-center justify-center gap-0.5 rounded-md border text-[10px] font-normal transition-colors ${own ? "border-white/30 bg-white/15 text-white hover:bg-white/25" : "border-blue-200 bg-blue-50 text-blue-600 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/50 dark:text-blue-300 dark:hover:bg-blue-900/60"}`}><FolderOpen className="h-3 w-3" />定位</button>
-                                  </span>
-                                </span>
+                    {messageDecorations}
+                    <MessageBubble message={message} own={own}
+                      sender={senderMember?.displayName || (own ? displayName : selectedPeer?.displayName) || tx("未命名成员")}
+                      role={senderRole ? tx(getRoleLabel(senderRole)) : undefined}
+                      onShowMember={senderMember ? () => setMessageMemberDetail(senderMember) : undefined}
+                      onContextMenu={event => openMessageContextMenu(event, message)}
+                      highlighted={messageQuoteHighlightId === message.id}
+                      time={validDate ? messageTime.format(currentDate) : "–"}
+                      dateTimeLabel={validDate ? messageDateTime.format(currentDate) : "–"}
+                    >
+                      {parsedMessage.quote ? <button type="button" onClick={(event) => { event.stopPropagation(); locateQuotedMessage(parsedMessage.quote!, message.id); }} title={tx("点击跳转到原消息")} className={`mb-1.5 block w-full cursor-pointer overflow-hidden rounded-lg border-l-2 px-2.5 py-1.5 text-left transition-colors ${own ? "border-white/70 bg-white/10 hover:bg-white/20" : "border-blue-500 bg-white/70 hover:bg-blue-50 dark:bg-gray-900/50 dark:hover:bg-gray-900/80"}`}>
+                        <div className={`flex items-center gap-1 text-[10px] font-medium leading-4 ${own ? "text-blue-100" : "text-blue-600 dark:text-blue-300"}`}><Quote className="h-3 w-3" />{tx("引用 {name}", { name: parsedMessage.quote.sender })}</div>
+                        {parsedMessage.quote.attachment ? <div className={`mt-0.5 flex items-center gap-1.5 text-xs ${own ? "text-white" : "text-gray-700 dark:text-gray-200"}`}><FileIcon className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{parsedMessage.quote.attachment.name}</span><span className={`shrink-0 text-[10px] ${own ? "text-blue-100" : "text-gray-400"}`}>{formatSize(parsedMessage.quote.attachment.size)}</span></div> : <div className={`mt-0.5 line-clamp-2 text-xs leading-4 ${own ? "text-blue-50" : "text-gray-600 dark:text-gray-300"}`}><MessageEmojiText text={parsedMessage.quote.text || tx("消息内容")} /></div>}
+                      </button> : null}
+                      {attachment ? (
+                        <div className="w-64 max-w-full sm:w-72">
+                          <div className={`group/file flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 ${own ? "bg-white/10" : "bg-white/60 dark:bg-gray-900/45"}`}>
+                            <span className="flex h-10 w-10 shrink-0 items-center justify-center"><img src={getFileIconSrc(attachment.itemType === "folder" ? "folder" : "file", attachment.name)} alt="" aria-hidden="true" className="h-9 w-9 object-contain" draggable={false} /></span>
+                            <span className="relative min-w-0 flex-1 overflow-hidden">
+                              <span className="block transition-all duration-200 ease-out md:group-hover/file:-translate-y-1 md:group-hover/file:opacity-0 md:group-focus-within/file:-translate-y-1 md:group-focus-within/file:opacity-0">
+                                <span className={`block truncate text-sm font-normal leading-5 ${own ? "text-white" : "text-gray-900 dark:text-gray-100"}`}>{attachment.name}</span>
+                                <span className={`block truncate text-[10px] font-normal leading-[0.875rem] ${own ? "text-blue-100" : "text-gray-400"}`}>{attachment.itemType === "folder" ? tx("文件夹") : formatSize(attachment.size)}<span className="hidden md:inline"> · {tx("移入显示操作")}</span></span>
                               </span>
-                            </div>
-                            <div className={`mt-2 grid gap-1.5 md:hidden ${message.attachment.itemType === "folder" ? "grid-cols-1" : "grid-cols-3"}`}>
-                              {message.attachment.itemType === "folder" ? null : <button type="button" onClick={() => void previewMessageAttachment(message.attachment!)} className={`inline-flex h-8 items-center justify-center gap-1 rounded-lg border text-xs font-normal ${own ? "border-white/30 bg-white/10 text-white active:bg-white/25" : "border-blue-200 bg-blue-50 text-blue-600 active:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/50 dark:text-blue-300"}`}><Eye className="h-3.5 w-3.5" />预览</button>}
-                              {message.attachment.itemType === "folder" ? null : <button type="button" onClick={() => void downloadMessageAttachment(message.attachment!)} className={`inline-flex h-8 items-center justify-center gap-1 rounded-lg border text-xs font-normal ${own ? "border-white/30 bg-white/10 text-white active:bg-white/25" : "border-blue-200 bg-blue-50 text-blue-600 active:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/50 dark:text-blue-300"}`}><Download className="h-3.5 w-3.5" />下载</button>}
-                              <button type="button" onClick={() => locateMessageAttachment(message.attachment!)} className={`inline-flex h-8 items-center justify-center gap-1 rounded-lg border text-xs font-normal ${own ? "border-white/30 bg-white/10 text-white active:bg-white/25" : "border-blue-200 bg-blue-50 text-blue-600 active:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/50 dark:text-blue-300"}`}><FolderOpen className="h-3.5 w-3.5" />定位</button>
-                            </div>
+                              <span className="pointer-events-none absolute inset-0 hidden translate-y-1 flex-col justify-center gap-0.5 opacity-0 transition-all duration-200 ease-out md:flex md:group-hover/file:pointer-events-auto md:group-hover/file:translate-y-0 md:group-hover/file:opacity-100 md:group-focus-within/file:pointer-events-auto md:group-focus-within/file:translate-y-0 md:group-focus-within/file:opacity-100">
+                                <span title={attachment.name} className={`block truncate px-0.5 text-[9px] font-medium leading-[10px] ${own ? "text-blue-50" : "text-gray-700 dark:text-gray-200"}`}>{attachment.name}</span>
+                                {attachmentButtons}
+                              </span>
+                            </span>
                           </div>
-                        ) : <div className="whitespace-pre-wrap break-words text-justify [text-justify:inter-character]">{parsedMessage.body}</div>}
-                        <div className={`mt-0.5 flex items-center justify-end gap-1 text-[9px] font-normal leading-3 ${own ? "text-blue-100" : "text-gray-400"}`}>
-                          {own ? <><span>{deliveryLabel}</span><span aria-hidden="true">·</span></> : null}
-                          <span>{formatDateYmd(message.createdAt)} {formatTimeOnly(message.createdAt).slice(0, 5)}</span>
+                          <div className="mt-2 md:hidden">{attachmentButtons}</div>
                         </div>
-                      </div>
-                    </div>
-                  </div>
+                      ) : <div dir="auto" className="whitespace-pre-wrap"><MessageEmojiText text={parsedMessage.body} /></div>}
+                    </MessageBubble>
                   </React.Fragment>
                 );
               })}
               {conversationMessages.length > 0 ? <div ref={messageListEndRef} /> : null}
-            </div>
-            {selectedMessagePeerId !== "system" && messageShowJumpToBottom ? <button type="button" onClick={() => scrollMessageListToBottom()} className="absolute bottom-4 right-4 inline-flex h-9 items-center gap-1.5 rounded-full border border-blue-200 bg-white px-3 text-xs font-medium text-blue-600 shadow-lg shadow-blue-900/10 transition-transform hover:-translate-y-0.5 hover:bg-blue-50 dark:border-blue-800 dark:bg-gray-900 dark:text-blue-300 dark:hover:bg-blue-950/40"><ChevronDown className="h-4 w-4" />{tx("回到底部")}</button> : null}
+            </MessageHistoryViewport>
+            {selectedMessagePeerId !== "system" && (messageShowJumpToBottom || (process.env.NODE_ENV === "development" && messageJumpButtonPreview)) ? <button type="button" onClick={() => { setMessageJumpButtonPreview(false); scrollMessageListToBottom(); }} className="absolute bottom-4 right-4 inline-flex h-7 items-center gap-1.5 rounded-full border border-gray-200 bg-white px-3 text-xs font-medium text-blue-600 shadow-sm transition-colors duration-150 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-blue-300 dark:hover:bg-gray-700"><ChevronDown className="h-3.5 w-3.5" />{tx("回到最新消息")}</button> : null}
             </div>
             {selectedMessagePeerId === "system" ? <div className="shrink-0 border-t border-gray-200 bg-white px-3 py-3 text-center text-xs font-normal text-gray-400 dark:border-gray-800 dark:bg-gray-900">{tx("系统消息仅用于通知，无需回复")}</div> : <div className="shrink-0 bg-white px-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] pt-1 dark:bg-gray-900 sm:px-3 sm:pb-3 sm:pt-1">
               <div style={{ height: messageComposerHeight + (messageQuoteTarget ? 54 : 0) }} className="relative flex flex-col overflow-hidden rounded-xl border border-gray-200 bg-white pt-3 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/15 dark:border-gray-700 dark:bg-gray-950">
@@ -13599,11 +13535,21 @@ export default function R2Admin() {
                     <button type="button" onClick={() => setMessageQuoteTarget(null)} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-gray-400 hover:bg-white hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-gray-200" title={tx("取消引用")} aria-label={tx("取消引用")}><X className="h-4 w-4" /></button>
                   </div>;
                 })() : null}
-                <textarea ref={messageDraftRef} value={messageDraft} onChange={(event) => setMessageDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void sendMessage(); } }} maxLength={2000} placeholder={isMobile ? tx("输入消息…") : tx("输入消息，Enter 发送，Shift + Enter 换行")} className="min-h-0 w-full flex-1 resize-none bg-transparent px-3 pb-2 pt-1 text-justify text-sm font-normal leading-5 text-gray-900 outline-none [text-justify:inter-character] placeholder:text-gray-400 dark:text-gray-100" />
+                <textarea ref={messageDraftRef} value={messageDraft} onChange={(event) => setMessageDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void sendMessage(); } }} maxLength={2000} placeholder={isMobile ? tx("输入消息…") : tx("输入消息，Enter 发送，Shift + Enter 换行")} className="r2-message-draft min-h-0 w-full flex-1 resize-none bg-transparent px-3 pb-2 pt-1 text-justify text-sm font-normal text-gray-900 outline-none [text-justify:inter-character] placeholder:text-gray-400 dark:text-gray-100" />
                 <div className="flex h-11 shrink-0 items-center justify-between gap-3 border-t border-gray-100 bg-gray-50/70 px-2.5 dark:border-gray-800 dark:bg-gray-900/70">
                   <div className="flex min-w-0 items-center gap-2">
-                    <button type="button" onClick={openMessageFilePicker} disabled={messageSending} className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-normal text-gray-600 transition-colors hover:bg-blue-50 hover:text-blue-600 disabled:opacity-40 dark:text-gray-300 dark:hover:bg-blue-950/30 dark:hover:text-blue-300" aria-label={tx("选择文件")}><Paperclip className="h-4 w-4" /><span>{tx("选择文件")}</span></button>
-                    <span className="hidden truncate text-[10px] font-normal text-gray-400 sm:block">{tx("支持从全部文件多选发送")}</span>
+                    <MessageEmojiPicker key={selectedMessagePeerId} inputRef={messageDraftRef} disabled={messageSending}
+                      theme={themeMode === "dark" || (themeMode === "system" && prefersDark) ? "dark" : "light"}
+                      onSelect={(emoji, start, end) => {
+                        const next = messageDraft.slice(0, start) + emoji + messageDraft.slice(end);
+                        if (next.length > 2000) return;
+                        setMessageDraft(next);
+                        window.requestAnimationFrame(() => {
+                          messageDraftRef.current?.focus();
+                          messageDraftRef.current?.setSelectionRange(start + emoji.length, start + emoji.length);
+                        });
+                      }} />
+                    <button type="button" onClick={openMessageFilePicker} disabled={messageSending} className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-normal text-gray-600 transition-colors hover:text-blue-600 disabled:opacity-40 dark:text-gray-300 dark:hover:text-blue-300" aria-label={tx("选择文件")}><Paperclip className="h-4 w-4" strokeWidth={1.75} /><span>{tx("选择文件")}</span></button>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
                     <span className="text-[10px] font-normal tabular-nums text-gray-400">{messageDraft.length}/2000</span>
@@ -16664,14 +16610,14 @@ export default function R2Admin() {
                         <div className="min-w-0">
                           <div className="font-medium text-gray-800 truncate dark:text-gray-100">{share.itemName}</div>
                           <div className="mt-0.5 text-xs text-gray-500 truncate dark:text-gray-400">
-                            {share.isCollection ? `文件集合 · ${share.collectionCount ?? 0} 项` : share.itemType === "folder" ? "文件夹" : "文件"} · 创建于 {new Date(share.createdAt).toLocaleString()}
+                            {share.isCollection ? `文件集合 · ${share.collectionCount ?? 0} 项` : share.itemType === "folder" ? "文件夹" : "文件"} · 创建于 {formatDateTime(share.createdAt)}
                           </div>
                           {share.note ? (
                             <div className="mt-1 text-xs text-gray-600 truncate dark:text-gray-300">备注：{share.note}</div>
                           ) : null}
                         </div>
                         <div className="text-xs text-gray-600 self-center dark:text-gray-300">
-                          {share.expiresAt ? new Date(share.expiresAt).toLocaleDateString() : "永久"}
+                          {share.expiresAt ? formatDateOnly(share.expiresAt) : "永久"}
                         </div>
                         <div className="text-xs text-gray-600 self-center dark:text-gray-300">{share.passcodeEnabled ? "已启用" : "未启用"}</div>
                         <div className="self-center">
@@ -18975,6 +18921,19 @@ export default function R2Admin() {
               </select>
             </div>
             <div className="mt-1.5 text-[10px] leading-4 text-gray-400 dark:text-gray-500">先进入目标页面或打开弹窗，再选择状态；不会执行真实操作。</div>
+            <div className="my-2 h-px bg-gray-100 dark:bg-gray-800" />
+            <div className="flex items-center gap-1.5">
+              <span className="mr-1 text-[11px] font-medium text-gray-500 dark:text-gray-400">最新消息按钮</span>
+              {([[false, "真实状态"], [true, "显示按钮"]] as const).map(([show, label]) => (
+                <button key={label} type="button" onClick={() => setMessageJumpButtonPreview(show)}
+                  className={`rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${messageJumpButtonPreview === show
+                    ? "bg-blue-600 text-white shadow-sm"
+                    : "bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"}`}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="mt-1.5 text-[10px] leading-4 text-gray-400 dark:text-gray-500">打开群聊或私聊后选择“显示按钮”，点击聊天中的按钮可跳到最新消息并退出预览。</div>
             <div className="my-2 h-px bg-gray-100 dark:bg-gray-800" />
             <div className="flex items-center gap-1.5">
               <span className="mr-1 text-[11px] font-medium text-gray-500 dark:text-gray-400">连接状态</span>

@@ -65,6 +65,64 @@ test("interaction translations cover every locale and retain interpolation value
   assert.equal(tx("下载完成"), "Download complete");
 });
 
+test("message bubbles show compact time and accessible receipt icons outside the text", () => {
+  const { Check, CheckCheck, Clock3, CircleAlert } = require("lucide-react");
+  const Bubble = loader({ "./I18nProvider": { useI18n: () => ({ tx }) } })("components/MessageBubble.tsx").default;
+  const createdAt = "2026-08-22T10:20:00Z";
+  const render = (state, own = true) => Bubble({
+    message: { id: "msg", createdAt, ...state }, own, sender: "Alex", children: "Hello",
+    time: "10:20", dateTimeLabel: "Aug 22, 2026, 10:20", onContextMenu() {},
+  });
+  const receipt = node => node.props?.role === "img";
+  for (const [state, icon, label] of [
+    [{ deliveryState: "sending" }, Clock3, "Sending"],
+    [{ deliveryState: "failed" }, CircleAlert, "Failed to send"],
+    [{ readAt: null }, Check, "Sent · Unread"],
+    [{ readAt: createdAt }, CheckCheck, "Read"],
+    [{ isGroup: true, readAt: createdAt, readByOther: false }, Check, "Sent"],
+    [{ isGroup: true, readAt: createdAt, readByOther: true }, CheckCheck, "Read by at least one group member"],
+  ]) {
+    const row = render(state);
+    const bubble = find(row, node => node.props?.onContextMenu);
+    assert.equal(textOf(bubble), "Hello");
+    assert.equal(find(bubble, receipt), null);
+    assert.equal(textOf(find(row, node => node.type === "time")), "10:20");
+    assert.equal(find(row, receipt).type, icon);
+    assert.equal(find(row, receipt).props["aria-label"], label);
+    assert.ok(bubble.props.title.includes("Aug 22, 2026") && bubble.props.title.includes(label));
+  }
+  assert.equal(find(render({ readAt: createdAt }, false), receipt), null);
+});
+
+test("group receipts ignore the sender's read copy regardless of row order", async () => {
+  const now = new Date().toISOString();
+  const own = { id: "self", sender_user_id: "me", recipient_user_id: "me", kind: "direct", body: "Hello",
+    related_type: "team_group", related_id: "group-message", read_at: now, created_at: now };
+  const unread = { ...own, id: "unread", recipient_user_id: "peer1", read_at: null };
+  const read = { ...own, id: "read", recipient_user_id: "peer2" };
+  let rows;
+  const { GET } = loader({
+    "@/lib/access-control": {
+      getAppAccessContextFromRequest: async () => ({ team: { id: "team" }, user: { id: "me" } }),
+      listProfilesByUserIds: async () => [{ user_id: "me", updated_at: now }],
+    },
+    "@/lib/supabase": {
+      supabaseAdminAuthFetch: async () => Response.json({ users: [] }),
+      supabaseAdminRestFetch: async query => query.startsWith("app_messages?") ? rows : [],
+      readSupabaseRestArray: async data => data,
+    },
+    "@/lib/error-zh": { toChineseErrorMessage: error => error.message },
+  })("lib/api-routes/messages/route.ts");
+  for (rows of [[own], [own, unread], [read, own, unread], [own, unread, read]]) {
+    const { messages } = await (await GET()).json();
+    assert.equal(messages.length, 1);
+    assert.equal(messages[0].id, own.id);
+    assert.equal(messages[0].readAt, now);
+    assert.equal(messages[0].readByOther, rows.includes(read));
+    assert.equal(messages[0].readByOtherAt, rows.includes(read) ? now : null);
+  }
+});
+
 test("toolbar hover titles translate their conditional states and preserve folder names", () => {
   const source = fs.readFileSync(path.resolve(__dirname, "../app/page.tsx"), "utf8");
   const parsed = ts.createSourceFile("page.tsx", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);

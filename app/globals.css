@@ -5,6 +5,18 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+@font-face {
+  font-family: "R2 Composer Emoji";
+  src: local("Apple Color Emoji"), local("Segoe UI Emoji"), local("Noto Color Emoji");
+  size-adjust: 145%;
+  unicode-range: U+200D, U+20E3, U+2190-21FF, U+2300-23FF, U+2600-27BF, U+2B00-2BFF, U+FE0F, U+1F000-1FAFF;
+}
+
+.r2-message-draft {
+  font-family: "R2 Composer Emoji", var(--font-sans);
+  line-height: 1.75rem;
+}
+
 @layer base {
   :root {
     /* Interface typography uses the self-hosted Xiaomi MiSans web font. */
@@ -981,15 +993,27 @@
 
 @keyframes r2-message-quote-highlight {
   0%, 100% {
-    background-color: transparent;
+    opacity: 1;
   }
-  20%, 65% {
-    background-color: rgb(219 234 254 / 0.92);
+  50% {
+    opacity: 0.45;
   }
 }
 
 .r2-message-quote-highlight {
-  animation: r2-message-quote-highlight 1.6s ease-in-out both;
+  --message-highlight-base: #fff;
+  --message-highlight-pulse: #dbeafe;
+  animation: r2-message-quote-highlight 0.55s ease-in-out 3 both;
+}
+
+.dark .r2-message-quote-highlight {
+  --message-highlight-base: #1f2937;
+  --message-highlight-pulse: #374151;
+}
+
+.r2-message-quote-highlight[data-own="true"] {
+  --message-highlight-base: #2563eb;
+  --message-highlight-pulse: #1d4ed8;
 }
 
 @media (max-width: 767px) {
@@ -1536,7 +1560,7 @@
 
   .r2-message-quote-highlight {
     animation: none;
-    background-color: rgb(219 234 254 / 0.92);
+    background-color: var(--message-highlight-pulse);
   }
 }
 

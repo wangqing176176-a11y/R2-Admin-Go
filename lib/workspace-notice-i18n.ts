@@ -78,6 +78,7 @@ const copy: Translation[] = [
   ["选择转发到", "Forward to", "選擇轉寄對象", "転送先を選択", "Weiterleiten an", "Переслать в"],
   ["转发消息", "Forward message", "轉寄訊息", "メッセージを転送", "Nachricht weiterleiten", "Переслать сообщение"],
   ["回到底部", "Jump to latest", "回到底部", "最新へ移動", "Zum neuesten Eintrag", "К последним сообщениям"],
+  ["回到最新消息", "Jump to latest", "回到最新訊息", "最新のメッセージへ", "Zu den neuesten Nachrichten", "К новым сообщениям"],
   ["选择{type}：{name}", "Select {type}: {name}", "選擇{type}：{name}", "{type}を選択：{name}", "{type} auswählen: {name}", "Выбрать {type}: {name}"],
   ["取消选择{type}：{name}", "Deselect {type}: {name}", "取消選擇{type}：{name}", "{type}の選択を解除：{name}", "{type} abwählen: {name}", "Снять выбор {type}: {name}"],
   [["登录成功", "注册并登录成功"], "Signed in successfully", "已成功登入", "ログインしました", "Erfolgreich angemeldet", "Вход выполнен"],

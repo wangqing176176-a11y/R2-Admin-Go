@@ -42,11 +42,11 @@ const FilledCollaboratorsIcon = ({ className = "" }: { className?: string }) => 
   </svg>
 );
 
-const formatOnlineTime = (value: string | undefined, locale: string) => {
+const formatOnlineTime = (value: string | undefined, locale: string, timeZone?: string) => {
   if (!value) return null;
   const timestamp = new Date(value);
   if (Number.isNaN(timestamp.getTime())) return null;
-  return timestamp.toLocaleString(locale, { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
+  return timestamp.toLocaleString(locale, { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
 };
 
 export default function EditorPresenceMenu({
@@ -57,7 +57,7 @@ export default function EditorPresenceMenu({
   density = "default",
   mobileLayout = "stacked",
 }: EditorPresenceMenuProps) {
-  const { locale, tx } = useI18n();
+  const { locale, tx, timeZone } = useI18n();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const visibleEditors = useMemo(() => editors.slice(0, 3), [editors]);
@@ -186,7 +186,7 @@ export default function EditorPresenceMenu({
                     <span className="truncate text-[13px] font-semibold leading-4 text-slate-900 dark:text-slate-100">{editor.name}</span>
                     {editor.id === currentUserId ? <span className="shrink-0 text-[10px] text-blue-500">{tx("我")}</span> : null}
                   </span>
-                  <span className="mt-0.5 block text-[11px] leading-4 text-slate-500 dark:text-slate-400">{formatOnlineTime(editor.onlineAt, locale) ? tx("{time} 加入协作", { time: formatOnlineTime(editor.onlineAt, locale)! }) : tx("正在协作")}</span>
+                  <span className="mt-0.5 block text-[11px] leading-4 text-slate-500 dark:text-slate-400">{formatOnlineTime(editor.onlineAt, locale, timeZone) ? tx("{time} 加入协作", { time: formatOnlineTime(editor.onlineAt, locale, timeZone)! }) : tx("正在协作")}</span>
                 </span>
               </div>
             ))}
