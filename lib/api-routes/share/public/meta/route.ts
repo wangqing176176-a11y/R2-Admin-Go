@@ -47,6 +47,7 @@ export async function GET(req: NextRequest) {
       resolvePublicShareMeta(row),
       getTeamPreviewConfig(row.team_id),
     ]);
+    if (meta.passcodeEnabled) delete meta.note;
 
     if (meta.itemType === "file") {
       try {

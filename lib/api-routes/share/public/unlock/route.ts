@@ -13,7 +13,7 @@ import { validatePasscode } from "@/lib/share-security";
 export const runtime = "edge";
 
 const PASSCODE_MAX_FAILURES = 3;
-const PASSCODE_LOCK_MS = 3 * 60 * 60 * 1000;
+const PASSCODE_LOCK_MS = 10 * 60 * 1000;
 const PASSCODE_ATTEMPT_TTL_MS = 24 * 60 * 60 * 1000;
 
 type PasscodeAttemptState = {

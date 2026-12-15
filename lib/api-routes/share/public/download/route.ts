@@ -10,6 +10,8 @@ import {
   assertPublicShareNotLocked,
 } from "@/lib/shares";
 import { readShareAccessToken } from "@/lib/share-token";
+import { resolvePreviewKind } from "@/lib/preview-policy";
+import { getTeamPreviewConfig } from "@/lib/team-preview";
 import { toChineseErrorMessage } from "@/lib/error-zh";
 
 export const runtime = "edge";
@@ -37,11 +39,18 @@ export async function GET(req: NextRequest) {
     await readShareAccessToken(accessToken, row.id, row.share_code);
 
     const downloadKey = resolveShareDownloadKey(row, key);
+    if (forceDownload && meta.access === "preview") return json(403, { error: "该分享仅可预览" });
+    if (!forceDownload && meta.access === "download") return json(403, { error: "该分享仅可下载" });
+    if (meta.access === "preview") {
+      const { settings } = await getTeamPreviewConfig(row.team_id);
+      const kind = resolvePreviewKind(downloadKey, settings);
+      if (kind === "other" || kind === "local-media") return json(403, { error: "此文件暂不支持在线预览" });
+    }
     const filename = sanitizeShareFileName(downloadKey.split("/").pop() || meta.itemName || "download");
 
     const creds = await resolvePublicShareCredentials(row);
     const origin = new URL(req.url).origin;
-    const redirectUrl = await issueDownloadRedirectUrl(origin, creds, downloadKey, filename, forceDownload, forceProxy);
+    const redirectUrl = await issueDownloadRedirectUrl(origin, creds, downloadKey, filename, forceDownload, forceProxy || meta.access === "preview");
 
     void touchShareAccess(row);
     if (returnJsonUrl) {

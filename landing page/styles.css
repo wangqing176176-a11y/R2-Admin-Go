@@ -52,7 +52,7 @@ body {
   margin: 0;
   font-family: "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
   color: var(--text);
-  background: url("./beijingtutuya.webp") center / cover no-repeat fixed;
+  background: url("./login-screen.png") center / cover no-repeat fixed;
 }
 
 body::before {

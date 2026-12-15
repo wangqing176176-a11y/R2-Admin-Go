@@ -252,6 +252,10 @@ OneDrive、Dropbox 均使用 OAuth 登录，最终用户无需复制 Access Toke
 
 已有数据库升级时，另行执行 `supabase/app_team_preview_mode.sql`。
 
+已有数据库升级分享功能时，在 Supabase SQL Editor 执行一次 `supabase/share_settings.sql`。新安装已包含该字段。旧链接默认允许预览和下载，显示分享人与所属团队，隐藏分享时间和备注。管理分享时可调整这些选项，原链接保持不变。
+
+仅可预览会禁用站内下载并拒绝新的附件下载请求。浏览器必须接收预览内容，访客仍可能截图、另存或使用第三方查看器中的导出功能。已签发的直链在到期前可能仍然有效。
+
 启用登录公告前，已有安装还需执行 `supabase/app_announcements.sql`；新安装的 `app_rbac.sql` 已包含相同结构。该迁移创建公告、版本阅读记录和原子确认函数，限制直接客户端访问，公告与接收范围均由服务端按当前团队校验。未初始化时仅公告设置页提示初始化，不阻断现有登录。
 
 启用混合文件夹保护前，执行 `supabase/folder_access_policies.sql`（先完成上面的六个初始化脚本）。

@@ -191,7 +191,7 @@ const nodeIcon = (node: ArchiveNode) => {
   return <img src={getFileIconSrc(node.directory ? "folder" : "file", node.name)} alt="" aria-hidden="true" className="h-5 w-5 shrink-0 object-contain" draggable={false} />;
 };
 
-export default function LocalZipPreview({ sourceUrl, name = "压缩包", size, onNotify }: { sourceUrl: string; name?: string; size?: number; onNotify?: (notice: OperationNotice) => void }) {
+export default function LocalZipPreview({ canDownload = true, sourceUrl, name = "压缩包", size, onNotify }: { canDownload?: boolean; sourceUrl: string; name?: string; size?: number; onNotify?: (notice: OperationNotice) => void }) {
   const { tx } = useI18n();
   const mobileActionsRef = useRef<HTMLDivElement>(null);
   const searchHeaderRef = useRef<HTMLDivElement>(null);
@@ -434,7 +434,7 @@ export default function LocalZipPreview({ sourceUrl, name = "压缩包", size, o
   };
 
   const downloadEntry = async () => {
-    if (!selectedNode?.entry) return;
+    if (!canDownload || !selectedNode?.entry) return;
     try {
       const blob = await selectedNode.entry.extract();
       const url = URL.createObjectURL(blob);
@@ -495,21 +495,22 @@ export default function LocalZipPreview({ sourceUrl, name = "压缩包", size, o
     }
     if (preview.kind === "unsupported" || preview.kind === "error") return <div className="flex h-full items-center justify-center bg-white p-6 text-center dark:bg-gray-950"><div className="max-w-md"><FileIcon className="mx-auto h-12 w-12 text-gray-300 dark:text-gray-600" /><div className="mt-4 font-medium text-gray-800 dark:text-gray-100">{tx(preview.kind === "unsupported" ? "暂不支持本地预览" : "文件读取失败")}</div><div className={`mt-2 text-sm leading-6 ${preview.kind === "error" ? "text-red-600 dark:text-red-300" : "text-gray-500 dark:text-gray-400"}`}>{tx(preview.message)}</div>{selectedNode.entry ? <button type="button" onClick={() => void downloadEntry()} className="mt-5 inline-flex h-9 items-center gap-2 rounded-md bg-blue-600 px-4 text-sm text-white hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-500"><Download className="h-4 w-4" />{tx("下载此文件")}</button> : null}</div></div>;
     if (preview.kind === "text") return <TextPreviewPanel key={selectedNode.name} name={selectedNode.name} text={preview.text} />;
-    if (preview.kind === "image") return <LocalImagePreview sourceUrl={preview.url} name={selectedNode.name} onNotify={onNotify} />;
-    if (preview.kind === "pdf") return <LocalPdfPreview sourceUrl={preview.url} name={selectedNode.name} onNotify={onNotify} />;
+    if (preview.kind === "image") return <LocalImagePreview canDownload={canDownload} sourceUrl={preview.url} name={selectedNode.name} onNotify={onNotify} />;
+    if (preview.kind === "pdf") return <LocalPdfPreview canDownload={canDownload} sourceUrl={preview.url} name={selectedNode.name} onNotify={onNotify} />;
     if (preview.kind === "office") return <ZiziyiOfficeFrame key={selectedNode.path} sourceUrl={preview.url} fileName={selectedNode.name} userId="archive-viewer" userName={tx("压缩包预览")} mode="view" className="bg-white dark:bg-gray-950" />;
     if (preview.kind === "ebook") return <LocalEpubPreview sourceUrl={preview.url} name={selectedNode.name} size={selectedNode.size} />;
-    if (preview.kind === "model") return <LocalModelPreview sourceUrl={preview.url} name={selectedNode.name} onNotify={onNotify} />;
+    if (preview.kind === "model") return <LocalModelPreview canDownload={canDownload} sourceUrl={preview.url} name={selectedNode.name} onNotify={onNotify} />;
     if (preview.kind === "cad") {
       const cadUrl = buildMlightCadPreviewUrl(preview.url, selectedNode.name);
       return cadUrl ? <iframe src={cadUrl} className="h-full w-full border-0 bg-white dark:bg-gray-950" title={tx("CAD 预览：{name}", { name: selectedNode.name })} allowFullScreen /> : <div className="flex h-full items-center justify-center bg-white px-6 text-center text-sm text-red-600 dark:bg-gray-950 dark:text-red-300">{tx("CAD 预览器地址未配置")}</div>;
     }
-    if (preview.kind === "audio") return <div className="h-full overflow-hidden bg-white dark:bg-gray-900"><AudioPreviewPlayer name={selectedNode.name} keyPath={selectedNode.path} url={preview.url} size={selectedNode.size} onDownload={() => downloadEntry()} /></div>;
+    if (preview.kind === "audio") return <div className="h-full overflow-hidden bg-white dark:bg-gray-900"><AudioPreviewPlayer name={selectedNode.name} keyPath={selectedNode.path} url={preview.url} size={selectedNode.size} onDownload={canDownload ? downloadEntry : undefined} /></div>;
+    if (!canDownload) return <video src={preview.url} controls controlsList="nodownload" playsInline className="h-full w-full bg-black" />;
     return <div className="h-full overflow-hidden bg-black"><ArtVideoPlayer url={preview.url} title={selectedNode.name} /></div>;
   };
 
   const mobileActions = [
-    ...(selectedNode?.entry ? [{ id: "download", label: tx("下载当前文件"), shortLabel: tx("下载"), icon: <Download className="h-4 w-4" />, disabled: false, run: () => { void downloadEntry(); } }] : []),
+    ...(canDownload && selectedNode?.entry ? [{ id: "download", label: tx("下载当前文件"), shortLabel: tx("下载"), icon: <Download className="h-4 w-4" />, disabled: false, run: () => { void downloadEntry(); } }] : []),
     ...(selectedNode?.path ? [{ id: "parent", label: tx("返回上级目录"), shortLabel: tx("上级"), icon: <FolderOpen className="h-4 w-4" />, disabled: false, run: () => { const parts = selectedNode.path.split("/"); parts.pop(); setSelectedPath(parts.join("/")); } }] : []),
     ...(selectedNode?.path ? [{ id: "root", label: tx("返回压缩包根目录"), shortLabel: tx("根目录"), icon: <Archive className="h-4 w-4" />, disabled: false, run: () => setSelectedPath("") }] : []),
     { id: "expand", label: tx("展开全部目录"), shortLabel: tx("展开"), icon: <ChevronsDownUp className="h-4 w-4" />, disabled: false, run: () => setExpanded(new Set(nodes.filter((node) => node.directory).map((node) => node.path))) },
@@ -520,7 +521,7 @@ export default function LocalZipPreview({ sourceUrl, name = "压缩包", size, o
     actionWidths: mobileActions.map(() => 44),
     moreWidth: 44,
     horizontalPadding: 12,
-    fallbackVisibleCount: selectedNode?.entry ? 1 : 0,
+    fallbackVisibleCount: canDownload && selectedNode?.entry ? 1 : 0,
   });
   const mobileOverflowActions = mobileActions.slice(mobileVisibleActionCount);
 
@@ -586,7 +587,7 @@ export default function LocalZipPreview({ sourceUrl, name = "压缩包", size, o
           </div> : null}
         </div>
 
-        <div className="hidden h-11 shrink-0 items-center gap-2 border-b border-gray-200 bg-white px-3 dark:border-gray-800 dark:bg-gray-900 md:flex"><div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto whitespace-nowrap text-xs text-gray-500 dark:text-gray-400"><button type="button" onClick={() => setSelectedPath("")} className="shrink-0 rounded px-1.5 py-1 hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/60 dark:hover:text-blue-300">{tx("压缩包")}</button>{breadcrumbs.map((segment, index) => { const path = breadcrumbs.slice(0, index + 1).join("/"); return <span key={path} className="flex shrink-0 items-center gap-1"><ChevronRight className="h-3 w-3 text-gray-300 dark:text-gray-600" /><button type="button" onClick={() => setSelectedPath(path)} className={`max-w-40 truncate rounded px-1.5 py-1 hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/60 dark:hover:text-blue-300 ${index === breadcrumbs.length - 1 ? "font-medium text-gray-800 dark:text-gray-100" : ""}`}>{segment}</button></span>; })}</div>{selectedNode?.entry ? <button type="button" onClick={() => void downloadEntry()} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs text-gray-600 hover:bg-blue-50 hover:text-blue-700 dark:text-gray-300 dark:hover:bg-blue-950/60 dark:hover:text-blue-300"><Download className="h-4 w-4" />{tx("下载文件")}</button> : null}</div>
+        <div className="hidden h-11 shrink-0 items-center gap-2 border-b border-gray-200 bg-white px-3 dark:border-gray-800 dark:bg-gray-900 md:flex"><div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto whitespace-nowrap text-xs text-gray-500 dark:text-gray-400"><button type="button" onClick={() => setSelectedPath("")} className="shrink-0 rounded px-1.5 py-1 hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/60 dark:hover:text-blue-300">{tx("压缩包")}</button>{breadcrumbs.map((segment, index) => { const path = breadcrumbs.slice(0, index + 1).join("/"); return <span key={path} className="flex shrink-0 items-center gap-1"><ChevronRight className="h-3 w-3 text-gray-300 dark:text-gray-600" /><button type="button" onClick={() => setSelectedPath(path)} className={`max-w-40 truncate rounded px-1.5 py-1 hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/60 dark:hover:text-blue-300 ${index === breadcrumbs.length - 1 ? "font-medium text-gray-800 dark:text-gray-100" : ""}`}>{segment}</button></span>; })}</div>{canDownload && selectedNode?.entry ? <button type="button" onClick={() => void downloadEntry()} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs text-gray-600 hover:bg-blue-50 hover:text-blue-700 dark:text-gray-300 dark:hover:bg-blue-950/60 dark:hover:text-blue-300"><Download className="h-4 w-4" />{tx("下载文件")}</button> : null}</div>
         <div className="min-h-0 flex-1 overflow-hidden bg-white dark:bg-gray-950">{renderPreview()}</div>
       </main>
     </div>

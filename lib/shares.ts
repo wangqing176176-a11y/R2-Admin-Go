@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { DEFAULT_SHARE_SETTINGS, readShareSettings, sameShareSettings, type ShareAccess, type ShareSettings } from "@/lib/share-settings";
 import { createR2Bucket, getPresignedObjectUrl } from "@/lib/r2-s3";
 import { issueRouteToken, type RouteTokenCredentials } from "@/lib/route-token";
 import {
@@ -28,6 +29,7 @@ type ShareRow = {
   item_key: string;
   item_name: string;
   collection_items?: unknown;
+  share_settings?: unknown;
   note: string | null;
   passcode_enabled: boolean;
   passcode_salt: string | null;
@@ -50,6 +52,7 @@ type BucketRowForShare = {
 };
 
 export type ShareView = {
+  settings: ShareSettings;
   id: string;
   ownerUserId: string;
   createdByName?: string;
@@ -73,6 +76,7 @@ export type ShareView = {
 };
 
 export type ShareCreateInput = {
+  settings?: ShareSettings;
   bucketId: string;
   itemType: ShareItemType;
   itemKey: string;
@@ -88,6 +92,7 @@ export type ShareCollectionItem = {
   key: string;
   name?: string;
   virtualName?: string;
+  size?: number;
 };
 
 export type PublicShareMeta = {
@@ -99,8 +104,10 @@ export type PublicShareMeta = {
   isCollection?: boolean;
   collectionCount?: number;
   note?: string;
-  sharerName: string;
-  teamName: string;
+  access: ShareAccess;
+  sharerName?: string;
+  teamName?: string;
+  createdAt?: string;
   passcodeEnabled: boolean;
   expiresAt?: string;
   isActive: boolean;
@@ -116,8 +123,9 @@ type PublicShareTeamRow = {
   name: string | null;
 };
 
-const SELECT_COLUMNS =
-  "id,team_id,user_id,bucket_id,share_code,item_type,item_key,item_name,collection_items,note,passcode_enabled,passcode_salt,passcode_hash,expires_at,is_active,access_count,last_accessed_at,created_at,updated_at";
+// Older databases may not have share_settings yet. Only return explicitly mapped fields to clients.
+const SELECT_COLUMNS = "*";
+const settingsFor = (row: ShareRow) => readShareSettings(row.share_settings ?? undefined);
 
 const encodeFilter = (value: string) => encodeURIComponent(value);
 const createHttpError = (status: number, message: string) => {
@@ -167,7 +175,15 @@ export const getShareCollectionItems = (row: Pick<ShareRow, "collection_items">)
     try {
       const key = normalizeItemKey(type, String(item.key ?? ""));
       const name = normalizeItemName(type, key, item.name);
-      return [{ type, key, name, virtualName: normalizeVirtualName(String(item.virtualName ?? name), name || `项目 ${index + 1}`, used) }];
+      const rawSize = Number(item.size ?? NaN);
+      const size = type === "file" && Number.isFinite(rawSize) && rawSize >= 0 ? rawSize : undefined;
+      return [{
+        type,
+        key,
+        name,
+        virtualName: normalizeVirtualName(String(item.virtualName ?? name), name || `项目 ${index + 1}`, used),
+        ...(size !== undefined ? { size } : {}),
+      }];
     } catch {
       return [];
     }
@@ -203,6 +219,7 @@ const toShareStatus = (row: ShareRow): ShareStatus => {
 };
 
 const toShareView = (row: ShareRow): ShareView => ({
+  settings: settingsFor(row),
   id: row.id,
   ownerUserId: row.user_id,
   shareCode: row.share_code,
@@ -226,7 +243,7 @@ const toShareView = (row: ShareRow): ShareView => ({
   updatedAt: row.updated_at,
 });
 
-const toPublicMeta = (row: ShareRow): PublicShareMeta => ({
+const toPublicMeta = (row: ShareRow, settings = settingsFor(row)): PublicShareMeta => ({
   id: row.id,
   shareCode: row.share_code,
   itemType: row.item_type,
@@ -234,9 +251,9 @@ const toPublicMeta = (row: ShareRow): PublicShareMeta => ({
   itemName: row.item_name,
   isCollection: isCollectionShare(row),
   collectionCount: getShareCollectionItems(row).length || undefined,
-  note: row.note ?? undefined,
-  sharerName: "分享用户",
-  teamName: "协作团队",
+  access: settings.access,
+  note: settings.showNote ? row.note ?? undefined : undefined,
+  createdAt: settings.showCreatedAt ? row.created_at : undefined,
   passcodeEnabled: Boolean(row.passcode_enabled),
   expiresAt: row.expires_at ?? undefined,
   isActive: Boolean(row.is_active),
@@ -250,18 +267,19 @@ const normalizePublicDisplayText = (value: unknown, fallback: string) => {
 };
 
 const resolvePublicShareOwnerInfo = async (row: ShareRow) => {
+  const settings = settingsFor(row);
   const [profileRows, teamRows] = await Promise.all([
-    readShareRowsByQuery<PublicShareProfileRow>(
+    settings.showSharer ? readShareRowsByQuery<PublicShareProfileRow>(
       `app_user_profiles?select=display_name&user_id=eq.${encodeFilter(row.user_id)}&limit=1`,
-    ).catch(() => [] as PublicShareProfileRow[]),
-    readShareRowsByQuery<PublicShareTeamRow>(
+    ).catch(() => []) : [],
+    settings.showTeam ? readShareRowsByQuery<PublicShareTeamRow>(
       `app_teams?select=name&id=eq.${encodeFilter(row.team_id)}&limit=1`,
-    ).catch(() => [] as PublicShareTeamRow[]),
+    ).catch(() => []) : [],
   ]);
 
   return {
-    sharerName: normalizePublicDisplayText(profileRows[0]?.display_name, "分享用户"),
-    teamName: normalizePublicDisplayText(teamRows[0]?.name, "协作团队"),
+    sharerName: settings.showSharer ? normalizePublicDisplayText(profileRows[0]?.display_name, "分享用户") : undefined,
+    teamName: settings.showTeam ? normalizePublicDisplayText(teamRows[0]?.name, "协作团队") : undefined,
   };
 };
 
@@ -421,6 +439,7 @@ const resolveShareCodeCollision = async (payload: Record<string, unknown>) => {
 };
 
 export const createUserShare = async (ctx: AppAccessContext, input: ShareCreateInput): Promise<ShareView> => {
+  const settings = readShareSettings(input.settings);
   const ownerId = String(ctx.user.id ?? "").trim();
   if (!ownerId) throw new Error("登录状态已失效，请重新登录。");
   const bucketId = String(input.bucketId ?? "").trim();
@@ -444,7 +463,15 @@ export const createUserShare = async (ctx: AppAccessContext, input: ShareCreateI
       if (usedKeys.has(key)) return [];
       usedKeys.add(key);
       const name = normalizeItemName(type, key, raw?.name);
-      return [{ type, key, name, virtualName: normalizeVirtualName(raw?.virtualName ?? name, `项目 ${index + 1}`, usedVirtualNames) }];
+      const rawSize = Number(raw?.size ?? NaN);
+      const size = type === "file" && Number.isFinite(rawSize) && rawSize >= 0 ? rawSize : undefined;
+      return [{
+        type,
+        key,
+        name,
+        virtualName: normalizeVirtualName(raw?.virtualName ?? name, `项目 ${index + 1}`, usedVirtualNames),
+        ...(size !== undefined ? { size } : {}),
+      }];
     } catch {
       throw new Error("分享对象路径格式不正确");
     }
@@ -475,10 +502,13 @@ export const createUserShare = async (ctx: AppAccessContext, input: ShareCreateI
   const { creds } = await resolveBucketCredentials(ctx, bucketId);
   const bucket = createR2Bucket(creds);
 
+  const verifiedFileSizes = new Map<string, number>();
   await Promise.all(targets.map(async (target) => {
     if (target.type === "file") {
       const head = await bucket.head(target.key);
       if (!head) throw new Error(`分享文件不存在或已被删除：${target.name}`);
+      const size = Number(head.size ?? target.size ?? NaN);
+      if (Number.isFinite(size) && size >= 0) verifiedFileSizes.set(target.key, size);
       return;
     }
     const list = await bucket.list({ prefix: target.key, limit: 1 });
@@ -487,6 +517,11 @@ export const createUserShare = async (ctx: AppAccessContext, input: ShareCreateI
     const hasFolders = Array.isArray(list.delimitedPrefixes) && list.delimitedPrefixes.length > 0;
     if (!hasObjects && !hasFolders && !marker) throw new Error(`分享文件夹不存在或为空：${target.name}`);
   }));
+
+  const storedCollectionItems = collectionItems.map((item) => {
+    const size = item.type === "file" ? verifiedFileSizes.get(item.key) ?? item.size : undefined;
+    return size !== undefined ? { ...item, size } : item;
+  });
 
   const expiresAt = expireDays > 0 ? new Date(Date.now() + expireDays * 24 * 3600 * 1000).toISOString() : null;
 
@@ -497,7 +532,8 @@ export const createUserShare = async (ctx: AppAccessContext, input: ShareCreateI
     item_type: itemType,
     item_key: itemKey,
     item_name: itemName,
-    ...(collectionItems.length ? { collection_items: collectionItems } : {}),
+    ...(storedCollectionItems.length ? { collection_items: storedCollectionItems } : {}),
+    ...(!sameShareSettings(settings, DEFAULT_SHARE_SETTINGS) ? { share_settings: settings } : {}),
     note,
     passcode_enabled: passcodeEnabled,
     passcode_salt: passcodeSalt,
@@ -543,6 +579,9 @@ export const listUserShares = async (ctx: AppAccessContext, req: NextRequest): P
 };
 
 export type ShareUpdateInput = {
+  passcodeEnabled?: boolean;
+  settings?: ShareSettings;
+  note?: string;
   extendDays?: 0 | 1 | 7 | 30;
   passcode?: string;
 };
@@ -564,6 +603,8 @@ export const updateUserShare = async (
   if (!existing?.id) throw new Error("未找到分享记录");
 
   const patch: Record<string, unknown> = {};
+  if (input.settings !== undefined) patch.share_settings = readShareSettings(input.settings);
+  if (input.note !== undefined) patch.note = normalizeNote(input.note);
   if (input.extendDays !== undefined) {
     const extendDays = normalizeExpireDays(input.extendDays);
     if (extendDays === 0) {
@@ -575,8 +616,12 @@ export const updateUserShare = async (
     }
   }
 
-  if (input.passcode !== undefined) {
-    const normalized = normalizePasscode(input.passcode);
+  if (input.passcodeEnabled === false) {
+    patch.passcode_enabled = false;
+    patch.passcode_salt = null;
+    patch.passcode_hash = null;
+  } else if (input.passcode !== undefined || (input.passcodeEnabled === true && !existing.passcode_enabled)) {
+    const normalized = normalizePasscode(input.passcode ?? "");
     const check = validatePasscode(normalized);
     if (!check.ok) throw new Error(check.message);
     const salt = createPasscodeSalt();
@@ -691,6 +736,7 @@ export const issueDownloadRedirectUrl = async (
   const token = await issueRouteToken(
     {
       op: "object",
+      publicShare: true,
       creds,
       key,
       download: forceDownload,

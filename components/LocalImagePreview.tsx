@@ -13,7 +13,7 @@ type OperationNotice = { kind: "success" | "error" | "warning" | "info"; message
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
-export default function LocalImagePreview({ sourceUrl, name, onNotify }: { sourceUrl: string; name: string; onNotify?: (notice: OperationNotice) => void }) {
+export default function LocalImagePreview({ canDownload = true, sourceUrl, name, onNotify }: { canDownload?: boolean; sourceUrl: string; name: string; onNotify?: (notice: OperationNotice) => void }) {
   const { tx } = useI18n();
   const imageRef = useRef<HTMLImageElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -149,7 +149,7 @@ export default function LocalImagePreview({ sourceUrl, name, onNotify }: { sourc
     { id: "rotate-left", label: tx("向左旋转"), shortLabel: tx("左转"), icon: <RotateCcw className="h-4 w-4" />, active: false, disabled: false, run: () => setRotation((value) => value - 90) },
     { id: "flip-horizontal", label: tx("水平翻转"), shortLabel: tx("横翻"), icon: <FlipHorizontal2 className="h-4 w-4" />, active: flipX, disabled: false, run: () => setFlipX((value) => !value) },
     { id: "flip-vertical", label: tx("垂直翻转"), shortLabel: tx("竖翻"), icon: <FlipVertical2 className="h-4 w-4" />, active: flipY, disabled: false, run: () => setFlipY((value) => !value) },
-    { id: "download", label: tx("下载图片"), shortLabel: tx("下载"), icon: <Download className="h-4 w-4" />, active: false, disabled: false, run: downloadImage },
+    ...(canDownload ? [{ id: "download", label: tx("下载图片"), shortLabel: tx("下载"), icon: <Download className="h-4 w-4" />, active: false, disabled: false, run: downloadImage }] : []),
   ];
   const { measureRef: mobileToolbarMeasureRef, visibleCount: mobileVisibleActionCount } = useResponsivePreviewToolbar({
     fixedWidths: [32, 40, 32, 44],
@@ -193,7 +193,7 @@ export default function LocalImagePreview({ sourceUrl, name, onNotify }: { sourc
         <button type="button" onClick={() => setDarkBackground((value) => !value)} className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-xs ${darkBackground ? "bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300" : "hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/60 dark:hover:text-blue-300"}`} title={tx("切换为{theme}背景", { theme: tx(darkBackground ? "浅色" : "深色") })}>{darkBackground ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}<span className="hidden sm:inline">{tx(darkBackground ? "深色" : "浅色")}</span></button>
         <div className="ml-auto flex shrink-0 items-center gap-1">
           {naturalSize.width ? <span className="hidden shrink-0 px-2 text-[11px] text-gray-400 xl:inline dark:text-gray-500">{naturalSize.width} × {naturalSize.height}</span> : null}
-          <button type="button" onClick={downloadImage} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/60 dark:hover:text-blue-300" title={tx("下载图片")}><Download className="h-4 w-4" /><span className="hidden sm:inline">{tx("下载")}</span></button>
+          {canDownload && <button type="button" onClick={downloadImage} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/60 dark:hover:text-blue-300" title={tx("下载图片")}><Download className="h-4 w-4" /><span className="hidden sm:inline">{tx("下载")}</span></button>}
           <button type="button" onClick={openFullscreenViewer} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/60 dark:hover:text-blue-300" title={tx("进入图片查看器全屏模式")}><Maximize2 className="h-4 w-4" /><span className="hidden sm:inline">{tx("全屏查看")}</span></button>
         </div>
       </div>

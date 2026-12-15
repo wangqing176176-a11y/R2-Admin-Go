@@ -9,6 +9,9 @@ export const toChineseErrorMessage = (error: unknown, fallback = "操作失败�
   if (containsChinese(raw) && !containsLongEnglishFragment) return raw;
 
   const lower = raw.toLowerCase();
+  if (lower.includes("share_settings") && /schema cache|column|share_settings\.sql/.test(lower)) {
+    return "分享设置尚未初始化，请在 Supabase 执行 supabase/share_settings.sql。";
+  }
 
   if (raw.includes("一键授权尚未配置")) return raw;
 

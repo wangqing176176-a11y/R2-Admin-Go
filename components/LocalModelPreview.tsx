@@ -17,7 +17,7 @@ type ModelInfo = {
 };
 type OperationNotice = { kind: "success" | "error" | "warning" | "info"; message: string };
 
-export default function LocalModelPreview({ sourceUrl, name, onNotify }: { sourceUrl: string; name: string; onNotify?: (notice: OperationNotice) => void }) {
+export default function LocalModelPreview({ canDownload = true, sourceUrl, name, onNotify }: { canDownload?: boolean; sourceUrl: string; name: string; onNotify?: (notice: OperationNotice) => void }) {
   const { tx } = useI18n();
   const containerRef = useRef<HTMLDivElement>(null);
   const viewerRef = useRef<EmbeddedViewerInstance | null>(null);
@@ -219,7 +219,7 @@ export default function LocalModelPreview({ sourceUrl, name, onNotify }: { sourc
     { id: "top", label: tx("顶视图"), shortLabel: tx("顶视"), icon: <span className="inline-flex h-4 w-4 items-center justify-center text-xs leading-none">T</span>, active: false, run: () => setStandardView("top") },
     { id: "projection", label: tx(orthographic ? "切换透视投影" : "切换正交投影"), shortLabel: tx("投影"), icon: <Box className="h-4 w-4" />, active: orthographic, run: toggleProjection },
     { id: "edges", label: tx(showEdges ? "隐藏模型边线" : "显示模型边线"), shortLabel: tx("边线"), icon: <ScanLine className="h-4 w-4" />, active: showEdges, run: toggleEdges },
-    { id: "screenshot", label: tx("保存截图"), shortLabel: tx("截图"), icon: <Camera className="h-4 w-4" />, active: false, run: saveScreenshot },
+    ...(canDownload ? [{ id: "screenshot", label: tx("保存截图"), shortLabel: tx("截图"), icon: <Camera className="h-4 w-4" />, active: false, run: saveScreenshot }] : []),
     { id: "info", label: tx("模型信息"), shortLabel: tx("信息"), icon: <Info className="h-4 w-4" />, active: infoOpen, run: () => setInfoOpen((value) => !value) },
   ];
   const { measureRef: mobileToolbarMeasureRef, visibleCount: mobileVisibleActionCount } = useResponsivePreviewToolbar({
@@ -262,7 +262,7 @@ export default function LocalModelPreview({ sourceUrl, name, onNotify }: { sourc
             <button type="button" onClick={toggleProjection} className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs ${orthographic ? "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300" : "hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/40 dark:hover:text-blue-300"}`} title={tx("切换投影方式")}><Box className="h-4 w-4" /><span className="hidden sm:inline">{tx(orthographic ? "正交" : "透视")}</span></button>
             <button type="button" onClick={toggleEdges} className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs ${showEdges ? "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300" : "hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/40 dark:hover:text-blue-300"}`} title={tx(showEdges ? "隐藏模型边线" : "显示模型边线")}><ScanLine className="h-4 w-4" /><span className="hidden sm:inline">{tx("边线")}</span></button>
             <button type="button" onClick={toggleBackground} className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs ${darkBackground ? "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300" : "hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/40 dark:hover:text-blue-300"}`} title={tx("切换为{theme}背景", { theme: tx(darkBackground ? "白色" : "黑色") })} aria-pressed={darkBackground}>{darkBackground ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}<span className="hidden sm:inline">{tx(darkBackground ? "黑色" : "白色")}</span></button>
-            <button type="button" onClick={saveScreenshot} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/40 dark:hover:text-blue-300" title={tx("保存截图")}><Camera className="h-4 w-4" /></button>
+            {canDownload && <button type="button" onClick={saveScreenshot} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/40 dark:hover:text-blue-300" title={tx("保存截图")}><Camera className="h-4 w-4" /></button>}
             <button type="button" onClick={() => setInfoOpen((value) => !value)} className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md ${infoOpen ? "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300" : "hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/40 dark:hover:text-blue-300"}`} title={tx("模型信息")}><Info className="h-4 w-4" /></button>
           </div>
 

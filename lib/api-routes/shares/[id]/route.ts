@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAppAccessContextFromRequest, requirePermission } from "@/lib/access-control";
-import { stopUserShare, updateUserShare } from "@/lib/shares";
+import { stopUserShare, updateUserShare, type ShareUpdateInput } from "@/lib/shares";
 import { toChineseErrorMessage } from "@/lib/error-zh";
 import { writeAuditLog } from "@/lib/audit-logs";
 
@@ -21,7 +21,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     const shareId = String(params.id ?? "").trim();
     if (!shareId) return NextResponse.json({ error: "缺少分享 ID" }, { status: 400 });
 
-    const body = (await req.json().catch(() => ({}))) as { action?: string; extendDays?: 0 | 1 | 7 | 30; passcode?: string };
+    const body = (await req.json().catch(() => ({}))) as ShareUpdateInput & { action?: string };
     const action = String(body.action ?? "stop").trim();
     if (action !== "stop" && action !== "update") {
       return NextResponse.json({ error: "无效操作" }, { status: 400 });
@@ -29,7 +29,10 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
 
     if (action === "update") {
       const share = await updateUserShare(access, shareId, {
+        passcodeEnabled: body.passcodeEnabled,
         extendDays: body.extendDays,
+        settings: body.settings,
+        note: body.note,
         ...(body.passcode !== undefined ? { passcode: body.passcode } : {}),
       });
       await writeAuditLog(access, {

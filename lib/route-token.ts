@@ -41,6 +41,7 @@ export type MultipartRouteToken = {
 };
 
 export type ObjectRouteToken = {
+  publicShare?: boolean;
   folderAccess?: FolderRouteAccess;
   op: "object";
   creds: RouteTokenCredentials;

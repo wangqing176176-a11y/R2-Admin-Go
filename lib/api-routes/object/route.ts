@@ -122,6 +122,7 @@ export async function GET(req: NextRequest) {
     let creds: ObjectRouteToken["creds"];
     let key: string;
     let download: boolean;
+    let publicShare = false;
 
     if (token) {
       const payload = await readRouteToken<ObjectRouteToken>(token, "object");
@@ -129,6 +130,7 @@ export async function GET(req: NextRequest) {
       creds = payload.creds;
       key = payload.key;
       download = Boolean(payload.download);
+      publicShare = Boolean(payload.publicShare);
     } else {
       const bucketId = searchParams.get("bucket");
       const keyFromQuery = searchParams.get("key");
@@ -168,6 +170,11 @@ export async function GET(req: NextRequest) {
     const headers = new Headers();
     headers.set("Cache-Control", "no-store");
     headers.set("Accept-Ranges", "bytes");
+    if (publicShare && !download) {
+      // Shared HTML and SVG must not run scripts with the application's origin.
+      headers.set("Content-Security-Policy", "sandbox; default-src 'none'; style-src 'unsafe-inline'");
+      headers.set("X-Content-Type-Options", "nosniff");
+    }
     setCorsHeaders(headers);
 
     if (download) {

@@ -5,7 +5,7 @@ import { BadgeInfo, BookOpen, Eye, EyeOff, Hash, LockKeyhole, Mail, Menu, Shield
 import BrandLogo from "@/components/BrandLogo";
 import Modal, { MODAL_CANCEL_BUTTON_CLASS } from "@/components/Modal";
 import { LEGAL_DOCS, LEGAL_TAB_LABELS, LEGAL_TAB_ORDER, type LegalTabKey } from "@/lib/legal-docs";
-import landingBg from "../landing page/beijingtutuya.webp";
+import landingBg from "../landing page/login-screen.png";
 
 type AuthLandingPageProps = {
   loading: boolean;

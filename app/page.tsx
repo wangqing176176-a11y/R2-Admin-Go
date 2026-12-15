@@ -18,6 +18,8 @@ import AccountActionLabel from "@/components/AccountActionLabel";
 import AnnouncementSettings from "@/components/announcements/AnnouncementSettings";
 import LoginAnnouncements from "@/components/announcements/LoginAnnouncements";
 import { translateAnnouncement } from "@/lib/announcement-i18n";
+import ShareOptions, { accessLabels, SHARE_ACTION_CLASS, SHARE_LABEL_CLASS } from "@/components/ShareOptions";
+import { DEFAULT_SHARE_SETTINGS, sameShareSettings, type ShareSettings } from "@/lib/share-settings";
 import { APP_LOCALE_OPTIONS, useI18n } from "@/components/I18nProvider";
 import StorageSidebar, { type TransferModeOverride } from "@/components/StorageSidebar";
 import SlidingTabList from "@/components/SlidingTabList";
@@ -1267,6 +1269,7 @@ type FileListCacheEntry = {
   lockContext?: { currentPrefixLocked: boolean; prefix?: string; hint?: string | null };
 };
 type ShareRecord = {
+  settings: ShareSettings;
   id: string;
   ownerUserId?: string;
   createdByName?: string;
@@ -1626,13 +1629,6 @@ const inferOpenWith = (ext: string) => {
   if (/^(dwg|dxf|step|stp|iges|igs|ifc)$/.test(ext)) return "AutoCAD、Fusion 360、工程查看器";
   return "系统默认应用";
 };
-
-const SHARE_EXPIRE_OPTIONS: { value: ShareExpireDays; label: string }[] = [
-  { value: 1, label: "1天" },
-  { value: 7, label: "7天" },
-  { value: 30, label: "30天" },
-  { value: 0, label: "永久有效" },
-];
 
 const REQUESTABLE_PERMISSION_OPTIONS: { key: PermissionKey; label: string }[] = [
   { key: "bucket.add", label: "添加存储桶" },
@@ -2592,7 +2588,9 @@ export default function R2Admin() {
   const [shareExpireDays, setShareExpireDays] = useState<ShareExpireDays>(7);
   const [sharePasscodeEnabled, setSharePasscodeEnabled] = useState(false);
   const [sharePasscode, setSharePasscode] = useState("");
-  const [sharePasscodeVisible, setSharePasscodeVisible] = useState(false);
+  const [shareSettings, setShareSettings] = useState(DEFAULT_SHARE_SETTINGS);
+  const [shareEditSettings, setShareEditSettings] = useState(DEFAULT_SHARE_SETTINGS);
+  const [shareEditNote, setShareEditNote] = useState("");
   const [shareNote, setShareNote] = useState("");
   const [shareSubmitting, setShareSubmitting] = useState(false);
   const [shareResult, setShareResult] = useState<ShareRecord | null>(null);
@@ -2616,7 +2614,7 @@ export default function R2Admin() {
   const [shareEditTarget, setShareEditTarget] = useState<ShareRecord | null>(null);
   const [shareEditExtendDays, setShareEditExtendDays] = useState<ShareExpireDays | null>(null);
   const [shareEditPasscode, setShareEditPasscode] = useState("");
-  const [shareEditPasscodeVisible, setShareEditPasscodeVisible] = useState(false);
+  const [shareEditPasscodeEnabled, setShareEditPasscodeEnabled] = useState(false);
   const [shareEditSaving, setShareEditSaving] = useState(false);
   const [folderUnlockOpen, setFolderUnlockOpen] = useState(false);
   const [folderUnlockTarget, setFolderUnlockTarget] = useState<{
@@ -6614,10 +6612,10 @@ export default function R2Admin() {
     }
     setShareTarget(target);
     setShareTargets([target]);
+    setShareSettings(DEFAULT_SHARE_SETTINGS);
     setShareExpireDays(7);
     setSharePasscodeEnabled(false);
     setSharePasscode("");
-    setSharePasscodeVisible(false);
     setShareNote("");
     setShareResult(null);
     setShareResults([]);
@@ -7022,6 +7020,18 @@ export default function R2Admin() {
       .replace(/\u3000/g, " ")
       .trim();
 
+  const cannotPreview = (name: string) => {
+    const kind = resolvePreviewKind(name, teamPreviewSettings);
+    return kind === "other" || kind === "local-media";
+  };
+  const previewUnavailable = shareTargets.length > 0 && shareTargets.every(item => item.type === "file" && cannotPreview(item.name));
+  const editPreviewUnavailable = shareEditTarget?.itemType === "file" && cannotPreview(shareEditTarget.itemName);
+  const settingsChanged = shareEditTarget && !sameShareSettings(shareEditSettings, shareEditTarget.settings);
+  const noteChanged = shareEditTarget && shareEditNote.trim() !== (shareEditTarget.note ?? "");
+  const protectionChanged = shareEditTarget && shareEditPasscodeEnabled !== shareEditTarget.passcodeEnabled;
+  const canSaveShare = (settingsChanged || noteChanged || protectionChanged || shareEditExtendDays !== null || (shareEditPasscodeEnabled && shareEditPasscode.trim())) &&
+    !(editPreviewUnavailable && shareEditSettings.access === "preview");
+
   const submitShareCreate = async () => {
     if (!selectedBucket || !shareTarget) return;
     const passcode = normalizeSharePasscodeInput(sharePasscode);
@@ -7047,8 +7057,14 @@ export default function R2Admin() {
           itemKey: targets[0].key,
           itemName: targets[0].name,
           items: targets.length > 1
-            ? targets.map((target) => ({ type: target.type, key: target.key, name: target.name }))
+            ? targets.map((target) => ({
+                type: target.type,
+                key: target.key,
+                name: target.name,
+                ...(target.type === "file" && target.size !== undefined ? { size: target.size } : {}),
+              }))
             : undefined,
+          settings: { ...shareSettings, showNote: !!shareNote.trim() && shareSettings.showNote },
           expireDays: shareExpireDays,
           passcode: sharePasscodeEnabled ? passcode : "",
           note: shareNote.trim(),
@@ -7183,30 +7199,38 @@ export default function R2Admin() {
       return next;
     });
     setShareEditTarget(share);
+    setShareEditPasscodeEnabled(share.passcodeEnabled);
+    setShareEditSettings(share.settings);
+    setShareEditNote(share.note ?? "");
     setShareEditExtendDays(null);
     setShareEditPasscode("");
-    setShareEditPasscodeVisible(false);
   };
 
   const saveShareEdits = async () => {
     if (!shareEditTarget || shareEditSaving) return;
     const passcode = normalizeSharePasscodeInput(shareEditPasscode);
-    if (passcode && !/^[A-Za-z0-9]{4,16}$/.test(passcode)) {
+    if (shareEditPasscodeEnabled && !shareEditTarget.passcodeEnabled && !passcode) {
+      setToast("请输入提取码");
+      return;
+    }
+    if (shareEditPasscodeEnabled && passcode && !/^[A-Za-z0-9]{4,16}$/.test(passcode)) {
       setToast("分享密码仅支持 4-16 位字母或数字");
       return;
     }
-    if (shareEditExtendDays === null && !passcode) {
-      setToast("请选择延长时间或输入新的分享密码");
-      return;
-    }
+    if (!canSaveShare) return;
     try {
       setShareEditSaving(true);
       const res = await fetchWithAuth(`/api/shares/${encodeURIComponent(shareEditTarget.id)}`, {
         method: "PATCH",
         body: JSON.stringify({
           action: "update",
+          ...(settingsChanged || (noteChanged && !shareEditNote.trim() && shareEditSettings.showNote) ? {
+            settings: { ...shareEditSettings, showNote: !!shareEditNote.trim() && shareEditSettings.showNote },
+          } : {}),
+          ...(noteChanged ? { note: shareEditNote.trim() } : {}),
           ...(shareEditExtendDays !== null ? { extendDays: shareEditExtendDays } : {}),
-          ...(passcode ? { passcode } : {}),
+          ...(protectionChanged ? { passcodeEnabled: shareEditPasscodeEnabled } : {}),
+          ...(shareEditPasscodeEnabled && passcode ? { passcode } : {}),
         }),
       });
       const data = await readJsonSafe(res);
@@ -7217,9 +7241,14 @@ export default function R2Admin() {
       setShareRecords((current) => current.map((share) => share.id === updated.id ? {
         ...share,
         ...updated,
+        note: updated.note,
+        expiresAt: updated.expiresAt,
         createdByName: updated.createdByName || share.createdByName,
       } : share));
-      setShareEditTarget((current) => current ? { ...current, ...updated, createdByName: updated.createdByName || current.createdByName } : null);
+      setShareEditPasscodeEnabled(updated.passcodeEnabled);
+      setShareEditSettings(updated.settings);
+      setShareEditNote(updated.note ?? "");
+      setShareEditTarget((current) => current ? { ...current, ...updated, note: updated.note, expiresAt: updated.expiresAt, createdByName: updated.createdByName || current.createdByName } : null);
       setShareEditExtendDays(null);
       setShareEditPasscode("");
       setToast("分享设置已更新");
@@ -7533,10 +7562,10 @@ export default function R2Admin() {
     selectFileItemForAction(item);
     setShareTarget(item);
     setShareTargets([item]);
+    setShareSettings(DEFAULT_SHARE_SETTINGS);
     setShareExpireDays(7);
     setSharePasscodeEnabled(false);
     setSharePasscode("");
-    setSharePasscodeVisible(false);
     setShareNote("");
     setShareResult(null);
     setShareResults([]);
@@ -7657,10 +7686,10 @@ export default function R2Admin() {
     }
     setShareTarget(targets[0]);
     setShareTargets(targets);
+    setShareSettings(DEFAULT_SHARE_SETTINGS);
     setShareExpireDays(7);
     setSharePasscodeEnabled(false);
     setSharePasscode("");
-    setSharePasscodeVisible(false);
     setShareNote("");
     setShareResult(null);
     setShareResults([]);
@@ -16299,12 +16328,13 @@ export default function R2Admin() {
 
       <Modal
         open={shareCreateOpen}
-        title={t("share.title")}
-        description={shareTarget ? (shareTargets.length > 1 ? `将把选中的 ${shareTargets.length} 项放入同一个分享目录` : `当前对象：${shareTarget.name}（${shareTarget.type === "folder" ? "文件夹" : "文件"}）`) : "请选择文件或文件夹后再分享"}
-        panelClassName="max-w-[94vw] sm:max-w-[680px]"
+        busy={shareSubmitting}
+        title={shareResult ? tx("分享已创建") : t("share.title")}
+        panelClassName={shareResult ? "max-w-[94vw] sm:max-w-[680px]" : "max-w-[94vw] sm:max-w-[540px]"}
         contentClassName="px-5 py-5 sm:px-6"
         showHeaderClose
         onClose={() => {
+          if (shareSubmitting) return;
           setShareCreateOpen(false);
           setShareTarget(null);
           setShareTargets([]);
@@ -16312,15 +16342,16 @@ export default function R2Admin() {
           setShareResults([]);
           setSharePasscode("");
           setSharePasscodeEnabled(false);
-          setSharePasscodeVisible(false);
           setShareNote("");
           setShareExpireDays(7);
         }}
         footer={
-          <div className="flex justify-end gap-2">
+          <div className={`flex flex-wrap justify-end gap-2 [&>button]:whitespace-nowrap ${shareResult?.passcodeEnabled ? "max-sm:[&>button:first-child]:hidden" : ""}`}>
             <button
+              disabled={shareSubmitting}
               onClick={() => {
                 setShareCreateOpen(false);
+                setSharePasscode("");
                 setShareTarget(null);
                 setShareTargets([]);
                 setShareResult(null);
@@ -16330,6 +16361,12 @@ export default function R2Admin() {
             >
               {t("common.close")}
             </button>
+            {shareResult?.passcodeEnabled && (
+              <button type="button" className="h-9 px-2 text-sm text-blue-600 hover:underline dark:text-blue-400"
+                onClick={() => void copyToClipboard(`${buildShareUrl(shareResult)}\n${tx("提取码")} ${normalizeSharePasscodeInput(sharePasscode)}`)}>
+                {tx("复制链接和提取码")}
+              </button>
+            )}
             {shareResult ? (
               <button
                 onClick={() => {
@@ -16337,14 +16374,14 @@ export default function R2Admin() {
                 }}
                 className="h-9 rounded-lg bg-blue-600 px-4 text-sm font-medium text-white shadow-sm transition-colors hover:bg-blue-700"
               >
-                复制链接
+                {tx("复制链接")}
               </button>
             ) : (
               <button
                 onClick={() => {
                   void submitShareCreate();
                 }}
-                disabled={shareSubmittingVisual || !shareTarget || Boolean(selectionActionLoading)}
+                disabled={shareSubmittingVisual || !shareTarget || Boolean(selectionActionLoading) || (previewUnavailable && shareSettings.access === "preview")}
                 className="inline-flex h-9 items-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-medium text-white shadow-sm transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {shareSubmittingVisual ? <FadeArc aria-hidden="true" className="h-4 w-4" /> : <Share2 className="h-4 w-4" />}
@@ -16356,10 +16393,6 @@ export default function R2Admin() {
       >
         {shareResult ? (
           <div className="space-y-4">
-            <div className="flex items-center gap-2 text-sm font-medium text-blue-700 dark:text-blue-200">
-              <CheckCircle2 className="h-4 w-4 shrink-0" />
-              {shareResult.isCollection ? `集合分享已创建，共 ${shareResult.collectionCount ?? shareTargets.length} 项内容` : "分享已创建，可复制链接或扫码分享"}
-            </div>
             <div className="overflow-hidden rounded-xl border border-gray-200 bg-slate-50 dark:border-gray-800 dark:bg-gray-950/40">
               <div className="max-h-48 divide-y divide-gray-200 overflow-y-auto dark:divide-gray-800">
                 {(shareTargets.length ? shareTargets : shareTarget ? [shareTarget] : []).map((target) => (
@@ -16369,7 +16402,7 @@ export default function R2Admin() {
                       <div className="truncate text-sm font-semibold text-gray-900 dark:text-gray-100" title={target.name}>{target.name}</div>
                       <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
                         <span>{tx(getFileTypeLabel(target))}{target.type === "file" ? ` · ${formatSize(target.size)}` : ""}</span>
-                        {target.lastModified ? <span>修改于 {formatDateYmd(target.lastModified)}</span> : null}
+
                       </div>
                     </div>
                   </div>
@@ -16379,19 +16412,25 @@ export default function R2Admin() {
             <div className="grid items-stretch gap-4 sm:grid-cols-[minmax(0,1fr)_192px]">
               <div className="flex min-w-0 flex-col justify-between gap-4 rounded-xl border border-gray-200 bg-slate-50 p-4 dark:border-gray-800 dark:bg-gray-950/40">
                 <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-3 text-xs">
-                  <dt className="text-gray-500 dark:text-gray-400">分享人</dt>
-                  <dd className="break-words text-gray-800 dark:text-gray-200">{shareResult.createdByName || displayName}</dd>
-                  <dt className="text-gray-500 dark:text-gray-400">有效期</dt>
-                  <dd className="text-gray-800 dark:text-gray-200">{shareResult.expiresAt ? `至 ${formatDateYmd(shareResult.expiresAt)}` : "长期有效"}</dd>
-                  <dt className="text-gray-500 dark:text-gray-400">提取码保护</dt>
-                  <dd className="text-gray-800 dark:text-gray-200">{shareResult.passcodeEnabled ? "已开启" : "未开启"}</dd>
-                  {shareResult.note ? <><dt className="text-gray-500 dark:text-gray-400">备注</dt><dd className="break-words text-gray-800 dark:text-gray-200">{shareResult.note}</dd></> : null}
+                  <dt className="text-gray-500 dark:text-gray-400">{tx("访问权限")}</dt>
+                  <dd>{tx(accessLabels[shareResult.settings.access])}</dd>
+                  <dt className="text-gray-500 dark:text-gray-400">{t("share.validity")}</dt>
+                  <dd className="text-gray-800 dark:text-gray-200">{shareResult.expiresAt ? formatDateYmd(shareResult.expiresAt) : t("share.forever")}</dd>
+                  {shareResult.passcodeEnabled && <>
+                    <dt className="text-gray-500 dark:text-gray-400">{tx("提取码")}</dt>
+                    <dd>
+                    <button type="button" className="inline-flex items-center gap-2 font-mono text-blue-600 dark:text-blue-400" onClick={() => void copyToClipboard(normalizeSharePasscodeInput(sharePasscode))}>
+                      {normalizeSharePasscodeInput(sharePasscode)} <Copy className="h-3.5 w-3.5" />
+                    </button>
+                    </dd>
+                  </>}
+                  {shareResult.note ? <><dt className="text-gray-500 dark:text-gray-400">{t("share.note")}</dt><dd className="break-words text-gray-800 dark:text-gray-200">{shareResult.note}</dd></> : null}
                 </dl>
                 <div className="space-y-2">
-                  <label htmlFor="created-share-url" className="block text-xs font-medium text-gray-600 dark:text-gray-300">分享链接</label>
+                  <label htmlFor="created-share-url" className="block text-xs font-medium text-gray-600 dark:text-gray-300">{tx("分享链接")}</label>
                   <div className="relative min-w-0">
-                    <input id="created-share-url" readOnly value={buildShareUrl(shareResult)} className="h-10 w-full min-w-0 rounded-lg border border-gray-200 bg-gray-50 px-3 pr-16 text-xs text-gray-700 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-100" />
-                    <button type="button" onClick={() => void copyShareLink(shareResult)} className="absolute inset-y-1 right-1 inline-flex items-center gap-1 rounded-md px-2 text-xs text-blue-600 transition-colors hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-blue-950/40"><Copy className="h-3.5 w-3.5" />复制</button>
+                    <input id="created-share-url" readOnly value={buildShareUrl(shareResult)} className="h-10 w-full min-w-0 rounded-lg border border-gray-200 bg-gray-50 px-3 pr-10 text-xs text-gray-700 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-100" />
+                    <button type="button" aria-label={tx("复制链接")} onClick={() => void copyShareLink(shareResult)} className="absolute inset-y-1 right-1 inline-flex items-center gap-1 rounded-md px-2 text-xs text-blue-600 transition-colors hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-blue-950/40"><Copy className="h-3.5 w-3.5" /></button>
                   </div>
                 </div>
                 {shareResults.length > 1 ? (
@@ -16399,16 +16438,16 @@ export default function R2Admin() {
                     {shareResults.map((share) => (
                       <div key={share.id} className="flex items-center gap-2 text-xs">
                         <span className="min-w-0 flex-1 truncate text-gray-700 dark:text-gray-200">{share.itemName}</span>
-                        <button type="button" onClick={() => void copyShareLink(share)} className="shrink-0 rounded-md px-2 py-1 text-blue-600 hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-blue-950/40">复制</button>
+                        <button type="button" onClick={() => void copyShareLink(share)} className="shrink-0 rounded-md px-2 py-1 text-blue-600 hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-blue-950/40">{tx("复制链接")}</button>
                       </div>
                     ))}
                   </div>
                 ) : null}
               </div>
               <div className="flex flex-col items-center justify-between gap-4 rounded-xl border border-gray-200 bg-slate-50 p-4 dark:border-gray-800 dark:bg-gray-950/40">
-                <QrImageCard src={buildShareQrImageUrl(buildShareUrl(shareResult))} alt="分享二维码" sizeClass="h-36 w-36" />
+                <QrImageCard src={buildShareQrImageUrl(buildShareUrl(shareResult))} alt={tx("分享二维码")} sizeClass="h-36 w-36" />
                 <button type="button" onClick={() => void saveShareQrImage(buildShareUrl(shareResult), shareResult.shareCode)} disabled={shareQrSaving} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-gray-600 transition-colors hover:bg-blue-50 hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-50 dark:text-gray-300 dark:hover:bg-blue-950/40 dark:hover:text-blue-300">
-                  <Download className="h-3.5 w-3.5" />{shareQrSaving ? "保存中..." : "保存二维码"}
+                  <Download className="h-3.5 w-3.5" />{tx(shareQrSaving ? "保存中" : "保存二维码")}
                 </button>
               </div>
             </div>
@@ -16416,125 +16455,42 @@ export default function R2Admin() {
         ) : (
           <div className="space-y-5">
             {shareTargets.length > 1 ? (
-              <div className="overflow-hidden rounded-xl bg-slate-50 ring-1 ring-slate-200/70 dark:bg-gray-900/70 dark:ring-gray-800">
-                <div className="flex items-center justify-between gap-3 border-b border-slate-200/80 px-4 py-3 dark:border-gray-800">
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-100 text-blue-600 dark:bg-blue-950/60 dark:text-blue-300"><Folder className="h-5 w-5" /></span>
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold text-gray-900 dark:text-gray-100">分享目录</div>
-                      <div className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">链接内仅包含以下选中项目</div>
-                    </div>
-                  </div>
-                  <span className="shrink-0 text-xs font-medium text-blue-600 dark:text-blue-300">共 {shareTargets.length} 项</span>
-                </div>
-                <div className="max-h-44 divide-y divide-slate-200/80 overflow-y-auto px-2 dark:divide-gray-800">
-                  {shareTargets.map((target) => (
-                    <div key={`${target.type}-${target.key}`} className="flex min-w-0 items-center gap-2.5 px-2 py-2">
+              <details className="group rounded-xl bg-slate-50 dark:bg-gray-950/60">
+                <summary className="flex cursor-pointer list-none items-center gap-3 px-3 py-2.5 text-sm font-medium [&::-webkit-details-marker]:hidden">
+                  {getIcon("folder", "", "sm")}
+                  {tx("已选 {count} 项", { count: shareTargets.length })}
+                  <ChevronDown className="ml-auto h-4 w-4 text-slate-500 group-open:rotate-180" />
+                </summary>
+                <div className="max-h-40 divide-y divide-slate-200 overflow-y-auto px-3 dark:divide-gray-800">
+                  {shareTargets.map(target => (
+                    <div key={target.key} className="flex items-center gap-2 py-2 text-sm">
                       <span className="flex h-7 w-7 shrink-0 items-center justify-center">{getIcon(target.type, target.name, "sm")}</span>
-                      <span className="min-w-0 flex-1 truncate text-sm font-medium text-gray-700 dark:text-gray-200" title={target.name}>{target.name}</span>
-                      <span className="shrink-0 text-[11px] text-gray-400 dark:text-gray-500">{target.type === "folder" ? "文件夹" : "文件"}</span>
+                      <span className="min-w-0 flex-1 truncate" title={target.name}>{target.name}</span>
+                      <span className="text-xs text-slate-500">{target.type === "folder" ? tx("文件夹") : formatSize(target.size)}</span>
                     </div>
                   ))}
                 </div>
-              </div>
+              </details>
             ) : shareTarget ? (
-              <div className="flex items-center gap-3 rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-slate-200/70 dark:bg-gray-900/70 dark:ring-gray-800">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center">{getIcon(shareTarget.type, shareTarget.name, "sm")}</span>
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-semibold text-gray-900 dark:text-gray-100" title={shareTarget.name}>{shareTarget.name}</div>
-                  <div className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{shareTargets.length > 1 ? `已选 ${shareTargets.length} 项 · 将作为同一目录分享` : shareTarget.type === "folder" ? t("share.publicFolder") : t("share.publicFile")}</div>
-                </div>
+              <div className="flex items-center gap-3 rounded-xl bg-slate-50 px-3 py-2.5 dark:bg-gray-950/60">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center">{getIcon(shareTarget.type, shareTarget.name, "sm")}</span>
+                <span className="min-w-0 flex-1 truncate text-sm font-semibold" title={shareTarget.name}>{shareTarget.name}</span>
+                <span className="shrink-0 text-xs text-slate-500 dark:text-slate-400">{shareTarget.type === "folder" ? tx("文件夹") : formatSize(shareTarget.size)}</span>
               </div>
             ) : null}
-
-            <div>
-              <label className="mb-2 block text-sm font-semibold text-gray-700 dark:text-gray-200">{t("share.validity")}</label>
-              <SlidingTabList
-                activeKey={shareExpireDays}
-                className="grid grid-cols-4 gap-0.5 rounded-lg bg-slate-100 p-0.5 dark:bg-gray-900"
-                indicatorClassName="bg-white shadow-sm ring-1 ring-black/5 dark:bg-gray-800 dark:ring-white/10"
-                role="tablist"
-                aria-label={t("share.validity")}
-              >
-                {SHARE_EXPIRE_OPTIONS.map((opt) => (
-                  <button
-                    key={`expire-${opt.value}`}
-                    type="button"
-                    role="tab"
-                    aria-selected={shareExpireDays === opt.value}
-                    onClick={() => setShareExpireDays(opt.value)}
-                    className={`relative z-[1] h-8 rounded-md px-2 text-xs font-medium transition-colors ${
-                      shareExpireDays === opt.value
-                        ? "text-blue-600 dark:text-blue-300"
-                        : "text-gray-500 hover:bg-white/60 hover:text-gray-800 dark:text-gray-400 dark:hover:bg-gray-800/70 dark:hover:text-gray-100"
-                    }`}
-                  >
-                    <HoverMarqueeText>{opt.value === 1 ? t("share.oneDay") : opt.value === 7 ? t("share.sevenDays") : opt.value === 30 ? t("share.thirtyDays") : t("share.forever")}</HoverMarqueeText>
-                  </button>
-                ))}
-              </SlidingTabList>
-            </div>
-
-            <div>
-              <div className="mb-2 flex items-center gap-3">
-                <label htmlFor="share-create-passcode" className="text-sm font-semibold text-gray-700 dark:text-gray-200">{t("share.passcode")}</label>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-label="启用提取码保护"
-                  aria-checked={sharePasscodeEnabled}
-                  onClick={() => {
-                    setSharePasscodeEnabled((value) => !value);
-                    setSharePasscodeVisible(false);
-                  }}
-                  className={`relative h-[22px] w-10 shrink-0 rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 ${sharePasscodeEnabled ? "bg-blue-600" : "bg-gray-300 dark:bg-gray-700"}`}
-                >
-                  <span className={`absolute left-0.5 top-0.5 h-[18px] w-[18px] rounded-full bg-white shadow-sm transition-transform ${sharePasscodeEnabled ? "translate-x-[18px]" : ""}`} />
-                </button>
-              </div>
-              <div className="relative">
-                <input
-                  id="share-create-passcode"
-                  type={sharePasscodeVisible ? "text" : "password"}
-                  autoComplete="new-password"
-                  value={sharePasscode}
-                  onChange={(event) => setSharePasscode(event.target.value)}
-                  disabled={!sharePasscodeEnabled}
-                  maxLength={16}
-                  className="h-10 w-full rounded-lg border border-gray-200 bg-white px-3 pr-11 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-400 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-100 dark:placeholder:text-gray-500 dark:disabled:border-gray-800 dark:disabled:bg-gray-900 dark:disabled:text-gray-500"
-                  placeholder={t("share.passcodePlaceholder")}
-                />
-                <button
-                  type="button"
-                  onClick={() => setSharePasscodeVisible((visible) => !visible)}
-                  disabled={!sharePasscodeEnabled || !sharePasscode}
-                  className="absolute right-1 top-1 inline-flex h-8 w-8 items-center justify-center rounded-md text-gray-400 transition-colors hover:bg-blue-50 hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-gray-400 dark:hover:bg-blue-950/40 dark:hover:text-blue-300 dark:disabled:hover:bg-transparent dark:disabled:hover:text-gray-400"
-                  aria-label={sharePasscodeVisible ? "隐藏提取码" : "显示提取码"}
-                  aria-pressed={sharePasscodeVisible}
-                  aria-controls="share-create-passcode"
-                >
-                  {sharePasscodeVisible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <label className="mb-2 block text-sm font-semibold text-gray-700 dark:text-gray-200">{t("share.note")} <span className="font-normal text-gray-400">{t("share.optional")}</span></label>
-              <input
-                value={shareNote}
-                onChange={(e) => setShareNote(e.target.value)}
-                className="h-10 w-full rounded-lg border border-gray-200 px-3 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-100 dark:placeholder:text-gray-500"
-                placeholder={t("share.notePlaceholder")}
-              />
-            </div>
+            <ShareOptions settings={shareSettings} onChange={setShareSettings} note={shareNote} onNote={setShareNote}
+              days={shareExpireDays} onDays={setShareExpireDays} previewUnavailable={previewUnavailable}
+              passcode={sharePasscode} onPasscode={setSharePasscode}
+              protectedLink={sharePasscodeEnabled} onProtect={setSharePasscodeEnabled} />
           </div>
         )}
       </Modal>
 
       <Modal
         open={Boolean(shareEditTarget)}
+        busy={shareEditSaving}
         title={tx("管理分享")}
-        panelClassName="max-w-[94vw] sm:max-w-[820px]"
+        panelClassName="max-w-[94vw] sm:max-w-[680px]"
         contentClassName="sm:px-6 sm:py-5"
         zIndex={350}
         showHeaderClose
@@ -16543,9 +16499,9 @@ export default function R2Admin() {
           setShareEditTarget(null);
         }}
         footer={
-          <div className="flex items-center justify-end gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2 [&>button]:whitespace-nowrap">
             <button type="button" onClick={() => setShareEditTarget(null)} disabled={shareEditSavingVisual} className={MODAL_CANCEL_BUTTON_CLASS}>{tx("取消")}</button>
-            <button type="button" onClick={() => void saveShareEdits()} disabled={shareEditSavingVisual || (shareEditExtendDays === null && !shareEditPasscode.trim())} className="inline-flex h-9 items-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-medium text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-45">
+            <button type="button" onClick={() => void saveShareEdits()} disabled={shareEditSavingVisual || !canSaveShare} className="inline-flex h-9 items-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-medium text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-45">
               {shareEditSavingVisual ? <FadeArc aria-hidden="true" className="h-4 w-4" /> : <Check className="h-4 w-4" />}
               {tx(shareEditSavingVisual ? "保存中" : "保存修改")}
             </button>
@@ -16555,7 +16511,7 @@ export default function R2Admin() {
         {shareEditTarget ? (
           <div className="space-y-4">
             <div className="overflow-hidden rounded-xl bg-slate-50 ring-1 ring-slate-200/70 dark:bg-gray-900/70 dark:ring-gray-800">
-              <div className="flex items-center gap-3 px-4 py-2.5">
+              <div className="flex items-center gap-3 py-2.5 pl-4 pr-1">
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center">{getIcon(shareEditTarget.itemType, shareEditTarget.itemName, "sm")}</div>
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-semibold text-gray-900 dark:text-gray-100" title={shareEditTarget.itemName}>{shareEditTarget.itemName}</div>
@@ -16575,9 +16531,9 @@ export default function R2Admin() {
                       else next.add(shareEditTarget.id);
                       return next;
                     })}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-blue-600 transition-colors hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-blue-950/40"
+                    className={`${SHARE_ACTION_CLASS} shrink-0 rounded-md px-2.5 py-1`}
                   >
-                    {expandedShareCollectionIds.has(shareEditTarget.id) ? "收起文件" : "查看文件"}
+                    {tx(expandedShareCollectionIds.has(shareEditTarget.id) ? "收起文件" : "查看文件")}
                     <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-300 motion-reduce:transition-none ${expandedShareCollectionIds.has(shareEditTarget.id) ? "rotate-180" : ""}`} />
                   </button>
                 ) : null}
@@ -16596,41 +16552,26 @@ export default function R2Admin() {
               ) : null}
             </div>
 
-            <div className="grid gap-4 md:grid-cols-[220px_minmax(0,1fr)]">
-              <div className="flex flex-col items-center justify-center rounded-xl bg-slate-50 p-4 dark:bg-gray-900/70">
-                <QrImageCard src={buildShareQrImageUrl(buildShareUrl(shareEditTarget))} alt="分享二维码" sizeClass="h-40 w-40" framed={false} />
-                <button type="button" onClick={() => void saveShareQrImage(buildShareUrl(shareEditTarget), shareEditTarget.shareCode)} disabled={shareQrSaving} className="mt-3 inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-gray-600 transition-colors hover:bg-blue-50 hover:text-blue-600 disabled:opacity-50 dark:text-gray-300 dark:hover:bg-blue-950/30 dark:hover:text-blue-300">
-                  <Download className="h-3.5 w-3.5" />{tx(shareQrSaving ? "保存中" : "保存二维码")}
-                </button>
-              </div>
-
-              <div className="space-y-4">
+            <ShareOptions edit settings={shareEditSettings} onChange={setShareEditSettings} note={shareEditNote} onNote={setShareEditNote}
+              days={shareEditExtendDays} onDays={setShareEditExtendDays} previewUnavailable={editPreviewUnavailable}
+              passcode={shareEditPasscode} onPasscode={setShareEditPasscode} protectedLink={shareEditPasscodeEnabled} onProtect={setShareEditPasscodeEnabled} hasExistingPasscode={shareEditTarget.passcodeEnabled}
+              qrContent={
+                <div className="flex flex-col items-center justify-center rounded-xl bg-slate-50 p-3 dark:bg-gray-900/70">
+                  <QrImageCard src={buildShareQrImageUrl(buildShareUrl(shareEditTarget))} alt={tx("分享二维码")} sizeClass="h-40 w-40" framed={false} />
+                  <button type="button" onClick={() => void saveShareQrImage(buildShareUrl(shareEditTarget), shareEditTarget.shareCode)} disabled={shareQrSaving} className="mt-2 inline-flex h-9 w-40 shrink-0 items-center justify-center gap-1.5 rounded-md bg-slate-100 px-3 text-xs font-medium text-slate-500 transition-colors hover:bg-blue-600 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white/5 dark:text-slate-400 dark:hover:bg-blue-600 dark:hover:text-white">
+                    <Download className="h-3.5 w-3.5" strokeWidth={2.25} />{tx(shareQrSaving ? "保存中" : "保存二维码")}
+                  </button>
+                </div>
+              }
+              linkContent={
                 <div>
-                  <label className="mb-2 block text-xs font-medium text-gray-600 dark:text-gray-300">{tx("分享链接")}</label>
+                  <label className={`${SHARE_LABEL_CLASS} mb-2 block`}>{tx("分享链接")}</label>
                   <div className="relative min-w-0">
                     <input readOnly value={buildShareUrl(shareEditTarget)} className="h-10 w-full truncate rounded-lg border border-gray-200 bg-gray-50 px-3 pr-20 text-xs text-gray-600 outline-none dark:border-gray-700 dark:bg-gray-950 dark:text-gray-300" />
-                    <button type="button" onClick={() => void copyShareLink(shareEditTarget)} className="absolute inset-y-1 right-1 inline-flex items-center gap-1 rounded-md px-2.5 text-xs font-normal text-blue-600 transition-colors hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-blue-950/50"><Copy className="h-3.5 w-3.5" />{tx("复制")}</button>
+                    <button type="button" onClick={() => void copyShareLink(shareEditTarget)} className={`${SHARE_ACTION_CLASS} absolute inset-y-1 right-1 rounded-md px-2.5`}><Copy className="h-3.5 w-3.5" />{tx("复制")}</button>
                   </div>
                 </div>
-
-                <div>
-                  <label className="mb-2 block text-xs font-medium text-gray-600 dark:text-gray-300">{tx("延长有效期")}</label>
-                  <div className="grid grid-cols-4 gap-2">
-                    {([{ value: 1, label: "+1天" }, { value: 7, label: "+7天" }, { value: 30, label: "+30天" }, { value: 0, label: "长期" }] as const).map((option) => (
-                      <button key={option.value} type="button" onClick={() => setShareEditExtendDays(option.value)} className={`rounded-lg border px-2 py-2 text-xs font-medium transition-colors ${shareEditExtendDays === option.value ? "border-blue-500 bg-blue-50 text-blue-600 dark:border-blue-400 dark:bg-blue-950/40 dark:text-blue-300" : "border-gray-200 text-gray-600 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600 dark:border-gray-700 dark:text-gray-300 dark:hover:border-blue-700 dark:hover:bg-blue-950/30 dark:hover:text-blue-300"}`}>{tx(option.label)}</button>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-xs font-medium text-gray-600 dark:text-gray-300">{tx("分享密码")}</label>
-                  <div className="relative">
-                    <input type={shareEditPasscodeVisible ? "text" : "password"} value={shareEditPasscode} onChange={(event) => setShareEditPasscode(event.target.value)} maxLength={16} placeholder={tx(shareEditTarget.passcodeEnabled ? "已设置提取码，如需更换请输入新提取码" : "当前未设置，输入 4-16 位字母或数字")} className="h-10 w-full rounded-lg border border-gray-200 bg-white px-3 pr-10 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-100 dark:placeholder:text-gray-500" />
-                    <button type="button" onClick={() => setShareEditPasscodeVisible((visible) => !visible)} disabled={!shareEditPasscode} className="absolute right-1 top-1 inline-flex h-8 w-8 items-center justify-center rounded-md text-gray-400 transition-colors hover:bg-blue-50 hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-gray-400 dark:hover:bg-blue-950/30 dark:hover:text-blue-300 dark:disabled:hover:bg-transparent dark:disabled:hover:text-gray-400" aria-label={shareEditPasscodeVisible ? "隐藏新提取码" : "显示新提取码"}>{shareEditPasscodeVisible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button>
-                  </div>
-                </div>
-              </div>
-            </div>
+              } />
           </div>
         ) : null}
       </Modal>

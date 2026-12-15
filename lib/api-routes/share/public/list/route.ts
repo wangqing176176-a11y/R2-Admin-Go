@@ -33,12 +33,27 @@ export async function GET(req: NextRequest) {
     const collection = getShareCollectionItems(row);
 
     if (collection.length && !relativePath) {
+      const missingSizeItems = collection.filter((item) => item.type === "file" && item.size === undefined);
+      const fallbackSizes = new Map<string, number>();
+      if (missingSizeItems.length) {
+        const creds = await resolvePublicShareCredentials(row);
+        const bucket = createR2Bucket(creds);
+        const results = await Promise.allSettled(missingSizeItems.map(async (item) => ({
+          key: item.key,
+          head: await bucket.head(item.key),
+        })));
+        for (const result of results) {
+          if (result.status !== "fulfilled") continue;
+          const size = Number(result.value.head?.size ?? NaN);
+          if (Number.isFinite(size) && size >= 0) fallbackSizes.set(result.value.key, size);
+        }
+      }
       return json(200, {
         meta,
         path: "",
         items: collection.map((item) => item.type === "folder"
           ? { type: "folder" as const, name: item.name, key: item.key, path: `${item.virtualName}/` }
-          : { type: "file" as const, name: item.name, key: item.key }),
+          : { type: "file" as const, name: item.name, key: item.key, size: item.size ?? fallbackSizes.get(item.key) }),
         cursor: null,
       });
     }

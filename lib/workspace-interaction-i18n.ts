@@ -2,6 +2,8 @@
 // Columns: source, English, Traditional Chinese, Japanese, German, Russian.
 type Translation = [string, string, string, string, string, string];
 const translations: Translation[] = [
+  ["展开详情", "Show details", "展開詳情", "詳細を表示", "Details anzeigen", "Показать подробности"],
+  ["收起详情", "Hide details", "收起詳情", "詳細を閉じる", "Details ausblenden", "Скрыть подробности"],
   ["已保存", "Saved", "已儲存", "保存済み", "Gespeichert", "Сохранено"],
   ["正在保存", "Saving", "正在儲存", "保存中", "Wird gespeichert", "Сохранение"],
   ["保存中", "Saving", "儲存中", "保存中", "Wird gespeichert", "Сохранение"],

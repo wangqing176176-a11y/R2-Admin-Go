@@ -3,6 +3,7 @@
 import React, { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AlertTriangle, BadgeInfo, CheckCircle2, ChevronRight, CircleX, Download, Eye, EyeOff, FileCode, FolderOpen, Lock, Maximize, Minimize, RefreshCw, X } from "lucide-react";
+import type { ShareAccess } from "@/lib/share-settings";
 import { getFileIconSrc } from "@/lib/file-icons";
 import ArtVideoPlayer from "@/components/ArtVideoPlayer";
 import AudioPreviewPlayer from "@/components/AudioPreviewPlayer";
@@ -37,6 +38,8 @@ import {
 } from "@/lib/preview-policy";
 
 type ShareMeta = {
+  access: ShareAccess;
+  createdAt?: string;
   id: string;
   shareCode: string;
   itemType: "file" | "folder";
@@ -177,6 +180,8 @@ function SharePageClient() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [meta, setMeta] = useState<ShareMeta | null>(null);
+  const canPreview = meta?.access === "both" || meta?.access === "preview";
+  const canDownload = meta?.access === "both" || meta?.access === "download";
   const [accessToken, setAccessToken] = useState("");
   const [passcode, setPasscode] = useState("");
   const [passcodeVisible, setPasscodeVisible] = useState(false);
@@ -370,7 +375,7 @@ function SharePageClient() {
         const incoming = data.meta as ShareMeta;
         setMeta((prev) => {
           if (!prev || prev.id !== incoming.id) return incoming;
-          const merged: ShareMeta = { ...prev, ...incoming };
+          const merged: ShareMeta = { previewMode: prev.previewMode, previewSettings: prev.previewSettings, ...incoming };
           const incomingSize =
             typeof incoming.size === "number" && Number.isFinite(incoming.size) && incoming.size >= 0 ? incoming.size : undefined;
           const prevSize = typeof prev.size === "number" && Number.isFinite(prev.size) && prev.size >= 0 ? prev.size : undefined;
@@ -488,11 +493,13 @@ function SharePageClient() {
     try {
       const res = await fetch(jsonUrl);
       const data = await readJsonSafe(res);
+      if (res.status === 403) throw new Error(String(data.error || "预览权限已变更，请刷新页面"));
       if (!res.ok) return fallbackUrl;
       const directUrl = String((data as { url?: unknown }).url ?? "").trim();
       if (/^https?:\/\//i.test(directUrl)) return directUrl;
       return fallbackUrl;
-    } catch {
+    } catch (error) {
+      if (error instanceof Error && !(error instanceof TypeError)) throw error;
       return fallbackUrl;
     }
   };
@@ -505,6 +512,9 @@ function SharePageClient() {
     const mode = normalizeTeamPreviewMode(meta?.previewMode);
     const settings = normalizeTeamPreviewSettings(meta?.previewSettings, mode);
     const kind = resolvePreviewKind(name, settings);
+    if (!canDownload && (kind === "other" || kind === "local-media")) {
+      throw new Error("此文件暂不支持在线预览");
+    }
     const url = await resolvePreviewSourceUrl(key, {
       forceProxy: previewKindNeedsSameOriginFetch(kind) || (kind === "office" && settings.office === "ziziyi"),
     });
@@ -544,13 +554,13 @@ function SharePageClient() {
       } catch {
         // ignore
       }
-      setPreview((prev) => (prev && prev.key === preview.key ? { ...prev, text: "文本预览加载失败，请尝试下载查看。" } : prev));
+      setPreview((prev) => (prev && prev.key === preview.key ? { ...prev, text: canDownload ? "文本预览加载失败，请尝试下载查看。" : "文本预览加载失败。" } : prev));
       setError("文本预览加载失败");
     }
   };
 
   const startSingleFilePreview = async () => {
-    if (!meta || meta.itemType !== "file") return;
+    if (!canPreview || !meta || meta.itemType !== "file") return;
     setInlinePreviewEnabled(true);
     setInlinePreviewError("");
     setInlinePreviewLoading(true);
@@ -569,6 +579,7 @@ function SharePageClient() {
   };
 
   const openFolderFilePreview = async (item: Extract<FolderItem, { type: "file" }>) => {
+    if (!canPreview) return;
     setModalPreviewError("");
     setModalPreviewFullscreen(false);
     setModalPreviewHintOpen(false);
@@ -626,12 +637,12 @@ function SharePageClient() {
         <div className="flex h-full items-center justify-center overflow-auto rounded-md bg-slate-100 p-4 dark:bg-gray-950">
           <img src={preview.url} alt={preview.name} className="max-h-full max-w-full object-contain" />
         </div>
-      ) : <LocalImagePreview sourceUrl={preview.url} name={preview.name} onNotify={setOperationNotice} />;
+      ) : <LocalImagePreview canDownload={canDownload} sourceUrl={preview.url} name={preview.name} onNotify={setOperationNotice} />;
     }
     if (preview.kind === "video") {
       return (
         <div className="h-full w-full overflow-hidden rounded-md bg-black">
-          {preview.renderer === "browser" ? <video src={preview.url} controls playsInline preload="metadata" title={preview.name} className="h-full w-full object-contain" /> : <ArtVideoPlayer url={preview.url} title={preview.name} />}
+          {!canDownload || preview.renderer === "browser" ? <video controlsList={canDownload ? undefined : "nodownload"} src={preview.url} controls playsInline preload="metadata" title={preview.name} className="h-full w-full object-contain" /> : <ArtVideoPlayer url={preview.url} title={preview.name} />}
         </div>
       );
     }
@@ -641,7 +652,7 @@ function SharePageClient() {
     if (preview.kind === "audio") {
       return preview.renderer === "browser" ? (
         <div className="flex h-full items-center justify-center rounded-md bg-white p-6 dark:bg-gray-900">
-          <audio src={preview.url} controls preload="metadata" className="w-full max-w-xl" title={preview.name} />
+          <audio controlsList={canDownload ? undefined : "nodownload"} src={preview.url} controls preload="metadata" className="w-full max-w-xl" title={preview.name} />
         </div>
       ) : (
         <div className="h-full overflow-hidden rounded-md bg-white dark:bg-gray-900">
@@ -662,16 +673,16 @@ function SharePageClient() {
       );
     }
     if (preview.kind === "pdf") {
-      return preview.renderer === "browser" ? <PdfBrowserPreview sourceUrl={preview.url} name={preview.name} className="rounded-md" getProxyUrl={() => resolvePreviewSourceUrl(preview.key, { forceProxy: true })} /> : <LocalPdfPreview sourceUrl={preview.url} name={preview.name} getProxyUrl={() => resolvePreviewSourceUrl(preview.key, { forceProxy: true })} onNotify={setOperationNotice} />;
+      return canDownload && preview.renderer === "browser" ? <PdfBrowserPreview sourceUrl={preview.url} name={preview.name} className="rounded-md" getProxyUrl={() => resolvePreviewSourceUrl(preview.key, { forceProxy: true })} /> : <LocalPdfPreview canDownload={canDownload} sourceUrl={preview.url} name={preview.name} getProxyUrl={() => resolvePreviewSourceUrl(preview.key, { forceProxy: true })} onNotify={setOperationNotice} />;
     }
     if (preview.kind === "archive") {
-      return <LocalZipPreview key={preview.url} sourceUrl={preview.url} name={preview.name} size={preview.size} onNotify={setOperationNotice} />;
+      return <LocalZipPreview canDownload={canDownload} key={preview.url} sourceUrl={preview.url} name={preview.name} size={preview.size} onNotify={setOperationNotice} />;
     }
     if (preview.kind === "ebook") {
       return <LocalEpubPreview key={preview.url} sourceUrl={preview.url} name={preview.name} size={preview.size} />;
     }
     if (preview.kind === "model") {
-      return <LocalModelPreview sourceUrl={preview.url} name={preview.name} onNotify={setOperationNotice} />;
+      return <LocalModelPreview canDownload={canDownload} sourceUrl={preview.url} name={preview.name} onNotify={setOperationNotice} />;
     }
     if (preview.kind === "office") {
       if (preview.officeProvider === "ziziyi") {
@@ -724,7 +735,7 @@ function SharePageClient() {
       <div className="flex h-full flex-col items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-center dark:border-slate-800 dark:bg-gray-900">
         <FileCode className="h-9 w-9 text-slate-500 dark:text-slate-300" />
         <div className="mt-3 text-sm font-medium text-slate-700 dark:text-slate-200">此文件类型暂不支持在线预览</div>
-        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">请点击下载后在本地查看</div>
+        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">{canDownload ? "请点击下载后在本地查看" : "请联系分享人"}</div>
       </div>
     );
   };
@@ -736,6 +747,7 @@ function SharePageClient() {
     try {
       const res = await fetch(jsonUrl);
       const data = await readJsonSafe(res);
+      if (res.status === 403) return "";
       if (!res.ok) return fallback;
       const directUrl = String((data as { url?: unknown }).url ?? "").trim();
       if (/^https?:\/\//i.test(directUrl)) return directUrl;
@@ -746,6 +758,7 @@ function SharePageClient() {
   };
 
   const onDownload = async (key?: string) => {
+    if (!canDownload) return;
     try {
       const url = await resolveDirectDownloadUrl(key);
       if (!url) throw new Error("下载地址生成失败");
@@ -757,7 +770,7 @@ function SharePageClient() {
   };
 
   const onBatchDownloadSelected = () => {
-    if (selectedFileKeys.length === 0) return;
+    if (!canDownload || selectedFileKeys.length === 0) return;
     setOperationNotice({ kind: "info", message: `正在开始下载 ${selectedFileKeys.length} 个文件` });
     selectedFileKeys.forEach((key, index) => {
       window.setTimeout(() => {
@@ -802,8 +815,10 @@ function SharePageClient() {
     if (!meta) return [];
     return [
       meta.isCollection ? `集合分享 · ${meta.collectionCount ?? 0} 项` : meta.itemType === "folder" ? "文件夹分享" : "文件分享",
-      `分享人：${meta.sharerName || "分享用户"}`,
-      `所属团队：${meta.teamName || "协作团队"}`,
+      meta.sharerName && `分享人：${meta.sharerName}`,
+      meta.teamName && `所属团队：${meta.teamName}`,
+      meta.createdAt && `分享时间：${new Date(meta.createdAt).toLocaleString()}`,
+      meta.access === "preview" ? "仅可预览" : meta.access === "download" ? "仅可下载" : "",
       singleFileSizeText,
       meta.expiresAt ? `有效期至：${new Date(meta.expiresAt).toLocaleString()}` : "永久有效",
       statusText ? `状态：${statusText}` : "",
@@ -856,8 +871,10 @@ function SharePageClient() {
                 <div className="mb-4 text-center">
                   <div className="mx-auto flex max-w-full items-center justify-center gap-2 text-base font-normal leading-6 text-slate-700 dark:text-gray-200">
                     <Lock className="h-4 w-4 shrink-0 text-slate-500 dark:text-gray-400" />
-                    <span className="shrink-0 text-blue-600 dark:text-blue-300">{meta?.sharerName || "分享用户"}</span>
-                    <span className="shrink-0">向你分享了</span>
+                    {meta?.sharerName && <>
+                      <span className="max-w-32 truncate text-blue-600 dark:text-blue-300">{meta.sharerName}</span>
+                      <span className="shrink-0">向你分享了</span>
+                    </>}
                     <span
                       className="min-w-0 max-w-[12rem] truncate text-blue-600 dark:text-blue-300 sm:max-w-[18rem]"
                       title={meta?.itemName || "文件"}
@@ -866,9 +883,7 @@ function SharePageClient() {
                     </span>
                     <span className="shrink-0">{meta?.isCollection ? "文件集合" : meta?.itemType === "folder" ? "文件夹" : "文件"}</span>
                   </div>
-                  <div className="mt-1 text-sm leading-5 text-slate-500 dark:text-gray-400">
-                    所属团队：{meta?.teamName || "协作团队"}
-                  </div>
+                  {meta?.teamName && <div className="mt-1 break-words text-sm text-slate-500 dark:text-gray-400">所属团队：{meta.teamName}</div>}
                 </div>
                 <div className="flex flex-col gap-3 sm:grid sm:grid-cols-[1fr_auto]">
                   <div className="relative">
@@ -943,33 +958,34 @@ function SharePageClient() {
                           ))}
                         </div>
                       </div>
-                      {meta.status === "active" && accessToken && meta.itemType === "file" ? (
+                      {canDownload && meta.status === "active" && accessToken && meta.itemType === "file" ? (
                         <button
                           type="button"
                           onClick={() => onDownload()}
-                          className="hidden h-10 shrink-0 items-center justify-center gap-2 rounded-md border border-blue-600 bg-blue-600 px-4 text-sm font-medium text-white transition hover:border-blue-700 hover:bg-blue-700 md:inline-flex"
+                          className={`${PRIMARY_BUTTON_BASE} h-10 px-4 text-sm font-medium ${canPreview ? "hidden md:inline-flex" : "mt-4 w-full md:mt-0 md:w-auto"}`}
                         >
                           <Download className="h-4 w-4" /> 下载文件
                         </button>
                       ) : null}
                     </div>
+                    {meta.note && accessToken && <p className="mt-3 whitespace-pre-wrap break-words text-sm text-slate-600 dark:text-slate-300">{meta.note}</p>}
                   </div>
                 ) : null}
 
                 {error ? <p className="text-sm text-red-600 dark:text-red-300">{error}</p> : null}
 
-                {meta && meta.status === "active" && accessToken && meta.itemType === "file" ? (
+                {canPreview && meta && meta.status === "active" && accessToken && meta.itemType === "file" ? (
                   <div className="space-y-3 pt-1">
                     <div className="overflow-hidden rounded-md border border-slate-200 bg-white shadow-[0_10px_26px_rgba(15,23,42,0.05)] dark:border-slate-800 dark:bg-gray-900">
                       <div className="flex items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/70 px-4 py-2 dark:border-slate-800 dark:bg-gray-950/40">
                         <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">在线预览</span>
-                        <button
+                        {canDownload && (<button
                           type="button"
                           onClick={() => onDownload()}
                           className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-blue-600 bg-blue-600 px-3 text-[13px] font-medium text-white transition hover:border-blue-700 hover:bg-blue-700 md:hidden"
                         >
                           <Download className="h-4 w-4" /> 下载文件
-                        </button>
+                        </button>)}
                       </div>
                       <div className="h-[calc(100dvh-18rem)] min-h-[420px] bg-slate-50/50 p-1 sm:h-[calc(100dvh-16rem)] sm:min-h-[560px] sm:p-1.5 dark:bg-gray-950/40">
                         {!inlinePreviewEnabled ? (
@@ -1036,7 +1052,7 @@ function SharePageClient() {
                             );
                           })}
                         </div>
-                        <button
+                        {canDownload && (<button
                           type="button"
                           onClick={onBatchDownloadSelected}
                           disabled={selectedFileKeys.length === 0}
@@ -1045,14 +1061,14 @@ function SharePageClient() {
                           <Download className="h-4 w-4" />
                           <span className="hidden sm:inline">下载已选 ({selectedFileKeys.length})</span>
                           <span className="sm:hidden">下载 ({selectedFileKeys.length})</span>
-                        </button>
+                        </button>)}
                       </div>
                     </div>
 
                     <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_10px_26px_rgba(15,23,42,0.05)] dark:border-slate-800 dark:bg-gray-900">
                       <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/70 px-4 py-2.5 dark:border-slate-800 dark:bg-gray-950/40">
                         <div className="flex items-center gap-3">
-                          <input
+                          {canDownload && (<input
                             type="checkbox"
                             checked={allVisibleFilesSelected}
                             disabled={visibleFileItems.length === 0}
@@ -1069,8 +1085,8 @@ function SharePageClient() {
                               });
                             }}
                             className="h-4 w-4 shrink-0 rounded-sm border-slate-300 accent-blue-600 disabled:opacity-40 dark:border-slate-600"
-                          />
-                          <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">文件夹内容</span>
+                          />)}
+                          <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">{meta.isCollection && !folderPath ? "分享内容" : "文件夹内容"}</span>
                         </div>
                         <span className="text-xs text-slate-500 dark:text-slate-400">{folderItems.length} 项</span>
                       </div>
@@ -1088,14 +1104,14 @@ function SharePageClient() {
                                   void loadFolderList({ append: false, nextPath: item.path, nextCursor: null });
                                   return;
                                 }
-                                setSelectedFileKeys([item.key]);
-                                if (isMobileLayout) {
+                                if (canDownload) setSelectedFileKeys([item.key]);
+                                if (canPreview && (isMobileLayout || !canDownload)) {
                                   void openFolderFilePreview(item);
                                 }
                               }}
                               className="flex cursor-pointer items-center gap-3 px-4 py-3 transition hover:bg-blue-50/55 dark:hover:bg-blue-950/20"
                             >
-                              {item.type === "file" ? (
+                              {canDownload && (item.type === "file" ? (
                                 <input
                                   type="checkbox"
                                   checked={selectedFileKeys.includes(item.key)}
@@ -1113,7 +1129,7 @@ function SharePageClient() {
                                 />
                               ) : (
                                 <span className="block h-4 w-4 shrink-0" aria-hidden="true" />
-                              )}
+                              ))}
                               {renderShareItemIcon(item.type, item.name, "sm")}
                               <div className="min-w-0 flex-1">
                                 <div className="truncate text-[15px] font-medium text-slate-800 dark:text-slate-100">{item.name}</div>
@@ -1136,7 +1152,7 @@ function SharePageClient() {
                                 </button>
                               ) : (
                                 <div className="flex items-center gap-2">
-                                  {!isMobileLayout ? (
+                                  {canPreview && (!isMobileLayout || !canDownload) ? (
                                     <button
                                       type="button"
                                       aria-label="预览文件"
@@ -1150,7 +1166,7 @@ function SharePageClient() {
                                       <span>预览</span>
                                     </button>
                                   ) : null}
-                                  <button
+                                  {canDownload && (<button
                                     type="button"
                                     aria-label="下载文件"
                                     onClick={(e) => {
@@ -1161,7 +1177,7 @@ function SharePageClient() {
                                   >
                                     <Download className="h-4 w-4" />
                                     <span className="hidden sm:inline">下载</span>
-                                  </button>
+                                  </button>)}
                                 </div>
                               )}
                             </div>
@@ -1191,7 +1207,7 @@ function SharePageClient() {
         ) : null}
       </div>
 
-      {modalPreview ? (
+      {canPreview && modalPreview ? (
         <div
           className={`fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 ${
             modalPreviewFullscreen ? "p-0" : "p-1 sm:p-3 lg:p-4"
@@ -1269,7 +1285,7 @@ function SharePageClient() {
 	                  </div>
 	                </div>
 	              </div>
-	              <button
+	              {canDownload && (<button
 	                type="button"
 	                onClick={() => onDownload(modalPreview.key)}
 	                className="group inline-flex h-8 min-w-8 items-center justify-center gap-1.5 rounded-md px-2 text-blue-50 transition-colors hover:bg-white/15 hover:text-white"
@@ -1277,7 +1293,7 @@ function SharePageClient() {
 	              >
 	                <Download className="h-4 w-4" />
 	                <span className="hidden max-w-0 overflow-hidden whitespace-nowrap text-sm font-medium opacity-0 transition-all duration-200 group-hover:max-w-12 group-hover:opacity-100 group-focus-visible:max-w-12 group-focus-visible:opacity-100 md:inline-block">下载</span>
-	              </button>
+	              </button>)}
 	              <button
 	                type="button"
 	                onClick={() => setModalPreviewFullscreen((value) => !value)}

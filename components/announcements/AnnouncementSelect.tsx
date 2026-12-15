@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown } from "lucide-react";
 import HoverMarqueeText from "../HoverMarqueeText";
@@ -7,10 +7,10 @@ import HoverMarqueeText from "../HoverMarqueeText";
 type Option<T> = { value: T; label: string; color?: string };
 type Props<T extends string | number> = {
   value: T; options: readonly Option<T>[]; label: string; onChange: (value: T) => void;
-  disabled?: boolean; className?: string; onInteract?: () => void; restoreFocus?: boolean;
+  disabled?: boolean; className?: string; onInteract?: () => void; restoreFocus?: boolean; leadingIcon?: ReactNode;
 };
 
-export default function AnnouncementSelect<T extends string | number>({ value, options, label, onChange, disabled, className = "", onInteract, restoreFocus = true }: Props<T>) {
+export default function AnnouncementSelect<T extends string | number>({ value, options, label, onChange, disabled, className = "", onInteract, restoreFocus = true, leadingIcon }: Props<T>) {
   const id = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -90,6 +90,7 @@ export default function AnnouncementSelect<T extends string | number>({ value, o
   return <>
     <button ref={triggerRef} type="button" role="combobox" aria-label={label} title={label} aria-haspopup="listbox" aria-expanded={visible} aria-controls={visible ? id : undefined} aria-activedescendant={visible ? `${id}-${active}` : undefined} disabled={disabled} onPointerDown={onInteract} onKeyDown={keyDown} onClick={() => visible ? close() : show()}
       className={`inline-flex h-10 min-w-0 w-full items-center justify-between gap-2 rounded-lg border border-gray-200 bg-white px-3 text-left text-sm text-gray-800 outline-none transition-colors hover:border-blue-300 focus-visible:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500/10 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-100 dark:hover:border-blue-700 ${className}`}>
+      {leadingIcon ? <span aria-hidden="true" className="flex h-4 w-4 shrink-0 items-center text-slate-500 dark:text-slate-400">{leadingIcon}</span> : null}
       {selected?.color ? <span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-full border border-black/10 dark:border-white/10" style={{ background: selected.color === "inherit" ? "#64748b" : selected.color }} /> : null}
       <HoverMarqueeText className="min-w-0 flex-1">{selected?.label ?? ""}</HoverMarqueeText><ChevronDown className={`h-3.5 w-3.5 shrink-0 text-gray-400 transition-transform ${visible ? "rotate-180" : ""}`} />
     </button>
