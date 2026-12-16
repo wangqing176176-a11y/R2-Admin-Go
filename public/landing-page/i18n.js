@@ -6,6 +6,7 @@
 
   const messages = {
     "zh-CN": {
+      announcement: "公告", theme: "主题模式", themeSystem: "跟随系统", themeLight: "浅色模式", themeDark: "深色模式",
       pageTitle: "QingDock - 统一云存储与文件协作平台", siteNavigation: "网站导航", home: "返回首页", openNavigation: "打开导航菜单", closeNavigation: "关闭导航菜单", mainNavigation: "主导航",
       warningTitle: "严禁传输涉黄、侵权等违法违规数据、文件或媒体", warningText: "请遵守网络安全与相关法律法规，严禁通过本平台上传、存储、分享、传输任何违法违规、侵权及不良信息数据，共同维护安全合规的文件管理环境。",
       language: "语言", switchLanguage: "切换语言", followSystem: "跟随系统", authModule: "登录注册模块", loginTitle: "欢迎使用", registerTitle: "注册账号",
@@ -16,6 +17,7 @@
       emailPasswordRequired: "请输入邮箱和密码", loginFailed: "登录失败，请重试。", registerFailed: "注册失败，请重试。", codeSent: "注册验证码已发送，请查收邮箱", sendCodeFailed: "发送注册验证码失败，请重试。"
     },
     "zh-TW": {
+      announcement: "公告", theme: "主題模式", themeSystem: "跟隨系統", themeLight: "淺色模式", themeDark: "深色模式",
       pageTitle: "QingDock - 統一雲端儲存與檔案協作平台", siteNavigation: "網站導覽", home: "返回首頁", openNavigation: "開啟導覽選單", closeNavigation: "關閉導覽選單", mainNavigation: "主導覽",
       warningTitle: "嚴禁傳輸色情、侵權或其他違法資料、檔案及媒體", warningText: "請遵守網路安全與相關法律法規，嚴禁透過本平台上傳、儲存、分享或傳輸任何違法、侵權及不良資訊，共同維護安全合規的檔案管理環境。",
       language: "語言", switchLanguage: "切換語言", followSystem: "跟隨系統", authModule: "登入註冊模組", loginTitle: "歡迎使用", registerTitle: "註冊帳號",
@@ -26,6 +28,7 @@
       emailPasswordRequired: "請輸入電子郵件和密碼", loginFailed: "登入失敗，請再試一次。", registerFailed: "註冊失敗，請再試一次。", codeSent: "註冊驗證碼已傳送，請查收郵件", sendCodeFailed: "驗證碼傳送失敗，請再試一次。"
     },
     en: {
+      announcement: "Notice", theme: "Appearance", themeSystem: "System", themeLight: "Light", themeDark: "Dark",
       pageTitle: "QingDock - Unified Cloud Storage and File Collaboration", siteNavigation: "Site navigation", home: "Back to home", openNavigation: "Open navigation menu", closeNavigation: "Close navigation menu", mainNavigation: "Main navigation",
       warningTitle: "Do not transmit illegal, infringing, or harmful files or media", warningText: "Follow applicable cybersecurity laws and regulations. Do not upload, store, share, or transmit illegal, infringing, or harmful content through this platform.",
       language: "Language", switchLanguage: "Switch language", followSystem: "Use system language", authModule: "Sign in or register", loginTitle: "Welcome", registerTitle: "Create account",
@@ -36,6 +39,7 @@
       emailPasswordRequired: "Enter your email and password", loginFailed: "Sign-in failed. Please try again.", registerFailed: "Registration failed. Please try again.", codeSent: "Verification code sent. Check your email.", sendCodeFailed: "Could not send the verification code. Please try again."
     },
     ja: {
+      announcement: "お知らせ", theme: "外観", themeSystem: "システム", themeLight: "ライト", themeDark: "ダーク",
       pageTitle: "QingDock - クラウドストレージとファイル共同作業", siteNavigation: "サイトナビゲーション", home: "ホームに戻る", openNavigation: "ナビゲーションを開く", closeNavigation: "ナビゲーションを閉じる", mainNavigation: "メインナビゲーション",
       warningTitle: "違法・権利侵害・有害なデータやファイルの送信は禁止されています", warningText: "サイバーセキュリティおよび関連法令を遵守してください。本プラットフォームを通じた違法、権利侵害、有害な情報のアップロード、保存、共有、送信は禁止されています。",
       language: "言語", switchLanguage: "言語を切り替える", followSystem: "システム設定に従う", authModule: "ログイン・登録", loginTitle: "ようこそ", registerTitle: "アカウント登録",
@@ -46,6 +50,7 @@
       emailPasswordRequired: "メールアドレスとパスワードを入力してください", loginFailed: "ログインできませんでした。もう一度お試しください。", registerFailed: "登録できませんでした。もう一度お試しください。", codeSent: "認証コードを送信しました。メールをご確認ください。", sendCodeFailed: "認証コードを送信できませんでした。もう一度お試しください。"
     },
     de: {
+      announcement: "Hinweis", theme: "Darstellung", themeSystem: "System", themeLight: "Hell", themeDark: "Dunkel",
       pageTitle: "QingDock - Cloud-Speicher und Dateizusammenarbeit", siteNavigation: "Seitennavigation", home: "Zur Startseite", openNavigation: "Navigationsmenü öffnen", closeNavigation: "Navigationsmenü schließen", mainNavigation: "Hauptnavigation",
       warningTitle: "Illegale, rechtsverletzende oder schädliche Dateien dürfen nicht übertragen werden", warningText: "Beachten Sie die geltenden Gesetze zur Cybersicherheit. Laden, speichern, teilen oder übertragen Sie keine illegalen, rechtsverletzenden oder schädlichen Inhalte über diese Plattform.",
       language: "Sprache", switchLanguage: "Sprache wechseln", followSystem: "Systemsprache verwenden", authModule: "Anmelden oder registrieren", loginTitle: "Willkommen", registerTitle: "Konto erstellen",
@@ -56,6 +61,7 @@
       emailPasswordRequired: "E-Mail und Passwort eingeben", loginFailed: "Anmeldung fehlgeschlagen. Bitte erneut versuchen.", registerFailed: "Registrierung fehlgeschlagen. Bitte erneut versuchen.", codeSent: "Bestätigungscode gesendet. Prüfen Sie Ihre E-Mails.", sendCodeFailed: "Bestätigungscode konnte nicht gesendet werden. Bitte erneut versuchen."
     },
     ru: {
+      announcement: "Объявление", theme: "Оформление", themeSystem: "Системное", themeLight: "Светлое", themeDark: "Тёмное",
       pageTitle: "QingDock — облачное хранилище и совместная работа", siteNavigation: "Навигация по сайту", home: "На главную", openNavigation: "Открыть меню", closeNavigation: "Закрыть меню", mainNavigation: "Главная навигация",
       warningTitle: "Запрещена передача незаконных, нарушающих права или вредоносных файлов", warningText: "Соблюдайте применимые законы о кибербезопасности. Не загружайте, не храните, не публикуйте и не передавайте через платформу незаконные, нарушающие права или вредоносные материалы.",
       language: "Язык", switchLanguage: "Сменить язык", followSystem: "Как в системе", authModule: "Вход или регистрация", loginTitle: "Добро пожаловать", registerTitle: "Создать аккаунт",
@@ -119,8 +125,15 @@
     document.querySelectorAll("[data-i18n-title]").forEach((element) => {
       element.setAttribute("title", t(element.dataset.i18nTitle));
     });
-    const languageSelect = document.querySelector("#languageSelect");
-    if (languageSelect) languageSelect.value = preference;
+    document.querySelectorAll("[data-language]").forEach((button) => {
+      button.setAttribute("aria-checked", String(button.dataset.language === preference));
+    });
+    // Show the resolved language in the header, but keep the preference checked in the menu.
+    const language = document.querySelector(`[data-language="${locale}"]`).textContent;
+    const trigger = document.querySelector(".language-picker summary");
+    trigger.querySelector(".language-current").textContent = language;
+    trigger.setAttribute("aria-label", `${t("switchLanguage")} · ${language}`);
+    trigger.title = t("switchLanguage");
   }
 
   function applyPreference(nextPreference, persist) {
@@ -146,8 +159,14 @@
 
   applyPreference(preference, true);
 
-  const languageSelect = document.querySelector("#languageSelect");
-  languageSelect?.addEventListener("change", (event) => applyPreference(event.target.value, true));
+  document.querySelectorAll("[data-language]").forEach((button) => {
+    button.addEventListener("click", () => {
+      applyPreference(button.dataset.language, true);
+      const dropdown = button.closest("details");
+      dropdown.open = false;
+      dropdown.querySelector("summary").focus();
+    });
+  });
   window.addEventListener("languagechange", () => {
     if (preference === "system") applyPreference("system", false);
   });

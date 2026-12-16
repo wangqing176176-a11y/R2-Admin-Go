@@ -5,9 +5,6 @@ const panelTitle = document.querySelector("#panelTitle");
 const sendCodeButton = document.querySelector("#sendCode");
 const loginMessage = document.querySelector("#loginMessage");
 const registerMessage = document.querySelector("#registerMessage");
-const navToggle = document.querySelector(".nav-toggle");
-const navLinks = document.querySelectorAll(".nav-tabs a");
-const warningMarquees = document.querySelectorAll(".warning-marquee");
 const agreementCheckbox = document.querySelector("#agreementCheckbox");
 const termsModal = document.querySelector("#termsModal");
 const modalBody = document.querySelector("#modalBody");
@@ -232,20 +229,35 @@ const termsContent = {
 （三）你继续使用相关功能，即视为你已了解并接受本说明所列第三方服务和相关风险。`
 };
 
-const WARNING_SCROLL_LIMIT = 17;
-const MOBILE_WARNING_FONT_SIZE = "15.5px";
+let noticeTickerRestartTimer = 0;
 
-function renderWarningMarquees() {
-  const warningText = t("warningText");
-  warningMarquees.forEach((marquee) => {
-    marquee.innerHTML = `
-      <span class="warning-track">
-        <span class="warning-text">${warningText}</span>
-        <span class="warning-text" aria-hidden="true">${warningText}</span>
-      </span>
-    `;
-  });
+function renderNoticeTicker() {
+  const ticker = document.querySelector(".notice-ticker");
+  const notice = document.querySelector(".notice-panel p");
+  if (!ticker || !notice) return;
+  if (noticeTickerRestartTimer) window.clearTimeout(noticeTickerRestartTimer);
+  const track = document.createElement("span");
+  track.className = "notice-track";
+  const copy = document.createElement("span");
+  copy.textContent = notice.textContent.trim();
+  track.append(copy, copy.cloneNode(true));
+  ticker.replaceChildren(track);
+  // The ticker plays one pass, then stays at the first character for three seconds.
+  const movementSeconds = Math.max(8, track.scrollWidth / 2 / 42);
+  track.style.setProperty("--notice-duration", `${movementSeconds}s`);
+  track.addEventListener("animationend", () => {
+    if (!track.isConnected) return;
+    track.classList.remove("is-running");
+    noticeTickerRestartTimer = window.setTimeout(() => {
+      if (track.isConnected) track.classList.add("is-running");
+    }, 3000);
+  }, { once: true });
+  noticeTickerRestartTimer = window.setTimeout(() => {
+    if (track.isConnected) track.classList.add("is-running");
+  }, 3000);
 }
+
+renderNoticeTicker();
 
 function switchTab(tab) {
   const isLogin = tab === "login";
@@ -272,82 +284,9 @@ function clearMessage(element) {
   element.hidden = true;
 }
 
-function updateWarningMarquee() {
-  const warningText = t("warningText");
-  warningMarquees.forEach((marquee) => {
-    const textLength = Array.from(warningText.trim()).length;
-
-    marquee.classList.toggle("is-scrolling", textLength > WARNING_SCROLL_LIMIT);
-  });
-}
-
-function applyMobileWarningTypography() {
-  const isMobileWarningContext = window.matchMedia("(hover: none) and (pointer: coarse)").matches && window.matchMedia("(max-width: 760px)").matches;
-
-  document.querySelectorAll(".mobile-warning").forEach((panel) => {
-    const warningTexts = panel.querySelectorAll(".warning-text");
-    if (isMobileWarningContext) {
-      panel.style.fontSize = MOBILE_WARNING_FONT_SIZE;
-      panel.style.webkitTextSizeAdjust = "100%";
-      warningTexts.forEach((text) => {
-        text.style.fontSize = MOBILE_WARNING_FONT_SIZE;
-        text.style.webkitTextSizeAdjust = "100%";
-      });
-      return;
-    }
-
-    panel.style.fontSize = "";
-    panel.style.webkitTextSizeAdjust = "";
-    warningTexts.forEach((text) => {
-      text.style.fontSize = "";
-      text.style.webkitTextSizeAdjust = "";
-    });
-  });
-}
-
-renderWarningMarquees();
-applyMobileWarningTypography();
-window.addEventListener("resize", applyMobileWarningTypography);
-window.addEventListener("orientationchange", applyMobileWarningTypography);
-
 modeLinks.forEach((button) => {
   button.addEventListener("click", () => switchTab(button.dataset.tab));
 });
-
-function setNavigationOpen(isOpen) {
-  document.body.classList.toggle("nav-open", isOpen);
-  navToggle.setAttribute("aria-expanded", String(isOpen));
-  navToggle.setAttribute("aria-label", t(isOpen ? "closeNavigation" : "openNavigation"));
-}
-
-navToggle.addEventListener("click", () => {
-  setNavigationOpen(!document.body.classList.contains("nav-open"));
-});
-
-navLinks.forEach((link) => {
-  link.addEventListener("click", () => {
-    setNavigationOpen(false);
-  });
-});
-
-document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") {
-    setNavigationOpen(false);
-  }
-});
-
-document.addEventListener("click", (event) => {
-  const isNavOpen = document.body.classList.contains("nav-open");
-  const isClickInsideNav = event.target.closest(".nav-tabs");
-  const isClickOnToggle = event.target.closest(".nav-toggle");
-
-  if (isNavOpen && !isClickInsideNav && !isClickOnToggle) {
-    setNavigationOpen(false);
-  }
-});
-
-updateWarningMarquee();
-window.addEventListener("resize", updateWarningMarquee);
 
 loginForm.addEventListener("submit", (event) => {
   event.preventDefault();
@@ -429,12 +368,9 @@ btnModalAgree.addEventListener("click", () => {
 });
 
 window.addEventListener("qingdock:localechange", () => {
+  renderNoticeTicker();
   const activeTab = loginForm.classList.contains("active") ? "login" : "register";
   panelTitle.textContent = t(activeTab === "login" ? "loginTitle" : "registerTitle");
-  renderWarningMarquees();
-  updateWarningMarquee();
-  applyMobileWarningTypography();
-  setNavigationOpen(document.body.classList.contains("nav-open"));
   document.querySelectorAll(".password-toggle").forEach((toggle) => {
     const input = toggle.previousElementSibling;
     toggle.setAttribute("aria-label", t(input.type === "password" ? "showPassword" : "hidePassword"));

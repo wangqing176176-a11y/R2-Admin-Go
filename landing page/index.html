@@ -6,45 +6,64 @@
     <title>QingDock-统一云存储与文件协作平台</title>
     <link rel="icon" href="/logo/tab-icon.png?v=20261127d" type="image/png" />
     <link rel="apple-touch-icon" href="/logo/tab-icon.png?v=20261127d" />
-    <link rel="stylesheet" href="./styles.css?v=20260717b" />
+    <script src="./theme.js?v=20261216c"></script>
+    <link rel="stylesheet" href="./styles.css?v=20261216e" />
   </head>
   <body>
     <main class="page-shell">
       <header class="site-header" aria-label="网站导航">
         <a class="brand" href="#" aria-label="返回首页">
-          <img class="brand-logo" src="/logo/light1-spaced.png?v=20261127c" alt="网站 Logo" />
+          <img class="brand-logo brand-logo-light" src="/logo/light1-spaced.png?v=20261127c" alt="网站 Logo" />
+          <img class="brand-logo brand-logo-dark" src="/logo/black1-spaced.png?v=20261127c" alt="网站 Logo" />
         </a>
 
-        <button class="nav-toggle" type="button" aria-label="打开导航菜单" aria-expanded="false" aria-controls="mainNav">
-          <span></span>
-          <span></span>
-          <span></span>
-        </button>
-
         <nav class="nav-tabs" id="mainNav" aria-label="主导航">
-          <a class="nav-warning" href="#" title="严禁传输涉黄、侵权等违法违规数据、文件或媒体">
-            <img class="nav-icon" src="https://api.iconify.design/lucide/megaphone.svg?color=%23dc2626" alt="" />
-            <span class="warning-marquee"></span>
-          </a>
-          <a href="./404.html">
-            <img class="nav-icon" src="https://api.iconify.design/lucide/layout-dashboard.svg?color=%23273249" alt="" />
-            <span>功能</span>
-          </a>
-          <a href="https://qinghub.top/docs/r2-admin-go%E9%85%8D%E7%BD%AE%E8%AF%B4%E6%98%8E/" target="_blank" rel="noopener noreferrer">
-            <img class="nav-icon" src="https://api.iconify.design/lucide/settings.svg?color=%23273249" alt="" />
-            <span>配置</span>
-          </a>
-          <a href="mailto:wangqing176176@gmail.com">
-            <img class="nav-icon" src="https://api.iconify.design/lucide/mail.svg?color=%23273249" alt="" />
-            <span>联系</span>
-          </a>
+          <details class="nav-dropdown notice-picker">
+            <summary class="nav-control" aria-label="公告" data-i18n-aria="announcement">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 5-2.5 6.5-2.5 8 0 .6.4 1 1 1h15a1 1 0 0 0 1-1c0-1.5-2.5-3-2.5-8"/><path d="M10 20a2.3 2.3 0 0 0 4 0"/></svg>
+              <span class="notice-label" data-i18n="announcement">公告</span>
+              <span class="notice-ticker" aria-hidden="true"></span>
+            </summary>
+            <div class="nav-popover notice-panel">
+              <h2 data-i18n="announcement">公告</h2>
+              <p data-i18n="warningText">请遵守网络安全与相关法律法规，严禁通过本平台上传、存储、分享、传输任何违法违规、侵权及不良信息数据，共同维护安全合规的文件管理环境。</p>
+            </div>
+          </details>
+          <span class="nav-divider" aria-hidden="true"></span>
+          <details class="nav-dropdown">
+            <summary class="nav-control" aria-label="更多">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h.1M12 12h.1M20 12h.1" stroke-width="3"/></svg>
+              <span>更多</span>
+            </summary>
+            <div class="nav-popover control-menu">
+              <a href="./404.html">功能</a>
+              <a href="https://qinghub.top/docs/r2-admin-go%E9%85%8D%E7%BD%AE%E8%AF%B4%E6%98%8E/" target="_blank" rel="noopener noreferrer">配置</a>
+              <a href="mailto:wangqing176176@gmail.com">联系</a>
+            </div>
+          </details>
+          <details class="nav-dropdown theme-picker">
+            <summary class="nav-control theme-control" aria-haspopup="menu" aria-label="主题模式" title="主题模式">
+              <svg viewBox="0 0 24 24" aria-hidden="true" data-theme-icon="system"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg>
+              <svg viewBox="0 0 24 24" aria-hidden="true" data-theme-icon="light" hidden><circle cx="12" cy="12" r="4"/><path d="M12 1.5V4m0 16v2.5M1.5 12H4m16 0h2.5M4.6 4.6l1.8 1.8m11.2 11.2 1.8 1.8m-14.8 0 1.8-1.8M17.6 6.4l1.8-1.8"/></svg>
+              <svg viewBox="0 0 24 24" aria-hidden="true" data-theme-icon="dark" hidden><path d="M20.9 13.2A9 9 0 0 1 10.8 3.1a9 9 0 1 0 10.1 10.1Z"/></svg>
+            </summary>
+            <div class="nav-popover control-menu" role="menu" aria-label="主题模式" data-i18n-aria="theme">
+              <button type="button" role="menuitemradio" aria-checked="true" data-theme-mode="system">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg>
+                <span data-i18n="themeSystem">跟随系统</span>
+              </button>
+              <button type="button" role="menuitemradio" aria-checked="false" data-theme-mode="light">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1.5V4m0 16v2.5M1.5 12H4m16 0h2.5M4.6 4.6l1.8 1.8m11.2 11.2 1.8 1.8m-14.8 0 1.8-1.8M17.6 6.4l1.8-1.8"/></svg>
+                <span data-i18n="themeLight">浅色模式</span>
+              </button>
+              <button type="button" role="menuitemradio" aria-checked="false" data-theme-mode="dark">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.9 13.2A9 9 0 0 1 10.8 3.1a9 9 0 1 0 10.1 10.1Z"/></svg>
+                <span data-i18n="themeDark">深色模式</span>
+              </button>
+            </div>
+          </details>
         </nav>
       </header>
-
-      <div class="mobile-warning" title="严禁传输涉黄、侵权等违法违规数据、文件或媒体">
-        <img class="nav-icon" src="https://api.iconify.design/lucide/megaphone.svg?color=%23dc2626" alt="" />
-        <span class="warning-marquee"></span>
-      </div>
 
       <section class="auth-panel" aria-label="登陆注册模块">
         <div class="auth-copy">
@@ -174,6 +193,6 @@
       </div>
     </div>
 
-    <script src="./script.js?v=20261127e"></script>
+    <script src="./script.js?v=20261216e"></script>
   </body>
 </html>

@@ -516,7 +516,7 @@
   .r2-audio-speed svg { position: absolute; right: 8px; }
   .r2-audio-speed option { background: #f5f5f7; color: #1d1d1f; }
   .dark .r2-audio-speed option { background: #27272b; color: #f5f5f7; }
-  .r2-audio-lyrics-toggle { width: 32px; height: 32px; border-radius: 8px; }
+  .r2-audio-lyrics-toggle { position: relative; left: 4px; width: 32px; height: 32px; border-radius: 8px; }
   .r2-audio-lyrics-toggle[aria-pressed="true"] { background: var(--audio-hover); color: var(--audio-text); }
 
   .r2-audio-volume {

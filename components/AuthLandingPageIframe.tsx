@@ -126,7 +126,7 @@ export default function AuthLandingPageIframe({
   const [iframeLoaded, setIframeLoaded] = useState(false);
   const bridgeCleanupRef = useRef<(() => void) | null>(null);
 
-  const iframeSrc = useMemo(() => "/landing-page/index.html?v=20261205a", []);
+  const iframeSrc = useMemo(() => "/landing-page/index.html?v=20261216e", []);
 
   useEffect(() => {
     const iframe = iframeRef.current;
@@ -335,7 +335,7 @@ export default function AuthLandingPageIframe({
                   void submitSendRecoveryCode({ email: forgotEmail.trim() });
                 }}
                 disabled={loading || forgotCodeCooldown > 0}
-                className="shrink-0 rounded-lg border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-sm font-medium text-blue-700 disabled:opacity-50"
+                className="shrink-0 rounded-lg border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-sm font-medium text-blue-700 disabled:opacity-50 dark:border-blue-400/30 dark:bg-blue-500/15 dark:text-blue-200"
               >
                 {forgotCodeCooldown > 0 ? `${forgotCodeCooldown}s` : copy.sendCode}
               </button>

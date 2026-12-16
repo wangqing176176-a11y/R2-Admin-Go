@@ -3547,6 +3547,15 @@ export default function R2Admin() {
   }, []);
 
   useEffect(() => {
+    const onLandingThemeChange = (event: Event) => {
+      const mode = (event as CustomEvent<{ mode?: unknown }>).detail?.mode;
+      if (mode === "system" || mode === "light" || mode === "dark") setThemeMode(mode);
+    };
+    window.addEventListener("qingdock:themechange", onLandingThemeChange);
+    return () => window.removeEventListener("qingdock:themechange", onLandingThemeChange);
+  }, []);
+
+  useEffect(() => {
     const isDark = themeMode === "dark" || (themeMode === "system" && prefersDark);
     setResolvedDark(isDark);
     document.documentElement.classList.toggle("dark", isDark);
@@ -13473,13 +13482,13 @@ export default function R2Admin() {
                       time={validDate ? messageTime.format(currentDate) : "–"}
                       dateTimeLabel={validDate ? messageDateTime.format(currentDate) : "–"}
                     >
-                      {parsedMessage.quote ? <button type="button" onClick={(event) => { event.stopPropagation(); locateQuotedMessage(parsedMessage.quote!, message.id); }} title={tx("点击跳转到原消息")} className={`mb-1.5 block w-full cursor-pointer overflow-hidden rounded-lg border-l-2 px-2.5 py-1.5 text-left transition-colors ${own ? "border-white/70 bg-white/10 hover:bg-white/20" : "border-blue-500 bg-white/70 hover:bg-blue-50 dark:bg-gray-900/50 dark:hover:bg-gray-900/80"}`}>
+                      {parsedMessage.quote ? <button type="button" onClick={(event) => { event.stopPropagation(); locateQuotedMessage(parsedMessage.quote!, message.id); }} title={tx("点击跳转到原消息")} className={`mb-1.5 block w-full cursor-pointer overflow-hidden rounded-lg border-l-2 px-2.5 py-1.5 text-left transition-colors ${own ? "border-white/70 bg-white/10 hover:bg-white/20" : "border-blue-500 bg-blue-50/80 hover:bg-blue-100 dark:bg-gray-900/50 dark:hover:bg-gray-900/80"}`}>
                         <div className={`flex items-center gap-1 text-[10px] font-medium leading-4 ${own ? "text-blue-100" : "text-blue-600 dark:text-blue-300"}`}><Quote className="h-3 w-3" />{tx("引用 {name}", { name: parsedMessage.quote.sender })}</div>
                         {parsedMessage.quote.attachment ? <div className={`mt-0.5 flex items-center gap-1.5 text-xs ${own ? "text-white" : "text-gray-700 dark:text-gray-200"}`}><FileIcon className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{parsedMessage.quote.attachment.name}</span><span className={`shrink-0 text-[10px] ${own ? "text-blue-100" : "text-gray-400"}`}>{formatSize(parsedMessage.quote.attachment.size)}</span></div> : <div className={`mt-0.5 line-clamp-2 text-xs leading-4 ${own ? "text-blue-50" : "text-gray-600 dark:text-gray-300"}`}><MessageEmojiText text={parsedMessage.quote.text || tx("消息内容")} /></div>}
                       </button> : null}
                       {attachment ? (
                         <div className="w-64 max-w-full sm:w-72">
-                          <div className={`group/file flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 ${own ? "bg-white/10" : "bg-white/60 dark:bg-gray-900/45"}`}>
+                          <div className={`group/file flex w-full items-center gap-2.5 rounded-lg px-1 py-1 transition-colors ${own ? "hover:bg-white/10" : "hover:bg-gray-100/70 dark:hover:bg-gray-900/45"}`}>
                             <span className="flex h-10 w-10 shrink-0 items-center justify-center"><img src={getFileIconSrc(attachment.itemType === "folder" ? "folder" : "file", attachment.name)} alt="" aria-hidden="true" className="h-9 w-9 object-contain" draggable={false} /></span>
                             <span className="relative min-w-0 flex-1 overflow-hidden">
                               <span className="block transition-all duration-200 ease-out md:group-hover/file:-translate-y-1 md:group-hover/file:opacity-0 md:group-focus-within/file:-translate-y-1 md:group-focus-within/file:opacity-0">
