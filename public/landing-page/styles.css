@@ -857,7 +857,7 @@ input {
   }
 
   .auth-panel {
-    width: min(100%, 348px);
+    width: 100%;
     margin: 15px 0 0;
     padding: 20px;
   }
