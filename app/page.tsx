@@ -3439,18 +3439,23 @@ export default function R2Admin() {
     };
   }, [fileContextMenu]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!messageContextMenu) return;
-    const frame = window.requestAnimationFrame(() => {
+    const viewport = window.visualViewport;
+    const positionMenu = () => {
       const menu = messageContextMenuRef.current;
       if (!menu) return;
-      const rect = menu.getBoundingClientRect();
-      const nextX = Math.max(8, Math.min(messageContextMenu.x, window.innerWidth - rect.width - 8));
-      const nextY = Math.max(8, Math.min(messageContextMenu.y, window.innerHeight - rect.height - 8));
-      if (Math.abs(nextX - messageContextMenu.x) > 1 || Math.abs(nextY - messageContextMenu.y) > 1) {
-        setMessageContextMenu((prev) => (prev ? { ...prev, x: nextX, y: nextY } : prev));
-      }
-    });
+      const { x, y } = messageContextMenu;
+      const top = viewport?.offsetTop ?? 0;
+      const height = viewport?.height ?? window.innerHeight;
+      menu.style.maxHeight = `${height - 16}px`;
+      const bottom = top + height - menu.offsetHeight - 8;
+      const gap = isMobile ? 12 : 0;
+      const preferredY = y + gap <= bottom ? y + gap : y - menu.offsetHeight - gap;
+      menu.style.left = `${Math.max(8, Math.min(x, window.innerWidth - menu.offsetWidth - 8))}px`;
+      menu.style.top = `${Math.max(top + 8, Math.min(preferredY, bottom))}px`;
+    };
+    positionMenu();
     const onDown = (event: Event) => {
       const target = event.target as Node | null;
       if (target && messageContextMenuRef.current?.contains(target)) return;
@@ -3459,19 +3464,19 @@ export default function R2Admin() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") setMessageContextMenu(null);
     };
-    const onClose = () => setMessageContextMenu(null);
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("touchstart", onDown, { passive: true });
+    document.addEventListener("pointerdown", onDown);
     document.addEventListener("keydown", onKeyDown);
-    window.addEventListener("resize", onClose);
+    window.addEventListener("resize", positionMenu);
+    viewport?.addEventListener("resize", positionMenu);
+    viewport?.addEventListener("scroll", positionMenu);
     return () => {
-      window.cancelAnimationFrame(frame);
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("touchstart", onDown);
+      document.removeEventListener("pointerdown", onDown);
       document.removeEventListener("keydown", onKeyDown);
-      window.removeEventListener("resize", onClose);
+      window.removeEventListener("resize", positionMenu);
+      viewport?.removeEventListener("resize", positionMenu);
+      viewport?.removeEventListener("scroll", positionMenu);
     };
-  }, [messageContextMenu]);
+  }, [messageContextMenu, isMobile]);
 
   useEffect(() => {
     try {
@@ -6299,21 +6304,9 @@ export default function R2Admin() {
 
   useEffect(() => {
     if (!messageQuoteHighlightId) return;
-    const frame = window.requestAnimationFrame(() => {
-      const target = document.getElementById(`message-row-${messageQuoteHighlightId}`);
-      if (!target) {
-        setMessageQuoteHighlightId(null);
-        setToast("未找到原消息，记录可能已被销毁");
-        return;
-      }
-      target.scrollIntoView({ behavior: "smooth", block: "center" });
-    });
     const timer = window.setTimeout(() => setMessageQuoteHighlightId(null), 1800);
-    return () => {
-      window.cancelAnimationFrame(frame);
-      window.clearTimeout(timer);
-    };
-  }, [messageQuoteHighlightId, messageDateFrom, messageDateTo]);
+    return () => window.clearTimeout(timer);
+  }, [messageQuoteHighlightId]);
 
 
   useEffect(() => {
@@ -6747,7 +6740,7 @@ export default function R2Admin() {
     const isGroup = selectedMessagePeerId === "group";
     const createdAt = new Date().toISOString();
     const quotePayload = messageQuoteTarget ? {
-      messageId: messageQuoteTarget.id,
+      messageId: messageQuoteTarget.isGroup && messageQuoteTarget.relatedId ? messageQuoteTarget.relatedId : messageQuoteTarget.id,
       sender: messageQuoteTarget.senderUserId === meInfo?.profile.userId
         ? displayName
         : messageMembers.find((member) => member.userId === messageQuoteTarget.senderUserId)?.displayName || "成员",
@@ -6871,17 +6864,15 @@ export default function R2Admin() {
     }
   };
 
-  const openMessageContextMenu = (event: React.MouseEvent, message: TeamMessage) => {
+  const openMessageContextMenu = (message: TeamMessage, x: number, y: number) => {
     if (message.kind !== "direct" || (!message.attachment && !message.body.trim())) return;
-    event.preventDefault();
-    event.stopPropagation();
-    setMessageContextMenu({ message, x: event.clientX, y: event.clientY });
+    setMessageContextMenu({ message, x, y });
   };
 
   const quoteMessage = (message: TeamMessage) => {
     setMessageQuoteTarget(message);
     setMessageContextMenu(null);
-    window.setTimeout(() => messageDraftRef.current?.focus(), 0);
+    messageDraftRef.current?.focus({ preventScroll: true });
   };
 
   const forwardTextMessage = async (peerId: string) => {
@@ -10153,6 +10144,9 @@ export default function R2Admin() {
   const completedDownloadTasks = useMemo(() => panelDownloadTasks.filter((task) => !isActiveDownloadStatus(task.status)), [panelDownloadTasks]);
   const visibleUploadTasks = uploadPanelTab === "uploading" ? activeUploadTasks : uploadPanelTab === "uploaded" ? completedUploadTasks : [];
   const visibleDownloadTasks = uploadPanelTab === "downloading" ? activeDownloadTasks : uploadPanelTab === "downloaded" ? completedDownloadTasks : [];
+  const canClearTransfers =
+    (uploadPanelTab === "uploaded" && completedUploadTasks.length > 0) ||
+    (uploadPanelTab === "downloaded" && completedDownloadTasks.length > 0);
   const allLoadingVisual = loadingTestMode === "all";
   const searchLoadingVisual = searchLoading || loadingTestMode === "search" || allLoadingVisual;
   const fileListLoadingVisual = fileListLoading || loadingTestMode === "file-list";
@@ -13122,12 +13116,34 @@ export default function R2Admin() {
             ? tx("{date} 之前", { date: messageDateTo })
             : tx("日期范围");
     const hasMessageDateRange = Boolean(messageDateFrom || messageDateTo);
+    const jumpToMessage = (id?: string) => {
+      if (!id || !allConversationMessages.some(message => message.id === id)) {
+        setToast("未找到原消息，记录可能已被销毁");
+        return;
+      }
+      if (hasMessageDateRange && !conversationMessages.some(message => message.id === id)) {
+        setMessageDateFrom("");
+        setMessageDateTo("");
+        setMessageDateRangeOpen(false);
+      }
+      if (messageQuoteHighlightId !== id) {
+        setMessageQuoteHighlightId(id);
+        return;
+      }
+      setMessageQuoteHighlightId(null);
+      window.requestAnimationFrame(() => setMessageQuoteHighlightId(id));
+    };
     const locateQuotedMessage = (quote: MessageQuotePayload, quotingMessageId: string) => {
+      // Each group recipient has a separate row ID but shares the same related ID.
+      if (quote.messageId) {
+        const target = allConversationMessages.find(candidate =>
+          candidate.id === quote.messageId || (candidate.isGroup && candidate.relatedId === quote.messageId)
+        );
+        if (target) return jumpToMessage(target.id);
+      }
       const normalizedQuoteText = quote.text?.trim().replace(/\s+/g, " ") || "";
-      const target = (quote.messageId
-        ? allConversationMessages.find((candidate) => candidate.id === quote.messageId)
-        : undefined) || [...allConversationMessages].reverse().find((candidate) => {
-        if (candidate.id === quotingMessageId) return false;
+      const replyIndex = allConversationMessages.findIndex(candidate => candidate.id === quotingMessageId);
+      const target = allConversationMessages.slice(0, replyIndex).reverse().find(candidate => {
         if (quote.attachment) {
           return Boolean(candidate.attachment && (
             (quote.attachment.key && candidate.attachment.key === quote.attachment.key) ||
@@ -13139,17 +13155,7 @@ export default function R2Admin() {
         const candidateText = parseMessageQuote(candidate.body).body.trim().replace(/\s+/g, " ").slice(0, 280);
         return candidateText === normalizedQuoteText;
       });
-      if (!target) {
-        setToast("未找到原消息，记录可能已被销毁");
-        return;
-      }
-      if (messageDateFrom || messageDateTo) {
-        setMessageDateFrom("");
-        setMessageDateTo("");
-        setMessageDateRangeOpen(false);
-      }
-      setMessageQuoteHighlightId(null);
-      window.requestAnimationFrame(() => setMessageQuoteHighlightId(target.id));
+      jumpToMessage(target?.id);
     };
     const unreadFor = (peerId: string) => messages.filter((message) => !message.readAt && message.recipientUserId === currentUserId && (
       peerId === "system"
@@ -13310,6 +13316,7 @@ export default function R2Admin() {
             <MessageHistoryViewport
               listRef={messageListRef}
               positions={messageReadingPositionsRef}
+              jumpToId={messageQuoteHighlightId}
               conversationKey={JSON.stringify([currentUserId, meInfo?.team.id, selectedMessagePeerId, messageDateFrom, messageDateTo, selectedMessagePeerId === "system" ? messageSystemFilter : ""])}
               active={messagesPageOpen && (!isMobile || messageMobileConversationOpen)}
               system={selectedMessagePeerId === "system"}
@@ -13477,7 +13484,7 @@ export default function R2Admin() {
                       sender={senderMember?.displayName || (own ? displayName : selectedPeer?.displayName) || tx("未命名成员")}
                       role={senderRole ? tx(getRoleLabel(senderRole)) : undefined}
                       onShowMember={senderMember ? () => setMessageMemberDetail(senderMember) : undefined}
-                      onContextMenu={event => openMessageContextMenu(event, message)}
+                      onContextMenu={(x, y) => openMessageContextMenu(message, x, y)}
                       highlighted={messageQuoteHighlightId === message.id}
                       time={validDate ? messageTime.format(currentDate) : "–"}
                       dateTimeLabel={validDate ? messageDateTime.format(currentDate) : "–"}
@@ -13540,7 +13547,10 @@ export default function R2Admin() {
                   const quoteSender = messageQuoteTarget.senderUserId === currentUserId ? displayName : messageMembers.find((member) => member.userId === messageQuoteTarget.senderUserId)?.displayName || tx("成员");
                   return <div className="mx-3 mb-1 flex h-12 shrink-0 items-center gap-2 rounded-lg border-l-2 border-blue-500 bg-blue-50/80 px-2.5 dark:bg-blue-950/25">
                     <Quote className="h-4 w-4 shrink-0 text-blue-500" />
-                    <div className="min-w-0 flex-1"><div className="text-[10px] font-medium leading-4 text-blue-600 dark:text-blue-300">{tx("引用 {name}", { name: quoteSender })}</div><div className="truncate text-xs leading-4 text-gray-600 dark:text-gray-300">{messageQuoteTarget.attachment ? `文件：${messageQuoteTarget.attachment.name}` : parseMessageQuote(messageQuoteTarget.body).body}</div></div>
+                    <button type="button" onClick={() => jumpToMessage(messageQuoteTarget.id)} title={tx("点击跳转到原消息")} className="min-w-0 flex-1 touch-manipulation py-1 text-left">
+                      <span className="block text-[10px] font-medium leading-4 text-blue-600 dark:text-blue-300">{tx("引用 {name}", { name: quoteSender })}</span>
+                      <span className="block truncate text-xs leading-4 text-gray-600 dark:text-gray-300">{messageQuoteTarget.attachment ? `文件：${messageQuoteTarget.attachment.name}` : parseMessageQuote(messageQuoteTarget.body).body}</span>
+                    </button>
                     <button type="button" onClick={() => setMessageQuoteTarget(null)} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-gray-400 hover:bg-white hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-gray-200" title={tx("取消引用")} aria-label={tx("取消引用")}><X className="h-4 w-4" /></button>
                   </div>;
                 })() : null}
@@ -13581,8 +13591,6 @@ export default function R2Admin() {
     const parsed = parseMessageQuote(message.body);
     const actionClass = "mx-1 flex min-h-8 w-[calc(100%_-_0.5rem)] shrink-0 items-center rounded-lg px-2 py-1 text-left text-sm leading-5 text-gray-900 transition-colors duration-150 hover:bg-black/[0.04] dark:text-gray-100 dark:hover:bg-white/[0.08] [&>svg]:mr-4 [&>svg]:h-5 [&>svg]:w-5 [&>svg]:shrink-0";
     const popoverStyle: React.CSSProperties = {
-      left: messageContextMenu.x,
-      top: messageContextMenu.y,
       transformOrigin: `${messageContextMenu.x > window.innerWidth / 2 ? "right" : "left"} ${messageContextMenu.y > window.innerHeight / 2 ? "bottom" : "top"}`,
     };
     return createPortal(
@@ -13591,7 +13599,7 @@ export default function R2Admin() {
         role="menu"
         aria-label={message.attachment ? "文件消息操作菜单" : "文字消息操作菜单"}
         onContextMenu={(event) => event.preventDefault()}
-        className="r2-context-menu r2-popover-enter fixed z-[240] w-[200px] overflow-hidden rounded-lg border py-1 ring-1 ring-black/[0.03] dark:ring-white/[0.05]"
+        className="r2-context-menu r2-message-actions r2-popover-enter fixed z-[240] w-[200px] overflow-y-auto overscroll-contain rounded-lg border py-1 ring-1 ring-black/[0.03] dark:ring-white/[0.05]"
         style={popoverStyle}
       >
         {message.attachment ? <>
@@ -18668,7 +18676,7 @@ export default function R2Admin() {
                 <SlidingTabList
                   activeKey={uploadPanelTab}
                   variant="underline"
-                  className="-mt-1 flex items-center gap-4 px-4 pb-0 text-xs font-medium sm:gap-5"
+                  className="-mt-1 flex items-center gap-1 px-2 pb-0 text-xs font-medium sm:gap-5 sm:px-4"
                   indicatorClassName="bg-blue-600 dark:bg-blue-300"
                   role="tablist"
                   aria-label={t("transferCenter.title")}
@@ -18685,11 +18693,26 @@ export default function R2Admin() {
                   <button type="button" role="tab" aria-selected={uploadPanelTab === "downloaded"} onClick={() => setUploadPanelTab("downloaded")} className={`relative z-[1] min-w-0 flex-1 px-0.5 py-2 transition-colors ${uploadPanelTab === "downloaded" ? "text-blue-700 dark:text-blue-200" : "text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"}`}>
                     <HoverMarqueeText>{t("transferCenter.downloaded")} {completedDownloadTasks.length ? `(${completedDownloadTasks.length})` : ""}</HoverMarqueeText>
                   </button>
-                  {(uploadPanelTab === "uploaded" && completedUploadTasks.length > 0) || (uploadPanelTab === "downloaded" && completedDownloadTasks.length > 0) ? (
-	                    <button type="button" onClick={() => { if (transferCenterPreviewActive) { setTransferCenterPreview("off"); return; } if (uploadPanelTab === "uploaded") { replaceUploadTasks((prev) => prev.filter((t) => isActiveUploadStatus(t.status))); setUploadPanelTab("uploading"); } else { setDownloadTasks((prev) => prev.filter((t) => isActiveDownloadStatus(t.status))); setUploadPanelTab("downloading"); } }} className="ml-auto shrink-0 rounded-md px-1.5 py-1 text-xs font-medium text-gray-400 transition hover:bg-red-50 hover:text-red-600 dark:text-gray-500 dark:hover:bg-red-950/30 dark:hover:text-red-300">
-                      {tx("清理")}
-                    </button>
-                  ) : null}
+                  <button
+                    type="button"
+                    disabled={!canClearTransfers}
+                    onClick={() => {
+                      if (transferCenterPreviewActive) {
+                        setTransferCenterPreview("off");
+                        return;
+                      }
+                      if (uploadPanelTab === "uploaded") {
+                        replaceUploadTasks((prev) => prev.filter((task) => isActiveUploadStatus(task.status)));
+                        setUploadPanelTab("uploading");
+                      } else if (uploadPanelTab === "downloaded") {
+                        setDownloadTasks((prev) => prev.filter((task) => isActiveDownloadStatus(task.status)));
+                        setUploadPanelTab("downloading");
+                      }
+                    }}
+                    className="ml-auto shrink-0 rounded-md px-1.5 py-1 text-xs font-medium text-gray-400 transition-colors hover:bg-red-50 hover:text-red-600 disabled:invisible dark:text-gray-500 dark:hover:bg-red-950/30 dark:hover:text-red-300"
+                  >
+                    {tx("清理")}
+                  </button>
                 </SlidingTabList>
               </div>
 	              <div className="min-h-0 flex-1 overflow-auto divide-y divide-gray-100 dark:divide-gray-800">

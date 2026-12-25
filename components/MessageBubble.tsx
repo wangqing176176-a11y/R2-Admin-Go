@@ -1,6 +1,7 @@
 "use client";
 
-import type { MouseEventHandler, ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Check, CheckCheck, CircleAlert, Clock3 } from "lucide-react";
 import { useI18n } from "./I18nProvider";
 
@@ -20,12 +21,119 @@ type Props = {
   sender: string;
   role?: string;
   onShowMember?: () => void;
-  onContextMenu: MouseEventHandler<HTMLDivElement>;
+  onContextMenu: (x: number, y: number) => void;
   highlighted: boolean;
   time: string;
   dateTimeLabel: string;
   children: ReactNode;
 };
+
+function MessagePressArea({ onContextMenu, children, ...props }: Pick<Props, "onContextMenu" | "children"> & {
+  title: string;
+  className: string;
+}) {
+  const press = useRef<{ x: number; y: number; timer: number } | null>(null);
+  const handled = useRef(false);
+  const cancelPress = () => {
+    if (press.current) window.clearTimeout(press.current.timer);
+    press.current = null;
+  };
+  useEffect(() => cancelPress, []);
+
+  return (
+    <div
+      {...props}
+      onPointerDown={event => {
+        cancelPress();
+        handled.current = false;
+        if (!event.isPrimary || event.pointerType === "mouse") return;
+        const { clientX: x, clientY: y } = event;
+        const timer = window.setTimeout(() => {
+          press.current = null;
+          handled.current = true;
+          onContextMenu(x, y);
+        }, 500);
+        press.current = { x, y, timer };
+      }}
+      onPointerMove={event => {
+        const start = press.current;
+        if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 10) cancelPress();
+      }}
+      onPointerUp={cancelPress}
+      onPointerCancel={cancelPress}
+      onContextMenu={event => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (handled.current) return;
+        handled.current = !!press.current;
+        cancelPress();
+        onContextMenu(event.clientX, event.clientY);
+      }}
+      onClickCapture={event => {
+        // A long press on a quote or file action must not also activate it on release.
+        if (!handled.current || event.detail === 0) return;
+        event.preventDefault();
+        event.stopPropagation();
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
+function MessageTimestamp({ details, children }: { details: string; children: ReactNode }) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const popup = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+
+  useLayoutEffect(() => {
+    if (!open || !trigger.current || !popup.current) return;
+    const anchor = trigger.current.getBoundingClientRect();
+    const panel = popup.current;
+    const left = anchor.left + (anchor.width - panel.offsetWidth) / 2;
+    const above = anchor.top - panel.offsetHeight - 6;
+    panel.style.left = `${Math.max(8, Math.min(left, window.innerWidth - panel.offsetWidth - 8))}px`;
+    panel.style.top = `${above >= 8 ? above : anchor.bottom + 6}px`;
+
+    const close = () => setOpen(false);
+    const outside = (event: PointerEvent) => {
+      if (!trigger.current?.contains(event.target as Node) && !panel.contains(event.target as Node)) close();
+    };
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") close(); };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [open, details]);
+
+  return (
+    <>
+      <button
+        ref={trigger}
+        type="button"
+        title={details}
+        aria-label={details}
+        aria-expanded={open}
+        onClick={() => setOpen(value => !value)}
+        className="relative mb-0.5 inline-flex shrink-0 touch-manipulation select-none items-center gap-1 rounded text-[11px] leading-4 tabular-nums text-gray-500 after:absolute after:-inset-x-1 after:-inset-y-2 hover:text-blue-600 dark:text-gray-400 dark:hover:text-blue-300"
+      >
+        {children}
+      </button>
+      {open && createPortal(
+        <div ref={popup} role="status" className="fixed z-[240] w-max max-w-[calc(100vw-1rem)] whitespace-pre-line rounded-lg bg-gray-900 px-3 py-2 text-xs leading-5 text-white shadow-lg dark:bg-gray-100 dark:text-gray-900">
+          {details}
+        </div>,
+        document.body,
+      )}
+    </>
+  );
+}
 
 function receiptFor(message: MessageMeta) {
   if (message.deliveryState === "sending") return { icon: Clock3, label: "正在发送" };
@@ -71,16 +179,16 @@ export default function MessageBubble({
           </button>
         )}
         <div className={`flex max-w-full items-end gap-1.5 sm:gap-2 ${own ? "flex-row-reverse" : ""}`}>
-          <div data-own={own} onContextMenu={onContextMenu} title={`${details}\n${tx("右键打开消息操作")}`}
-            className={`min-w-0 rounded-2xl px-3.5 py-2 text-sm leading-5 [overflow-wrap:anywhere] ${highlighted ? "r2-message-quote-highlight" : ""} ${own
+          <MessagePressArea data-own={own} onContextMenu={onContextMenu} title={`${details}\n${tx("右键打开消息操作")}`}
+            className={`r2-message-bubble min-w-0 rounded-2xl px-3.5 py-2 text-sm leading-5 [overflow-wrap:anywhere] ${highlighted ? "r2-message-quote-highlight" : ""} ${own
               ? "rounded-tr-[5px] bg-blue-600 text-white"
               : "rounded-tl-[5px] bg-white text-gray-900 ring-1 ring-inset ring-gray-200/70 dark:bg-gray-800 dark:text-gray-100 dark:ring-white/5"}`}>
             {children}
-          </div>
-          <span title={details} className="mb-0.5 inline-flex shrink-0 select-none items-center gap-1 text-[11px] leading-4 tabular-nums text-gray-500 dark:text-gray-400">
-            <time dateTime={message.createdAt} title={details} aria-label={dateTimeLabel}>{time}</time>
-            {own && <span title={details} className="inline-flex"><StatusIcon role="img" aria-label={status} className={`h-4 w-4 ${color ?? ""}`} strokeWidth={2.25} /></span>}
-          </span>
+          </MessagePressArea>
+          <MessageTimestamp details={details}>
+            <time dateTime={message.createdAt} aria-label={dateTimeLabel}>{time}</time>
+            {own && <StatusIcon role="img" aria-label={status} className={`h-4 w-4 ${color ?? ""}`} strokeWidth={2.25} />}
+          </MessageTimestamp>
         </div>
       </div>
     </div>

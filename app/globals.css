@@ -991,6 +991,19 @@
   animation: r2-message-reminder-pulse 1.4s ease-in-out infinite;
 }
 
+@media (any-pointer: coarse) {
+  .r2-message-bubble {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+    touch-action: manipulation;
+  }
+
+  .r2-message-actions [role="menuitem"] {
+    min-height: 44px;
+  }
+}
+
 @keyframes r2-message-quote-highlight {
   0%, 100% {
     opacity: 1;
@@ -1003,6 +1016,8 @@
 .r2-message-quote-highlight {
   --message-highlight-base: #fff;
   --message-highlight-pulse: #dbeafe;
+  outline: 2px solid #60a5fa;
+  outline-offset: 2px;
   animation: r2-message-quote-highlight 0.55s ease-in-out 3 both;
 }
 
