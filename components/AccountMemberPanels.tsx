@@ -1,17 +1,20 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, ChevronDown, Clock3, KeyRound, LoaderCircle, LockKeyhole, RefreshCw, Search, Trash2, X } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, ChevronDown, Clock3, Copy, KeyRound, LockKeyhole, MoreHorizontal, RefreshCw, Search, Settings2, Trash2, UserCheck, UserX, X } from "lucide-react";
 import type { PermissionKey } from "@/lib/access-control";
 import { ACCESS_LABEL_CLASS } from "./AccessFormControls";
 import AnnouncementSelect from "./announcements/AnnouncementSelect";
 import { useI18n } from "./I18nProvider";
 import { permissionIcons } from "./permissionIcons";
+import LoadingState from "./LoadingState";
+import FadeArc from "./loading-ui/FadeArc";
 
 const panelClass = "flex h-full min-h-0 flex-col px-4 pt-4 sm:px-6 sm:pt-5";
 const headingClass = "flex min-h-9 flex-wrap items-center justify-between gap-2";
 const titleClass = "text-base font-semibold text-slate-900 sm:text-lg dark:text-slate-100";
 const listClass = "min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto overscroll-contain pb-3 dark:divide-gray-800";
+const centeredListClass = `${listClass} grid place-items-center`;
 const muted = "text-xs text-slate-500 dark:text-slate-400";
 const linkClass = "inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg px-2 text-[13px] font-medium text-blue-600 hover:bg-blue-50 disabled:opacity-50 dark:text-blue-300 dark:hover:bg-blue-950";
 const primaryClass = "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3 text-[13px] font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50";
@@ -26,49 +29,85 @@ type Member = {
   role: "super_admin" | "admin" | "member";
   createdAt: string;
 };
-type MemberProps = {
-  members: Member[];
+type MemberProps<T extends Member> = {
+  members: T[];
   team: string;
   userId?: string;
   loading: boolean;
+  loadError?: boolean;
   onRefresh: () => void;
+  onManage?: () => void;
+  memberActions?: {
+    onManage: (member: T) => void;
+    onCopyEmail: (email: string) => void;
+    canModify: (member: T) => boolean;
+    onToggleStatus: (member: T) => void;
+    onResetPassword: (member: T) => void;
+    busy: boolean;
+  };
   formatDate: (date: string) => string;
 };
 
-export function TeamMembersPanel({ members, team, userId, loading, onRefresh, formatDate }: MemberProps) {
+export function TeamMembersPanel<T extends Member>({ members, team, userId, loading, loadError, onRefresh, onManage, memberActions, formatDate }: MemberProps<T>) {
   const { t, tx } = useI18n();
   const [query, setQuery] = useState("");
+  const [expandedMemberId, setExpandedMemberId] = useState<string | null>(null);
+  const [confirmAction, setConfirmAction] = useState<"reset" | "disable" | "enable" | null>(null);
+  const memberMenuRef = useRef<HTMLDivElement>(null);
   const term = query.trim().toLowerCase();
   const visible = term ? members.filter(m => [m.displayName, m.email, m.userId].some(value => value?.toLowerCase().includes(term))) : members;
   const roles = { super_admin: t("role.superAdmin"), admin: t("role.admin"), member: t("role.member") };
+  const quickActionClass = "inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors enabled:hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:cursor-not-allowed disabled:text-slate-400 dark:enabled:hover:bg-gray-800 dark:disabled:text-slate-500";
+  const closeMemberActions = () => { setExpandedMemberId(null); setConfirmAction(null); };
+  const runMemberAction = (action: () => void) => { closeMemberActions(); action(); };
+  useEffect(() => {
+    if (expandedMemberId) memberMenuRef.current?.scrollIntoView({ block: "nearest" });
+  }, [expandedMemberId, confirmAction]);
 
   return (
     <div className={panelClass}>
-      <div className={headingClass}>
+      <div className={`${headingClass} shrink-0`}>
         <h2 className={`${titleClass} flex min-w-0 flex-1 items-baseline gap-2`}>
           <span className="truncate" title={team}>{team || tx("团队成员")}</span>
-          <span className={`shrink-0 font-normal ${muted}`}>{members.length}</span>
+          <span className={`shrink-0 font-normal ${muted}`}>{loadError || (loading && !members.length) ? "—" : members.length}</span>
         </h2>
-        <button type="button" onClick={onRefresh} disabled={loading} className={linkClass}>
-          <RefreshCw aria-hidden className={`size-3.5 ${loading ? "animate-spin" : ""}`} />{tx("刷新")}
-        </button>
+        <div className="flex shrink-0 items-center gap-1">
+          <button type="button" onClick={() => { closeMemberActions(); onRefresh(); }} disabled={loading} className={linkClass}>
+            {loading ? <FadeArc aria-hidden className="size-3.5" /> : <RefreshCw aria-hidden className="size-3.5" />}{tx("刷新")}
+          </button>
+          {onManage && <button type="button" onClick={onManage} className={linkClass}>
+            {tx("完整管理")}<ArrowUpRight aria-hidden className="size-3.5 shrink-0" />
+          </button>}
+        </div>
       </div>
-      <div className="relative my-3">
+      <div className="relative my-3 shrink-0">
         <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
-        <input value={query} onChange={event => setQuery(event.target.value)}
+        <input value={query} onChange={event => { closeMemberActions(); setQuery(event.target.value); }}
           aria-label={tx("搜索成员姓名或邮箱")} placeholder={tx("搜索成员姓名或邮箱")}
           className={`h-10 px-9 sm:h-9 ${inputClass}`} />
-        {query && <button type="button" aria-label={tx("清除搜索")} onClick={() => setQuery("")}
+        {query && <button type="button" aria-label={tx("清除搜索")} onClick={() => { closeMemberActions(); setQuery(""); }}
           className="absolute inset-y-0 right-0 flex w-9 items-center justify-center text-slate-400 hover:text-blue-600 dark:hover:text-blue-300">
           <X className="size-4" />
         </button>}
       </div>
-      <ul key={term} className={listClass} aria-busy={loading}>
-        {visible.map(member => {
+      <ul key={term} className={loadError || !visible.length ? centeredListClass : listClass} aria-busy={loading}>
+        {!loadError && visible.map(member => {
           const name = member.displayName || member.email || tx("未命名成员");
           const active = member.status === "active";
+          const expanded = expandedMemberId === member.id;
+          const modifyDisabled = !memberActions || memberActions.busy || !memberActions.canModify(member);
+          const statusAction = active ? "disable" : "enable";
+          const confirming = expanded && (confirmAction === "reset" || confirmAction === statusAction);
+          const statusActionClass = active ? "enabled:text-red-600 dark:enabled:text-red-400" : "enabled:text-emerald-600 dark:enabled:text-emerald-400";
           return (
-            <li key={member.id} className="flex items-center gap-2.5 py-3 pr-1 sm:gap-3">
+            <li key={member.id} onKeyDown={event => {
+              if (event.key === "Escape" && expanded) {
+                event.stopPropagation();
+                event.currentTarget.querySelector<HTMLButtonElement>("button[aria-expanded]")?.focus();
+                closeMemberActions();
+              }
+            }}>
+              <div className="flex items-center gap-2.5 py-3 pr-1 sm:gap-3">
               <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-blue-50 text-sm font-medium text-blue-700 dark:bg-blue-950 dark:text-blue-300">
                 {Array.from(name)[0]?.toUpperCase()}
               </span>
@@ -89,11 +128,30 @@ export function TeamMembersPanel({ members, team, userId, loading, onRefresh, fo
                   <span>{tx("{date} 加入", { date: formatDate(member.createdAt) })}</span>
                 </div>
               </div>
+              {memberActions && <button type="button" aria-label={`${tx("操作")}：${name}`} aria-expanded={expanded} onClick={() => { setExpandedMemberId(expanded ? null : member.id); setConfirmAction(null); }} className="flex size-8 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-blue-500 dark:text-slate-400 dark:hover:bg-gray-800">
+                <MoreHorizontal aria-hidden className="size-4" />
+              </button>}
+              </div>
+              {memberActions && expanded && <div ref={memberMenuRef} className="mb-2 flex flex-wrap items-center justify-end gap-1 rounded-lg bg-slate-50 p-1.5 dark:bg-white/[0.045]">
+                {confirming ? <>
+                  <span className="min-w-0 flex-1 px-1 text-xs text-slate-600 [overflow-wrap:anywhere] dark:text-slate-300">{confirmAction === "reset" ? tx("确认重置成员 {name} 的密码吗？重置后会生成新的临时密码。", { name }) : tx(active ? "确认禁用成员 {name} 的账号吗？" : "确认启用成员 {name} 的账号吗？", { name })}</span>
+                  <button type="button" className={quickActionClass} onClick={() => setConfirmAction(null)}>{t("common.cancel")}</button>
+                  <button type="button" disabled={modifyDisabled} className={`${quickActionClass} ${confirmAction === "reset" ? "enabled:text-red-600 dark:enabled:text-red-400" : statusActionClass}`} onClick={() => {
+                    if (modifyDisabled) return;
+                    runMemberAction(() => confirmAction === "reset" ? memberActions.onResetPassword(member) : memberActions.onToggleStatus(member));
+                  }}>{tx(confirmAction === "reset" ? "重置密码" : active ? "禁用账号" : "启用账号")}</button>
+                </> : <>
+                  <button type="button" className={quickActionClass} onClick={() => runMemberAction(() => memberActions.onManage(member))}><Settings2 aria-hidden className="size-3.5" />{tx("管理成员")}</button>
+                  <button type="button" disabled={!member.email?.trim()} className={quickActionClass} onClick={() => runMemberAction(() => memberActions.onCopyEmail(member.email))}><Copy aria-hidden className="size-3.5" />{tx("复制邮箱")}</button>
+                  <button type="button" disabled={modifyDisabled} className={quickActionClass} onClick={() => setConfirmAction("reset")}><KeyRound aria-hidden className="size-3.5" />{tx("重置密码")}</button>
+                  <button type="button" disabled={modifyDisabled} className={`${quickActionClass} ${statusActionClass}`} onClick={() => setConfirmAction(statusAction)}>{active ? <UserX aria-hidden className="size-3.5" /> : <UserCheck aria-hidden className="size-3.5" />}{tx(active ? "禁用账号" : "启用账号")}</button>
+                </>}
+              </div>}
             </li>
           );
         })}
-        {!visible.length && <li className={`py-10 text-center ${muted}`}>
-          {tx(loading ? "正在加载团队成员…" : term ? "没有匹配的成员" : "暂无成员")}
+        {(loadError || !visible.length) && <li className={`w-full text-center ${muted}`}>
+          {loading ? <LoadingState variant="compact" label={tx("正在加载团队成员…")} /> : tx(loadError ? "加载失败，请重试" : term ? "没有匹配的成员" : "暂无成员")}
         </li>}
       </ul>
     </div>
@@ -282,7 +340,7 @@ export function MyPermissionsPanel({
         <div className="mt-5 flex items-center justify-end gap-2">
           <button type="button" disabled={submitting} className={linkClass} onClick={closeForm}>{t("common.cancel")}</button>
           <button type="submit" disabled={!selected || submitting || loading} className={primaryClass}>
-            {submitting && <LoaderCircle className="size-4 animate-spin" />}{tx("提交申请")}
+            {submitting && <FadeArc aria-hidden className="size-4" />}{tx("提交申请")}
           </button>
         </div>
       </form>
@@ -303,7 +361,7 @@ export function MyPermissionsPanel({
         )}
       </PermissionTabs>
       {view === "history" ? (
-        <div className={listClass}>
+        <div className={history.length ? listClass : centeredListClass} aria-busy={loading}>
           {history.map(record => (
             <div key={record.id} className="py-3 pr-1">
               <div className="flex items-center justify-between gap-2 text-sm font-medium">
@@ -317,10 +375,10 @@ export function MyPermissionsPanel({
               </div>
             </div>
           ))}
-          {!history.length && <p className={`py-10 text-center ${muted}`}>{tx(loading ? "正在加载申请记录…" : "暂无权限申请记录")}</p>}
+          {!history.length && (loading ? <LoadingState variant="compact" label={tx("正在加载申请记录…")} /> : <p className={`text-center ${muted}`}>{tx("暂无权限申请记录")}</p>)}
         </div>
       ) : (
-        <ul key={view} className={listClass}>
+        <ul key={view} className={overview[view].length ? listClass : centeredListClass} aria-busy={loading}>
           {overview[view].map(item => {
             const enabled = view === "enabled";
             const waiting = !enabled && pending.has(item.key);
@@ -338,7 +396,7 @@ export function MyPermissionsPanel({
               </li>
             );
           })}
-          {!overview[view].length && <li className={`py-10 text-center ${muted}`}>{tx("暂无权限项")}</li>}
+          {!overview[view].length && <li className={`w-full text-center ${muted}`}>{loading ? <LoadingState variant="compact" label={tx("正在加载…")} /> : tx("暂无权限项")}</li>}
         </ul>
       )}
     </div>
@@ -396,7 +454,7 @@ export function PermissionReviewPanel({
       <div className={headingClass}>
         <h2 className={titleClass}>{tx("权限审批")}</h2>
         <button type="button" disabled={busy} onClick={onRefresh} className={linkClass}>
-          <RefreshCw aria-hidden className={`size-3.5 ${loading ? "animate-spin" : ""}`} />
+          {loading ? <FadeArc aria-hidden className="size-3.5" /> : <RefreshCw aria-hidden className="size-3.5" />}
           {tx("刷新")}
         </button>
       </div>
@@ -405,7 +463,7 @@ export function PermissionReviewPanel({
           <ClearHistory reviews approved={processed.some(item => item.status === "approved")} busy={busy} onClear={onClear} />
         )}
       </PermissionTabs>
-      <ul key={view} className={listClass} aria-busy={busy}>
+      <ul key={view} className={visible.length ? listClass : centeredListClass} aria-busy={busy}>
         {visible.map(record => {
           const name = record.requesterDisplayName || record.requesterEmail || record.userId;
           const mode = active?.id === record.id ? active.mode : null;
@@ -432,7 +490,7 @@ export function PermissionReviewPanel({
                     <ChevronDown aria-hidden className={`size-3.5 transition-transform ${expanded ? "rotate-180" : ""}`} />
                   </button>
                   {record.status === "pending" ? <>
-                    {reviewingId === record.id && <LoaderCircle className="size-4 animate-spin text-blue-500" />}
+                    {reviewingId === record.id && <FadeArc aria-hidden className="size-4 text-blue-500" />}
                     <button type="button" disabled={busy} onClick={() => void onReview(record.id, "rejected")}
                       className={`${reviewButtonClass} border border-slate-200 hover:bg-slate-50 dark:border-gray-700 dark:hover:bg-gray-800`}>
                       {tx("拒绝")}
@@ -463,8 +521,8 @@ export function PermissionReviewPanel({
             </li>
           );
         })}
-        {!visible.length && <li className={`py-10 text-center ${muted}`}>
-          {tx(loading ? "正在加载申请记录…" : view === "pending" ? "暂无待审批的申请" : "暂无已处理的申请")}
+        {!visible.length && <li className={`w-full text-center ${muted}`}>
+          {loading ? <LoadingState variant="compact" label={tx("正在加载申请记录…")} /> : tx(view === "pending" ? "暂无待审批的申请" : "暂无已处理的申请")}
         </li>}
       </ul>
     </div>

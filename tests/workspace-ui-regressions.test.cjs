@@ -223,6 +223,29 @@ test("account action labels preserve Chinese and use short foreign text with ful
   }
 });
 
+test("account profile rows use a shared aligned layout with or without the rename action", () => {
+  const AccountCenterDialog = loader({
+    "./Modal": { default: () => null, __esModule: true },
+    "./I18nProvider": { useI18n: () => ({ tx: source => source, t: key => key }) },
+  })("components/AccountCenterDialog.tsx").default;
+  const props = { page: "profile", name: "Member A", email: "a@example.com", role: "管理员", status: "active", entries: [], loading: false, saving: false };
+  for (const onRename of [undefined, () => {}]) {
+    const tree = AccountCenterDialog({ ...props, onRename });
+    const list = find(tree, node => node.type === "dl");
+    const rows = React.Children.toArray(list.props.children);
+    assert.equal(rows.length, 4);
+    for (const row of rows) {
+      assert.equal(row.props.className, rows[0].props.className);
+      assert.match(row.props.className, /grid min-h-12 grid-cols-\[26%_minmax\(0,1fr\)\] items-center/);
+      const value = find(row, node => node.type === "dd");
+      assert.match(value.props.className, /flex min-w-0 items-center/);
+    }
+    const button = find(rows[0], node => node.type === "button");
+    assert.equal(Boolean(button), Boolean(onRename));
+    if (button) assert.match(button.props.className, /h-8 min-h-0 shrink-0 items-center/);
+  }
+});
+
 test("collaboration states, joined time, and member picker render translated content while preserving names", () => {
   const mockReact = { ...React, useState: (initial) => [initial, () => {}], useRef: (initial) => ({ current: initial }), useMemo: (factory) => factory(), useEffect() {}, useId: () => "members" };
   const context = { useI18n: () => ({ locale: "en", tx, t: (key) => ({ "role.superAdmin": "Super Admin", "role.admin": "Admin", "role.member": "Member" })[key] }) };
@@ -321,4 +344,165 @@ test("stacked notices keep independent lifetimes and remove only the dismissed i
     advance(10000);
     assert.deepEqual(removed, [1, 2]);
   } finally { Object.assign(global, previous); }
+});
+
+test("account management panels reuse the full member list and prioritize all shares by status", () => {
+  const { renderToStaticMarkup } = require("react-dom/server");
+  const loadPanels = loader({
+    "./I18nProvider": { useI18n: () => ({ tx, t: key => key }) },
+  });
+  const { TeamMembersPanel } = loadPanels("components/AccountMemberPanels.tsx");
+  const { ShareManagementPanel } = loadPanels("components/AccountManagementPanels.tsx");
+  const common = { state: "ready", loading: false, onRefresh() {}, onManage() {} };
+  const member = (id, role, status, createdAt) => ({ id, userId: id, displayName: `Member ${id}`, email: `${id}@example.com`, role, status, createdAt });
+  const members = [member("A", "member", "active", "2026-01-01"), member("B", "admin", "disabled", "2026-02-01"), member("C", "super_admin", "active", "2026-03-01"), member("D", "member", "active", "2026-04-01")];
+  const memberProps = { ...common, members, userId: "A", team: "Example team", formatDate: date => date, memberActions: { onManage() {}, onCopyEmail() {}, canModify: () => false, onToggleStatus() {}, onResetPassword() {}, busy: false } };
+  const team = renderToStaticMarkup(React.createElement(TeamMembersPanel, memberProps));
+  assert.match(team, /Open management/);
+  assert.match(team, /Search by name or email/);
+  assert.match(team, /overflow-y-auto/);
+  assert.match(team, /Disabled/);
+  for (const member of members) assert.ok(team.includes(member.displayName));
+  assert.equal((team.match(/aria-expanded="false"/g) || []).length, members.length);
+  assert.doesNotMatch(team, /<dl/);
+  const collaborator = renderToStaticMarkup(React.createElement(TeamMembersPanel, { ...memberProps, onManage: undefined, memberActions: undefined }));
+  assert.doesNotMatch(collaborator, /Open management/);
+  assert.doesNotMatch(collaborator, /aria-expanded=/);
+  const share = (id, status, createdAt) => ({ id, itemName: `Share ${id}`, itemType: "file", status, createdAt });
+  const shares = [share("A", "active", "2026-01-01"), share("B", "expired", "2026-02-01"), share("C", "stopped", "2026-03-01"), share("D", "active", "2026-04-01")];
+  const props = { ...common, shares, stoppingId: null, onEdit() {}, onCopy() {}, onOpen() {}, onStop() {}, formatDate: date => date, renderIcon: () => null };
+  const sharing = renderToStaticMarkup(React.createElement(ShareManagementPanel, props));
+  assert.doesNotMatch(sharing, /<dl/);
+  assert.match(sharing, /overflow-y-auto/);
+  assert.ok(sharing.indexOf("Share D") < sharing.indexOf("Share A"));
+  assert.ok(sharing.indexOf("Share A") < sharing.indexOf("Share B"));
+  assert.ok(sharing.indexOf("Share B") < sharing.indexOf("Share C"));
+  assert.equal((sharing.match(/aria-expanded="false"/g) || []).length, 4);
+  const unavailable = renderToStaticMarkup(React.createElement(ShareManagementPanel, { ...props, state: "error" }));
+  assert.match(unavailable, /Could not load\. Try again\./);
+  assert.ok(!unavailable.includes("Share D"));
+  const empty = renderToStaticMarkup(React.createElement(ShareManagementPanel, { ...props, shares: [] }));
+  assert.match(empty, /No shares yet/);
+  for (const loadingMarkup of [
+    renderToStaticMarkup(React.createElement(TeamMembersPanel, { ...memberProps, members: [], loading: true })),
+    renderToStaticMarkup(React.createElement(ShareManagementPanel, { ...props, loading: true })),
+  ]) {
+    assert.match(loadingMarkup, /<ul[^>]*min-h-0 flex-1[^>]*grid place-items-center/);
+    assert.match(loadingMarkup, /r2-dash-ring/);
+    assert.match(loadingMarkup, /r2-fade-arc/);
+    assert.doesNotMatch(loadingMarkup, /animate-spin|lucide-loader-circle/);
+  }
+});
+
+test("account management quick actions remain visible when unavailable", () => {
+  const renderExpanded = (file, component, props) => {
+    let expanded = false;
+    const loadPanel = loader({
+      react: {
+        ...React,
+        useState: initial => {
+          const value = initial === null && !expanded ? (expanded = true, "A") : initial;
+          return [value, () => {}];
+        },
+        useRef: initial => ({ current: initial }),
+        useEffect: () => {},
+      },
+      "./I18nProvider": { useI18n: () => ({ tx: source => source, t: key => key }) },
+    });
+    return loadPanel(file)[component](props);
+  };
+  const checkActions = (tree, actions) => {
+    for (const [label, disabled] of Object.entries(actions)) {
+      const button = find(tree, node => node.type === "button" && textOf(node).trim() === label);
+      assert.ok(button, `${label} is visible`);
+      assert.equal(Boolean(button.props.disabled), disabled, `${label} disabled state`);
+      if (disabled) {
+        assert.match(button.props.className, /disabled:text-slate-400/);
+        assert.match(button.props.className, /dark:disabled:text-slate-500/);
+      }
+    }
+  };
+  const common = { loading: false, onRefresh() {}, onManage() {}, formatDate: date => date };
+  const member = { id: "A", userId: "A", displayName: "Member A", email: "a@example.com", role: "admin", status: "active", createdAt: "2026-01-01" };
+  const renderMember = (allowed, data = member, busy = false) => renderExpanded("components/AccountMemberPanels.tsx", "TeamMembersPanel", {
+    ...common, members: [data], team: "Example team",
+    memberActions: { onManage() {}, onCopyEmail() {}, canModify: () => allowed, onToggleStatus() {}, onResetPassword() {}, busy },
+  });
+  checkActions(renderMember(false), { "管理成员": false, "复制邮箱": false, "重置密码": true, "禁用账号": true });
+  checkActions(renderMember(true), { "管理成员": false, "复制邮箱": false, "重置密码": false, "禁用账号": false });
+  checkActions(renderMember(false, { ...member, email: "", status: "disabled" }), { "管理成员": false, "复制邮箱": true, "重置密码": true, "启用账号": true });
+  checkActions(renderMember(true, member, true), { "重置密码": true, "禁用账号": true });
+  for (const status of ["active", "expired", "stopped"]) {
+    const share = { id: "A", itemName: "Share A", itemType: "file", status, createdAt: "2026-01-01" };
+    const tree = renderExpanded("components/AccountManagementPanels.tsx", "ShareManagementPanel", {
+      ...common, shares: [share], state: "ready", stoppingId: null,
+      onEdit() {}, onCopy() {}, onOpen() {}, onStop() {}, renderIcon: () => null,
+    });
+    checkActions(tree, { "管理分享": false, "复制链接": status !== "active", "打开链接": status !== "active", "停止分享": status !== "active" });
+  }
+});
+
+test("member reset and status actions require inline confirmation before they run", () => {
+  const state = [];
+  let hook = 0;
+  const { TeamMembersPanel } = loader({
+    react: {
+      ...React,
+      useState: initial => {
+        const index = hook++;
+        if (!(index in state)) state[index] = initial;
+        return [state[index], next => { state[index] = next; }];
+      },
+      useRef: initial => ({ current: initial }),
+      useEffect() {},
+    },
+    "./I18nProvider": { useI18n: () => ({ tx: (source, values) => source.replace("{name}", values?.name ?? ""), t: key => key }) },
+  })("components/AccountMemberPanels.tsx");
+  const member = { id: "A", userId: "A", displayName: "Member A", email: "a@example.com", role: "member", status: "active", createdAt: "2026-01-01" };
+  const calls = [];
+  let allowed = true;
+  const props = {
+    members: [member, { ...member, id: "B", userId: "B", displayName: "Member B" }], team: "Example team", loading: false,
+    onRefresh() {}, formatDate: date => date,
+    memberActions: { onManage() {}, onCopyEmail() {}, canModify: () => allowed, busy: false,
+      onResetPassword: item => calls.push(["reset", item.id]), onToggleStatus: item => calls.push(["status", item.id, item.status]) },
+  };
+  const render = () => { hook = 0; return TeamMembersPanel(props); };
+  const getButton = label => find(render(), node => node.type === "button" && (node.props["aria-label"] === label || textOf(node).trim() === label));
+  const click = label => {
+    const button = getButton(label);
+    assert.ok(button && !button.props.disabled, `${label} is actionable`);
+    button.props.onClick();
+  };
+  click("操作：Member A");
+  click("重置密码");
+  assert.match(textOf(render()), /重置后会生成新的临时密码/);
+  assert.equal(getButton("管理成员"), null);
+  assert.deepEqual(calls, []);
+  click("common.cancel");
+  assert.ok(getButton("管理成员"));
+  click("重置密码");
+  allowed = false;
+  assert.equal(getButton("重置密码").props.disabled, true);
+  allowed = true;
+  click("重置密码");
+  assert.deepEqual(calls, [["reset", "A"]]);
+  assert.equal(getButton("重置密码"), null);
+
+  click("操作：Member A");
+  click("禁用账号");
+  assert.match(textOf(render()), /确认禁用成员 Member A 的账号吗？/);
+  click("操作：Member B");
+  assert.ok(getButton("管理成员"));
+  click("禁用账号");
+  assert.deepEqual(calls, [["reset", "A"]]);
+  click("禁用账号");
+  assert.deepEqual(calls, [["reset", "A"], ["status", "B", "active"]]);
+
+  member.status = "disabled";
+  click("操作：Member A");
+  click("启用账号");
+  assert.match(textOf(render()), /确认启用成员 Member A 的账号吗？/);
+  click("启用账号");
+  assert.deepEqual(calls, [["reset", "A"], ["status", "B", "active"], ["status", "A", "disabled"]]);
 });

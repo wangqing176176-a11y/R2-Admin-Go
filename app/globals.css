@@ -477,7 +477,6 @@
   .r2-audio-icon-button:active:not(:disabled) { transform: scale(0.93); }
   .r2-audio-icon-button:disabled { opacity: 0.23; cursor: default; }
   .r2-audio-play-button { width: 64px; height: 64px; }
-  .r2-audio-loading-icon { animation: r2-spin 1s linear infinite; }
 
   .r2-audio-tools {
     display: flex;

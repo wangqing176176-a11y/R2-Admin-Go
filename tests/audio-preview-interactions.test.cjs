@@ -42,6 +42,7 @@ mod.require = (name) => {
   if (name === "react") return mockReact;
   if (name === "@/lib/media-preview") return { isBrowserPlayableAudioExt: () => true };
   if (name === "./I18nProvider") return { useI18n: () => ({ tx: (key, values = {}) => Object.entries(values).reduce((text, [name, value]) => text.replaceAll(`{${name}}`, String(value)), key) }) };
+  if (name === "./loading-ui/DashRing") return props => React.createElement("svg", { ...props, "data-loader": "dash-ring" });
   if (name.endsWith(".module.css")) return { __esModule: true, default: styles };
   return require(name);
 };

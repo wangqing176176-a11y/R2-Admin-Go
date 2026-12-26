@@ -4,6 +4,7 @@ import { ArrowLeft, Check, Eye, FileText, Megaphone, Plus, RefreshCw, Save, Sear
 import { useI18n } from "../I18nProvider";
 import Modal, { MODAL_CANCEL_BUTTON_CLASS } from "../Modal";
 import DashRing from "../loading-ui/DashRing";
+import FadeArc from "../loading-ui/FadeArc";
 import { ANNOUNCEMENT_MAX_PRIORITY, announcementContent, announcementText, emptyAnnouncementConfig, emptyAnnouncementContent, matchesAnnouncementAudience, normalizeAnnouncementConfig, type Announcement, type AnnouncementConfig, type AnnouncementContent, type AnnouncementFetcher, type AnnouncementMember, type AnnouncementReceipt } from "@/lib/announcements";
 import type { AppRole } from "@/lib/access-control";
 import AnnouncementEditor from "./AnnouncementEditor";
@@ -131,7 +132,7 @@ export default function AnnouncementSettings({ fetcher, onNotify }: { fetcher: A
   return <div className="space-y-5">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0"><h2 className="flex items-center gap-2 text-base font-semibold text-gray-900 dark:text-gray-100"><Megaphone className="h-5 w-5 text-blue-600 dark:text-blue-400" />{a("tab")}</h2><p className="mt-1.5 max-w-2xl text-xs leading-5 text-gray-500 dark:text-gray-400">{a("intro")}</p></div>
-      {!editing ? <div className="flex shrink-0 items-center gap-2"><button type="button" onClick={() => void load()} disabled={loading} aria-label={a("retry")} title={a("retry")} className={secondaryClass}><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /></button><button type="button" disabled={Boolean(error) || loading || announcements.length >= 50} onClick={() => startEdit(null)} className="inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-lg bg-blue-600 px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-blue-700 disabled:opacity-40"><Plus className="h-4 w-4" />{a("new")}</button></div> : <button type="button" disabled={saving} onClick={leave} className={secondaryClass}><ArrowLeft className="h-3.5 w-3.5" />{a("back")}</button>}
+      {!editing ? <div className="flex shrink-0 items-center gap-2"><button type="button" onClick={() => void load()} disabled={loading} aria-label={a("retry")} title={a("retry")} className={secondaryClass}>{loading ? <FadeArc aria-hidden className="h-4 w-4" /> : <RefreshCw aria-hidden className="h-4 w-4" />}</button><button type="button" disabled={Boolean(error) || loading || announcements.length >= 50} onClick={() => startEdit(null)} className="inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-lg bg-blue-600 px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-blue-700 disabled:opacity-40"><Plus className="h-4 w-4" />{a("new")}</button></div> : <button type="button" disabled={saving} onClick={leave} className={secondaryClass}><ArrowLeft className="h-3.5 w-3.5" />{a("back")}</button>}
     </div>
     {error ? renderError(error, () => void load()) : null}
     {loading && !editing ? <div role="status" className="flex min-h-60 items-center justify-center gap-2 text-sm text-gray-400"><DashRing className="h-5 w-5 text-blue-500" />{a("loading")}</div> : editing ? <div className="space-y-4">

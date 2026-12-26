@@ -826,7 +826,7 @@ function SharePageClient() {
   }, [meta, singleFileSizeText, statusText]);
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(1100px_500px_at_50%_-120px,#dbeafe_0%,#eff6ff_45%,#f8fafc_78%,#ffffff_100%)] dark:bg-gradient-to-b dark:from-gray-950 dark:via-gray-900 dark:to-gray-900">
+    <div className="flex min-h-dvh flex-col bg-[radial-gradient(1100px_500px_at_50%_-120px,#dbeafe_0%,#eff6ff_45%,#f8fafc_78%,#ffffff_100%)] dark:bg-gradient-to-b dark:from-gray-950 dark:via-gray-900 dark:to-gray-900">
       <ShareTopNav />
 
       {operationNotice ? (
@@ -847,11 +847,9 @@ function SharePageClient() {
         </div>
       ) : null}
 
-      <div className={`mx-auto w-full max-w-6xl px-4 ${showPasscodeGate ? "py-0 md:py-12" : "py-8 md:py-12"}`}>
+      <div className={`mx-auto w-full max-w-6xl px-4 ${loading && !meta ? "flex flex-1 flex-col" : ""} ${showPasscodeGate ? "py-0 md:py-12" : "py-8 md:py-12"}`}>
         {loading ? (
-          <div className="flex items-center gap-2 py-4 text-sm text-gray-600 dark:text-gray-300">
-            <RefreshCw className="h-4 w-4 animate-spin" /> 正在加载分享信息...
-          </div>
+          <LoadingState variant="compact" label="正在加载分享信息..." className={meta ? "py-4" : "flex-1"} />
         ) : null}
 
         {showUnavailableState ? (
@@ -1339,13 +1337,9 @@ export default function SharePage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[radial-gradient(1100px_500px_at_50%_-120px,#dbeafe_0%,#eff6ff_45%,#f8fafc_78%,#ffffff_100%)] dark:bg-gradient-to-b dark:from-gray-950 dark:via-gray-900 dark:to-gray-900">
+        <div className="flex min-h-dvh flex-col bg-[radial-gradient(1100px_500px_at_50%_-120px,#dbeafe_0%,#eff6ff_45%,#f8fafc_78%,#ffffff_100%)] dark:bg-gradient-to-b dark:from-gray-950 dark:via-gray-900 dark:to-gray-900">
           <ShareTopNav />
-          <div className="mx-auto w-full max-w-6xl px-4 py-8 md:py-12">
-            <div className="py-4 text-sm text-gray-500 dark:text-gray-400">
-              正在加载分享页面...
-            </div>
-          </div>
+          <LoadingState variant="compact" label="正在加载分享页面..." className="flex-1 px-4" />
         </div>
       }
     >

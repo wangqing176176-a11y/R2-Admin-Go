@@ -21,6 +21,7 @@ import MessageEmojiText from "@/components/MessageEmojiText";
 import HoverMarqueeText from "@/components/HoverMarqueeText";
 import AccountCenterDialog, { type AccountPage } from "@/components/AccountCenterDialog";
 import { MyPermissionsPanel, PermissionReviewPanel, TeamMembersPanel } from "@/components/AccountMemberPanels";
+import { ShareManagementPanel, type OverviewLoadState } from "@/components/AccountManagementPanels";
 import { permissionIcons } from "@/components/permissionIcons";
 import StorageSettingsPanel from "@/components/StorageSettingsPanel";
 import MoveDialog from "@/components/MoveDialog";
@@ -154,6 +155,7 @@ type ConfirmDialogOptions = {
 };
 type AuditLogView = {
   id: string;
+  teamId: string;
   bucketId: string;
   actorUserId: string;
   actorName: string;
@@ -2391,6 +2393,7 @@ export default function R2Admin() {
   const [shareResult, setShareResult] = useState<ShareRecord | null>(null);
   const [shareResults, setShareResults] = useState<ShareRecord[]>([]);
   const [shareRecords, setShareRecords] = useState<ShareRecord[]>([]);
+  const [shareOverviewState, setShareOverviewState] = useState<OverviewLoadState>("idle");
   const [expandedShareCollectionIds, setExpandedShareCollectionIds] = useState<Set<string>>(() => new Set());
   const [shareListLoading, setShareListLoading] = useState(false);
   const [shareStoppingId, setShareStoppingId] = useState<string | null>(null);
@@ -2432,6 +2435,7 @@ export default function R2Admin() {
   const [teamConsoleOpen, setTeamConsoleOpen] = useState(false);
   const [teamConsoleLoading, setTeamConsoleLoading] = useState(false);
   const [teamMembers, setTeamMembers] = useState<TeamMemberRecord[]>([]);
+  const [teamOverviewState, setTeamOverviewState] = useState<OverviewLoadState>("idle");
   const [teamMembersLoading, setTeamMembersLoading] = useState(false);
   const [teamNameEditing, setTeamNameEditing] = useState(false);
   const [teamNameDraft, setTeamNameDraft] = useState("");
@@ -2499,7 +2503,7 @@ export default function R2Admin() {
   const [bucketDeleteOpen, setBucketDeleteOpen] = useState(false);
   const [bucketDeleteTargetId, setBucketDeleteTargetId] = useState<string | null>(null);
   const [auditLogOpen, setAuditLogOpen] = useState(false);
-  const [auditLogs, setAuditLogs] = useState<AuditLogView[]>([]);
+  const [auditLogRecords, setAuditLogs] = useState<AuditLogView[]>([]);
   const [auditLogSelectedIds, setAuditLogSelectedIds] = useState<Set<string>>(new Set());
   const [auditLogLoading, setAuditLogLoading] = useState(false);
   const [auditLogClearing, setAuditLogClearing] = useState(false);
@@ -2514,8 +2518,8 @@ export default function R2Admin() {
   const [auditLogDateTo, setAuditLogDateTo] = useState("");
   const [auditLogDateRangeOpen, setAuditLogDateRangeOpen] = useState(false);
   const [auditLogColumnWidths, setAuditLogColumnWidths] = useState<AuditLogColumnWidths>(AUDIT_LOG_COLUMN_DEFAULT_WIDTHS);
-  const [auditActorDetailLog, setAuditActorDetailLog] = useState<AuditLogView | null>(null);
-  const [objectActivityLogs, setObjectActivityLogs] = useState<AuditLogView[]>([]);
+  const [auditActorDetailRecord, setAuditActorDetailLog] = useState<AuditLogView | null>(null);
+  const [objectActivityRecords, setObjectActivityLogs] = useState<AuditLogView[]>([]);
   const [objectActivityLoading, setObjectActivityLoading] = useState(false);
 
   const uploadTasksRef = useRef<UploadTask[]>([]);
@@ -2545,6 +2549,7 @@ export default function R2Admin() {
   const pathRef = useRef<string[]>([]);
   const accountMenuRef = useRef<HTMLDivElement>(null);
   const auditLogDateRangeRef = useRef<HTMLDivElement>(null);
+  const auditLogRequestSeqRef = useRef(0);
   const messageDateRangeRef = useRef<HTMLDivElement>(null);
   const messageListRef = useRef<HTMLDivElement>(null);
   const messageListEndRef = useRef<HTMLDivElement>(null);
@@ -3477,9 +3482,20 @@ export default function R2Admin() {
       setShareTargets([]);
       setShareResults([]);
       setShareRecords([]);
+      setShareOverviewState("idle");
       setMeInfo(null);
+      auditLogRequestSeqRef.current++;
+      setAuditLogOpen(false);
+      setAuditLogs([]);
+      setAuditLogSelectedIds(new Set());
+      setAuditLogActorFilters([]);
+      setAuditLogLoading(false);
+      setAuditLogError(null);
+      setAuditActorDetailLog(null);
+      setObjectActivityLogs([]);
       setProfileNameDraft("");
       setTeamMembers([]);
+      setTeamOverviewState("idle");
       setMemberImportMode("single");
       setMemberBatchFileName("");
       setMemberBatchDrafts([]);
@@ -3704,7 +3720,14 @@ export default function R2Admin() {
   const showTeamManagement = canViewTeamConsole && meInfo?.profile.role !== "member";
   const showTeamMembers = canReadTeamMembers && !showTeamManagement;
   const showMyPermissions = meInfo?.profile.role === "member" || (canCreatePermissionRequest && !canReviewPermissionRequest);
-  const canViewAuditLog = meInfo?.profile.role === "admin" || meInfo?.profile.role === "super_admin";
+  const canViewTeamAuditLog = meInfo?.profile.role === "admin" || meInfo?.profile.role === "super_admin";
+  const auditUserId = meInfo?.profile.userId;
+  const auditTeamId = meInfo?.team.id;
+  const canViewAuditLog = Boolean(auth?.userId && auth.userId === auditUserId && (canViewTeamAuditLog || meInfo?.profile.role === "member"));
+  const auditLogInScope = useCallback((log: AuditLogView) => canViewAuditLog && log.teamId === auditTeamId && (canViewTeamAuditLog || log.actorUserId === auditUserId), [canViewAuditLog, auditTeamId, canViewTeamAuditLog, auditUserId]);
+  const auditLogs = useMemo(() => auditLogRecords.filter(auditLogInScope), [auditLogRecords, auditLogInScope]);
+  const objectActivityLogs = useMemo(() => objectActivityRecords.filter(auditLogInScope), [objectActivityRecords, auditLogInScope]);
+  const auditActorDetailLog = auditActorDetailRecord && auditLogInScope(auditActorDetailRecord) ? auditActorDetailRecord : null;
   const teamReviewRequests = useMemo(
     () => canReviewPermissionRequest ? requestRecords.filter(record => record.teamId === meInfo?.team.id && !record.reviewHidden) : [],
     [requestRecords, canReviewPermissionRequest, meInfo?.team.id],
@@ -4963,6 +4986,7 @@ export default function R2Admin() {
 
   const fetchAuditLogs = async () => {
     if (!canViewAuditLog) return;
+    const requestSeq = ++auditLogRequestSeqRef.current;
     try {
       setAuditLogLoading(true);
       setAuditLogError(null);
@@ -4970,25 +4994,27 @@ export default function R2Admin() {
       if (selectedBucket) params.set("bucket", selectedBucket);
       if (auditLogQueryKeyword.trim()) params.set("keyword", auditLogQueryKeyword.trim());
       auditLogActionFilters.forEach((action) => params.append("action", action));
-      auditLogActorFilters.forEach((actor) => params.append("actor", actor));
+      if (canViewTeamAuditLog) auditLogActorFilters.forEach((actor) => params.append("actor", actor));
       if (auditLogDateFrom) params.set("dateFrom", new Date(`${auditLogDateFrom}T00:00:00`).toISOString());
       if (auditLogDateTo) params.set("dateTo", new Date(`${auditLogDateTo}T23:59:59`).toISOString());
       params.set("limit", "300");
       const res = await fetchWithAuth(`/api/audit-logs?${params.toString()}`);
       const data = await readJsonSafe(res);
+      if (requestSeq !== auditLogRequestSeqRef.current) return;
       if (!res.ok) throw new Error(String((data as { error?: unknown }).error ?? "读取操作记录失败"));
       setAuditLogs(Array.isArray((data as { logs?: unknown }).logs) ? ((data as { logs: AuditLogView[] }).logs ?? []) : []);
       setAuditLogSelectedIds(new Set());
     } catch (error) {
+      if (requestSeq !== auditLogRequestSeqRef.current) return;
       setAuditLogError(toChineseErrorMessage(error, "读取操作记录失败"));
       setAuditLogs([]);
     } finally {
-      setAuditLogLoading(false);
+      if (requestSeq === auditLogRequestSeqRef.current) setAuditLogLoading(false);
     }
   };
 
   const clearAllAuditLogs = async () => {
-    if (!canViewAuditLog || auditLogClearing) return;
+    if (!canViewAuditLog || !canViewTeamAuditLog || auditLogClearing) return;
     const selectedIds = Array.from(auditLogSelectedIds);
     const clearingSelected = selectedIds.length > 0;
     const confirmed = await openConfirmDialog({
@@ -5201,8 +5227,10 @@ export default function R2Admin() {
         ? ((data as { members: TeamMemberRecord[] }).members ?? [])
         : [];
       setTeamMembers(members);
+      setTeamOverviewState("ready");
       setMemberActionLoadingId(null);
     } catch (error) {
+      setTeamOverviewState("error");
       setToast(toChineseErrorMessage(error, "读取成员失败，请稍后重试。"));
     } finally {
       setTeamMembersLoading(false);
@@ -5772,18 +5800,20 @@ export default function R2Admin() {
     }
   };
 
-  const resetMemberPassword = async (member: TeamMemberRecord) => {
+  const resetMemberPassword = async (member: TeamMemberRecord, options?: { alreadyConfirmed: boolean }) => {
     if (member.userId === auth?.userId) {
       setToast("请在账号中心修改自己的密码");
       return;
     }
-    const ok = await openConfirmDialog({
-      title: "重置成员密码",
-      description: tx("确认重置成员 {name} 的密码吗？重置后会生成新的临时密码。", { name: member.email || member.displayName || member.userId }),
-      confirmLabel: "确认重置",
-      danger: true,
-    });
-    if (!ok) return;
+    if (!options?.alreadyConfirmed) {
+      const ok = await openConfirmDialog({
+        title: "重置成员密码",
+        description: tx("确认重置成员 {name} 的密码吗？重置后会生成新的临时密码。", { name: member.email || member.displayName || member.userId }),
+        confirmLabel: "确认重置",
+        danger: true,
+      });
+      if (!ok) return;
+    }
     const actionKey = `reset:${member.id}`;
     try {
       setMemberActionLoadingId(actionKey);
@@ -6000,8 +6030,8 @@ export default function R2Admin() {
   };
 
   useEffect(() => {
-    if (accountPage === "members" && showTeamMembers) void fetchTeamMembers();
-  }, [accountPage, showTeamMembers, meInfo?.team.id]);
+    if ((accountPage === "members" && showTeamMembers) || (accountPage === "team" && showTeamManagement)) void fetchTeamMembers();
+  }, [accountPage, showTeamMembers, showTeamManagement, meInfo?.team.id]);
 
   useEffect(() => {
     if (!platformConsoleOpen) return;
@@ -6086,12 +6116,12 @@ export default function R2Admin() {
   useEffect(() => {
     if (!auditLogOpen || !canViewAuditLog) return;
     fetchAuditLogs().catch(() => {});
-  }, [auditLogOpen, canViewAuditLog, selectedBucket, auditLogQueryKeyword, auditLogActionFilters, auditLogActorFilters, auditLogDateFrom, auditLogDateTo]);
+  }, [auditLogOpen, canViewAuditLog, canViewTeamAuditLog, auditUserId, auditTeamId, selectedBucket, auditLogQueryKeyword, auditLogActionFilters, auditLogActorFilters, auditLogDateFrom, auditLogDateTo]);
 
   useEffect(() => {
-    if (!auditLogOpen || !canViewAuditLog || !canReadTeamMembers || teamMembers.length > 0 || teamMembersLoading) return;
+    if (!auditLogOpen || !canViewTeamAuditLog || !canReadTeamMembers || teamMembers.length > 0 || teamMembersLoading) return;
     void fetchTeamMembers();
-  }, [auditLogOpen, canViewAuditLog, canReadTeamMembers, teamMembers.length, teamMembersLoading]);
+  }, [auditLogOpen, canViewTeamAuditLog, canReadTeamMembers, teamMembers.length, teamMembersLoading]);
 
   useEffect(() => {
     if (!messageMemberSearchOpen) return;
@@ -6368,12 +6398,18 @@ export default function R2Admin() {
       if (!res.ok) throw new Error(String((data as { error?: unknown }).error ?? "读取分享列表失败"));
       const records = Array.isArray((data as { shares?: unknown }).shares) ? ((data as { shares: ShareRecord[] }).shares ?? []) : [];
       setShareRecords(records);
+      setShareOverviewState("ready");
     } catch (error) {
+      setShareOverviewState("error");
       setToast(toChineseErrorMessage(error, "读取分享列表失败，请稍后重试。"));
     } finally {
       setShareListLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (accountPage === "shares" && canManageShare) void fetchShareRecords();
+  }, [accountPage, canManageShare, meInfo?.team.id, auth?.userId]);
 
   const openSystemSettings = (tab: SystemSettingsTab = "general") => {
     if (tab === "preview" && !canConfigurePreviewSource) return;
@@ -11823,11 +11859,12 @@ export default function R2Admin() {
   ] as const;
 
   const AuditLogPanel = () => {
-    const actorOptions = teamMembers
+    const actorOptions = (canViewTeamAuditLog ? teamMembers : [])
       .map((member) => ({ id: member.userId, label: member.displayName || member.email || member.userId }))
       .filter((member) => member.id);
-    const auditLogGridTemplate = `36px ${AUDIT_LOG_COLUMN_ORDER.map((key) => `${auditLogColumnWidths[key]}px`).join(" ")}`;
-    const auditLogTableWidth = 36 + AUDIT_LOG_COLUMN_ORDER.reduce((sum, key) => sum + auditLogColumnWidths[key], 0);
+    const columns = canViewTeamAuditLog ? AUDIT_LOG_COLUMN_ORDER : AUDIT_LOG_COLUMN_ORDER.filter((key) => key !== "actor");
+    const auditLogGridTemplate = `${canViewTeamAuditLog ? "36px " : ""}${columns.map((key) => !canViewTeamAuditLog && key === "path" ? `minmax(${auditLogColumnWidths[key]}px, 1fr)` : `${auditLogColumnWidths[key]}px`).join(" ")}`;
+    const auditLogTableWidth = (canViewTeamAuditLog ? 36 : 0) + columns.reduce((sum, key) => sum + auditLogColumnWidths[key], 0);
     const allAuditLogsSelected = paginatedAuditLogs.length > 0 && paginatedAuditLogs.every((log) => auditLogSelectedIds.has(log.id));
     const someAuditLogsSelected = paginatedAuditLogs.some((log) => auditLogSelectedIds.has(log.id));
     const toggleAllAuditLogs = (checked: boolean) => {
@@ -11913,9 +11950,9 @@ export default function R2Admin() {
             <div className="flex min-w-0 flex-1 items-center gap-3 md:px-6">
               <div className="flex min-w-0 items-center gap-2.5 text-xl font-semibold text-gray-900 dark:text-gray-100">
                 <ClipboardList className="h-7 w-7 shrink-0 text-blue-600 dark:text-blue-300" />
-                <span className="truncate">{t("audit.title")}</span>
+                <span className="truncate">{canViewTeamAuditLog ? t("audit.title") : tx("我的操作记录")}</span>
               </div>
-              <button
+              {canViewTeamAuditLog && <button
                 type="button"
                 className="hidden min-w-0 max-w-[18rem] items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-normal text-blue-600 transition-colors hover:text-blue-700 dark:text-blue-300 dark:hover:text-blue-200 md:inline-flex"
                 title={tx("当前团队")}
@@ -11924,7 +11961,7 @@ export default function R2Admin() {
                 <Users className="h-4 w-4 shrink-0" />
                 <span className="truncate">{t("audit.currentTeam", { name: meInfo?.team.name || "-" })}</span>
                 <ChevronDown className="h-4 w-4 shrink-0" />
-              </button>
+              </button>}
             </div>
             <button
               type="button"
@@ -11959,8 +11996,8 @@ export default function R2Admin() {
             </div>
           </div>
 
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 px-3 py-3 md:px-6 lg:grid-cols-[auto_9rem_9rem_13rem_minmax(12rem,1fr)_auto]">
-            <div className="col-span-2 grid grid-cols-[auto_repeat(3,minmax(0,1fr))] gap-2 lg:contents">
+          <div className={`grid grid-cols-[minmax(0,1fr)_auto] gap-2 px-3 py-3 md:px-6 ${canViewTeamAuditLog ? "lg:grid-cols-[auto_9rem_9rem_13rem_minmax(12rem,1fr)_auto]" : "lg:grid-cols-[auto_9rem_13rem_minmax(12rem,1fr)]"}`}>
+            <div className={`col-span-2 grid gap-2 lg:contents ${canViewTeamAuditLog ? "grid-cols-[auto_repeat(3,minmax(0,1fr))]" : "grid-cols-[auto_repeat(2,minmax(0,1fr))]"}`}>
             <button
               type="button"
               onClick={() => void fetchAuditLogs()}
@@ -11976,13 +12013,13 @@ export default function R2Admin() {
               allLabel={t("audit.allActions")}
               onConfirm={setAuditLogActionFilters}
             />
-            <CompactMultiSelect
+            {canViewTeamAuditLog && <CompactMultiSelect
               values={auditLogActorFilters}
               options={actorOptions.map((actor) => ({ value: actor.id, label: actor.label }))}
               allLabel={t("audit.allPeople")}
               onConfirm={setAuditLogActorFilters}
               mobileAlign="left"
-            />
+            />}
             <div ref={auditLogDateRangeRef} className="relative">
               <button
                 type="button"
@@ -12045,16 +12082,16 @@ export default function R2Admin() {
               ) : null}
             </div>
             </div>
-            <div className="relative min-w-0">
+            <div className={`relative min-w-0 ${canViewTeamAuditLog ? "" : "col-span-2 lg:col-span-1"}`}>
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400 dark:text-gray-500" />
               <input
                 value={auditLogKeyword}
                 onChange={(e) => setAuditLogKeyword(e.target.value)}
-                placeholder={t("audit.search")}
+                placeholder={canViewTeamAuditLog ? t("audit.search") : tx("查找文件名、路径、摘要…")}
                 className="h-9 w-full rounded-lg border border-gray-200 bg-white pl-9 pr-3 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700/80 dark:bg-slate-900/75 dark:text-slate-100 dark:placeholder:text-slate-400 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]"
               />
             </div>
-            <button
+            {canViewTeamAuditLog && <button
               type="button"
               onClick={() => void clearAllAuditLogs()}
               disabled={auditLogClearing}
@@ -12062,7 +12099,7 @@ export default function R2Admin() {
             >
               {auditLogClearing ? <FadeArc aria-hidden="true" className="h-4 w-4" /> : <Trash2 className="h-4 w-4" />}
               {auditLogClearing ? t("action.processing") : t("audit.clear")}
-            </button>
+            </button>}
           </div>
         </div>
 
@@ -12075,7 +12112,7 @@ export default function R2Admin() {
               className="z-20 grid shrink-0 border-b border-gray-200 bg-gray-50 px-4 py-2.5 text-[11px] font-semibold text-gray-500 shadow-[0_1px_0_rgba(0,0,0,0.03)] dark:border-slate-800/80 dark:bg-slate-900/90 dark:text-slate-400 dark:shadow-[0_1px_0_rgba(255,255,255,0.03)]"
               style={{ gridTemplateColumns: auditLogGridTemplate }}
             >
-              <div className="flex items-center">
+              {canViewTeamAuditLog && <div className="flex items-center">
                 <input
                   type="checkbox"
                   aria-label="选择全部操作记录"
@@ -12086,9 +12123,9 @@ export default function R2Admin() {
                   onChange={(event) => toggleAllAuditLogs(event.target.checked)}
                   className="h-4 w-4"
                 />
-              </div>
+              </div>}
               <AuditLogHeaderCell label={t("audit.time")} column="time" />
-              <AuditLogHeaderCell label={t("audit.operator")} column="actor" />
+              {canViewTeamAuditLog && <AuditLogHeaderCell label={t("audit.operator")} column="actor" />}
               <AuditLogHeaderCell label={t("audit.action")} column="action" />
               <AuditLogHeaderCell label={t("audit.object")} column="object" />
               <AuditLogHeaderCell label={t("audit.path")} column="path" />
@@ -12098,10 +12135,7 @@ export default function R2Admin() {
             {auditLogError ? (
               <div className="p-6 text-sm text-red-600 dark:text-red-300">{auditLogError}</div>
             ) : auditLogLoadingVisual ? (
-              <div className="flex min-h-[18rem] items-center justify-center text-sm text-gray-500 dark:text-gray-400">
-                <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-                {t("audit.loading")}
-              </div>
+              <LoadingState variant="compact" label={t("audit.loading")} className="h-full" />
             ) : auditLogs.length === 0 ? (
               <div className="flex min-h-[18rem] flex-col items-center justify-center text-center text-sm text-gray-400 dark:text-gray-500">
                 <ClipboardList className="mb-3 h-9 w-9" />
@@ -12117,11 +12151,11 @@ export default function R2Admin() {
                     <div
                       key={log.id}
                       className={`grid items-center px-4 py-3 text-xs text-gray-600 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-800/70 ${
-                        auditLogSelectedIds.has(log.id) ? "bg-blue-50/70 dark:bg-blue-950/25" : ""
+                        canViewTeamAuditLog && auditLogSelectedIds.has(log.id) ? "bg-blue-50/70 dark:bg-blue-950/25" : ""
                       }`}
                       style={{ gridTemplateColumns: auditLogGridTemplate }}
                     >
-                      <div className="flex items-center">
+                      {canViewTeamAuditLog && <div className="flex items-center">
                         <input
                           type="checkbox"
                           aria-label={`选择操作记录：${log.itemName || log.actionLabel}`}
@@ -12129,12 +12163,12 @@ export default function R2Admin() {
                           onChange={(event) => toggleAuditLog(log.id, event.target.checked)}
                           className="h-4 w-4"
                         />
-                      </div>
+                      </div>}
                       <div className="text-gray-500 dark:text-gray-400">
                         <div className="leading-tight">{formatDateYmd(log.createdAt)}</div>
                         <div className="mt-0.5 text-[10px] leading-tight text-gray-400 dark:text-gray-500">{formatTimeOnly(log.createdAt)}</div>
                       </div>
-                      <button
+                      {canViewTeamAuditLog && <button
                         type="button"
                         onClick={() => {
                           setAuditActorDetailLog(log);
@@ -12149,7 +12183,7 @@ export default function R2Admin() {
                           {log.actorName}
                         </div>
                         <div className="mt-0.5 truncate text-[10px] text-gray-400">{log.actorRole}</div>
-                      </button>
+                      </button>}
                       <div>
                         <span className="inline-flex rounded-md bg-blue-50 px-2 py-1 text-[11px] text-blue-700 dark:bg-blue-950/35 dark:text-blue-200">
                           {log.actionLabel}
@@ -12193,14 +12227,11 @@ export default function R2Admin() {
             />
           </div>
 
-          <div className="space-y-3 md:hidden">
+          <div className={`${auditLogLoadingVisual && !auditLogError ? "h-full" : "space-y-3"} md:hidden`}>
             {auditLogError ? (
               <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-600 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">{auditLogError}</div>
             ) : auditLogLoadingVisual ? (
-              <div className="flex min-h-[14rem] items-center justify-center rounded-2xl border border-gray-200 bg-white text-sm text-gray-500 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-400">
-                <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-                {t("audit.loading")}
-              </div>
+              <LoadingState variant="compact" label={t("audit.loading")} className="h-full rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900" />
             ) : auditLogs.length === 0 ? (
               <div className="flex min-h-[14rem] flex-col items-center justify-center rounded-2xl border border-gray-200 bg-white text-center text-sm text-gray-400 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-500">
                 <ClipboardList className="mb-3 h-9 w-9" />
@@ -12213,19 +12244,19 @@ export default function R2Admin() {
                   : log.targetKey || log.sourceKey || log.itemKey || log.summary || "-";
                 return (
                   <article key={log.id} className={`rounded-2xl border p-4 shadow-sm ${
-                    auditLogSelectedIds.has(log.id)
+                    canViewTeamAuditLog && auditLogSelectedIds.has(log.id)
                       ? "border-blue-300 bg-blue-50/40 dark:border-blue-800 dark:bg-blue-950/20"
                       : "border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900"
                   }`}>
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex min-w-0 items-start gap-2 text-xs text-gray-500 dark:text-gray-400">
-                        <input
+                        {canViewTeamAuditLog && <input
                           type="checkbox"
                           aria-label={`选择操作记录：${log.itemName || log.actionLabel}`}
                           checked={auditLogSelectedIds.has(log.id)}
                           onChange={(event) => toggleAuditLog(log.id, event.target.checked)}
                           className="mt-0.5 h-4 w-4 shrink-0"
-                        />
+                        />}
                         <span>{formatDateYmd(log.createdAt)} · {formatTimeOnly(log.createdAt)}</span>
                       </div>
                       <span className={`shrink-0 rounded-full px-2 py-1 text-[11px] ${
@@ -12249,7 +12280,7 @@ export default function R2Admin() {
                         <div className="mt-1 break-words text-xs leading-5 text-gray-500 dark:text-gray-400">{log.summary}</div>
                       ) : null}
                     </div>
-                    <button
+                    {canViewTeamAuditLog && <button
                       type="button"
                       onClick={() => {
                         setAuditActorDetailLog(log);
@@ -12260,7 +12291,7 @@ export default function R2Admin() {
                       <UserCircle2 className="h-4 w-4 shrink-0 text-gray-400" />
                       <span className="truncate">{log.actorName}</span>
                       <span className="shrink-0 text-[10px] text-gray-400">{log.actorRole}</span>
-                    </button>
+                    </button>}
                   </article>
                 );
               })
@@ -12774,7 +12805,7 @@ export default function R2Admin() {
             <div>{t("sharePage.fileName")}</div><div>{t("sharePage.time")}</div><div>{t("sharePage.sharer")}</div><div>{t("sharePage.visits")}</div><div className="text-right">{t("sharePage.statusActions")}</div>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto">
-          {shareListLoadingVisual ? <div className="flex h-full min-h-56 items-center justify-center text-sm text-gray-500"><RefreshCw className="mr-2 h-4 w-4 animate-spin" />{tx("正在读取分享记录...")}</div> : filteredShareRecords.length === 0 ? <div className="flex h-full min-h-56 flex-col items-center justify-center text-sm text-gray-400"><Share2 className="mb-3 h-9 w-9" />{shareEmptyLabel}</div> : (
+          {shareListLoadingVisual ? <LoadingState variant="compact" label={tx("正在读取分享记录...")} className="h-full" /> : filteredShareRecords.length === 0 ? <div className="flex h-full min-h-56 flex-col items-center justify-center text-sm text-gray-400"><Share2 className="mb-3 h-9 w-9" />{shareEmptyLabel}</div> : (
             <div className="divide-y divide-gray-100 dark:divide-gray-800">
               {paginatedShareRecords.map((share) => (
                 <div key={share.id} className="grid grid-cols-[minmax(260px,2fr)_120px_120px_90px_200px] items-center gap-3 px-4 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-800/60">
@@ -12792,9 +12823,7 @@ export default function R2Admin() {
         </div>
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pb-3 md:hidden">
           {shareListLoadingVisual ? (
-            <div className="flex h-full min-h-56 items-center justify-center text-sm text-gray-500 dark:text-gray-400">
-              <RefreshCw className="mr-2 h-4 w-4 animate-spin" />{tx("正在读取分享记录...")}
-            </div>
+            <LoadingState variant="compact" label={tx("正在读取分享记录...")} className="h-full" />
           ) : filteredShareRecords.length === 0 ? (
             <div className="flex h-full min-h-56 flex-col items-center justify-center text-sm text-gray-400 dark:text-gray-500">
               <Share2 className="mb-3 h-9 w-9" />
@@ -13101,7 +13130,7 @@ export default function R2Admin() {
             >
               {messagesError ? <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-600 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">{messagesError}</div> : null}
               {messagesLoadingVisual || (selectedMessagePeerId === "system" && !requestRecordsHydrated) ? (
-                <div className="flex h-full items-center justify-center text-sm text-gray-400"><RefreshCw className="mr-2 h-4 w-4 animate-spin" />{tx("正在同步消息...")}</div>
+                <LoadingState variant="compact" label={tx("正在同步消息...")} className="h-full" />
               ) : conversationMessages.length === 0 ? (
                 <div className="flex h-full cursor-default flex-col items-center justify-center text-center text-sm font-normal text-gray-400"><MessageSquare className="mb-3 h-9 w-9" /><span>{messageDateFrom || messageDateTo ? tx("日期范围内暂无聊天记录") : selectedMessagePeerId === "system" ? (messageSystemFilter === "pending" ? tx("暂无待处理通知") : tx("暂无已处理通知")) : tx("暂无消息")}</span>{messageDateFrom || messageDateTo ? <button type="button" onClick={() => { setMessageDateFrom(""); setMessageDateTo(""); }} className="mt-3 rounded-lg bg-blue-50 px-3 py-1.5 text-xs text-blue-600 hover:bg-blue-100 dark:bg-blue-950/30 dark:text-blue-300">{tx("清除日期筛选")}</button> : null}</div>
               ) : conversationMessages.map((message, index) => {
@@ -14032,7 +14061,7 @@ export default function R2Admin() {
                       onChange={(e) => setSearchTerm(e.target.value)}
                       className={`${workspaceStyles.search} h-[38px] w-full rounded-lg border pl-9 pr-16 text-sm transition-colors focus:outline-none dark:text-slate-100`}
                     />
-                    {searchLoadingVisual ? <RefreshCw className={`absolute top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-gray-400 dark:text-gray-500 ${searchTerm ? "right-10" : "right-3"}`} /> : null}
+                    {searchLoadingVisual ? <div className={`absolute top-1/2 -translate-y-1/2 ${searchTerm ? "right-10" : "right-3"}`}><FadeArc aria-hidden className="h-4 w-4 text-gray-400 dark:text-gray-500" /></div> : null}
                     {searchTerm ? <button type="button" onClick={() => setSearchTerm("")} title={tx("清除搜索内容")} aria-label={tx("清除搜索内容")} className="absolute right-1.5 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-gray-500 dark:hover:bg-gray-800 dark:hover:text-gray-200"><X className="h-4 w-4" /></button> : null}
                   </div>
                   <div className="grid w-[31rem] shrink-0 grid-cols-3 gap-2">
@@ -14233,7 +14262,7 @@ export default function R2Admin() {
 	                />
 	                {searchLoadingVisual ? (
                   <div className={`absolute top-1/2 -translate-y-1/2 ${searchTerm ? "right-10" : "right-3"}`}>
-                    <RefreshCw className="w-4 h-4 text-gray-400 animate-spin dark:text-gray-500" />
+                    <FadeArc aria-hidden className="w-4 h-4 text-gray-400 dark:text-gray-500" />
                   </div>
                 ) : null}
                 {searchTerm ? <button type="button" onClick={() => setSearchTerm("")} title={tx("清除搜索内容")} aria-label={tx("清除搜索内容")} className="absolute right-1.5 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-gray-500 dark:hover:bg-gray-800 dark:hover:text-gray-200"><X className="h-4 w-4" /></button> : null}
@@ -14422,7 +14451,7 @@ export default function R2Admin() {
                 />
                 {searchLoadingVisual ? (
                   <div className={`absolute top-1/2 -translate-y-1/2 ${searchTerm ? "right-10" : "right-3"}`}>
-                    <RefreshCw className="w-4 h-4 text-gray-400 animate-spin dark:text-gray-500" />
+                    <FadeArc aria-hidden className="w-4 h-4 text-gray-400 dark:text-gray-500" />
                   </div>
                 ) : null}
                 {searchTerm ? <button type="button" onClick={() => setSearchTerm("")} title={tx("清除搜索内容")} aria-label={tx("清除搜索内容")} className="absolute right-1.5 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-gray-500 dark:hover:bg-gray-800 dark:hover:text-gray-200"><X className="h-4 w-4" /></button> : null}
@@ -15571,7 +15600,7 @@ export default function R2Admin() {
             </nav>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto px-1.5 py-1 sm:p-2">
-            {messageFilePickerLoading ? <div className="flex min-h-72 items-center justify-center text-sm text-gray-400"><RefreshCw className="mr-2 h-4 w-4 animate-spin" />{tx("正在读取全部文件...")}</div> : (() => {
+            {messageFilePickerLoading ? <LoadingState variant="compact" label={tx("正在读取全部文件...")} className="h-full" /> : (() => {
               const term = messageFilePickerSearch.trim().toLowerCase();
               const visibleItems = messageFilePickerItems.filter((item) => !term || item.name.toLowerCase().includes(term));
               if (visibleItems.length === 0) return <div className="flex min-h-72 flex-col items-center justify-center text-sm text-gray-400"><FileIcon className="mb-3 h-9 w-9" />{tx("当前目录暂无匹配文件")}</div>;
@@ -16022,10 +16051,7 @@ export default function R2Admin() {
                   <div>
                     <div className="mb-2 text-xs text-gray-500 dark:text-gray-400">{tx("操作流水")}</div>
                     {objectActivityLoading ? (
-                      <div className="flex items-center justify-center rounded-xl border border-gray-100 bg-gray-50 py-6 text-sm text-gray-500 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-400">
-                        <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-                        {tx("正在读取操作记录...")}
-                      </div>
+                      <LoadingState variant="compact" label={tx("正在读取操作记录...")} className="rounded-xl border border-gray-100 bg-gray-50 py-6 dark:border-gray-800 dark:bg-gray-950" />
                     ) : objectActivityLogs.length === 0 ? (
                       <div className="rounded-xl border border-dashed border-gray-200 bg-gray-50 px-4 py-5 text-center text-sm text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-500">
                         {tx("暂无操作记录")}
@@ -16594,14 +16620,41 @@ export default function R2Admin() {
         onDelete={() => setDeleteAccountOpen(true)}
         onLogout={() => setLogoutOpen(true)}
         entries={[
-          showTeamManagement && { label: "团队管理", icon: Users, action: () => setTeamConsoleOpen(true) },
+          showTeamManagement && {
+            page: "team",
+            content: <TeamMembersPanel
+              members={teamMembers}
+              team={meInfo?.team.name || ""}
+              userId={meInfo?.profile.userId}
+              loading={teamMembersLoadingVisual || teamOverviewState === "idle"}
+              loadError={teamOverviewState === "error"}
+              onRefresh={fetchTeamMembers}
+              onManage={() => { setAccountPage(null); setTeamConsoleOpen(true); }}
+              memberActions={{
+                onManage: member => {
+                  setTeamMemberSearch("");
+                  setSelectedTeamMemberId(member.id);
+                  setTeamMemberCreateOpen(false);
+                  setAccountPage(null);
+                  setTeamConsoleOpen(true);
+                },
+                onCopyEmail: email => void copyToClipboard(email),
+                canModify: member => hasPermission("team.member.manage") && member.userId !== (meInfo?.profile.userId || auth?.userId) && (member.role !== "super_admin" || canViewPlatformConsole),
+                busy: teamMembersLoadingVisual || allLoadingVisual || Boolean(memberActionLoadingId),
+                onResetPassword: member => void resetMemberPassword(member, { alreadyConfirmed: true }),
+                onToggleStatus: member => void updateMemberStatus(member, member.status === "active" ? "disabled" : "active"),
+              }}
+              formatDate={formatDateYmd}
+            />,
+          },
           showTeamMembers && {
             page: "members",
             content: <TeamMembersPanel
               members={teamMembers}
               team={meInfo?.team.name || ""}
               userId={meInfo?.profile.userId}
-              loading={teamMembersLoadingVisual}
+              loading={teamMembersLoadingVisual || teamOverviewState === "idle"}
+              loadError={teamOverviewState === "error"}
               onRefresh={fetchTeamMembers}
               formatDate={formatDateYmd}
             />,
@@ -16621,7 +16674,23 @@ export default function R2Admin() {
               onClear={filter => clearPermissionHistory({ scope: "self", filter })}
             />,
           },
-          canManageShare && { label: "分享管理", icon: Share2, action: openShareManageDialog },
+          canManageShare && {
+            page: "shares",
+            content: <ShareManagementPanel
+              shares={shareRecords}
+              state={shareOverviewState}
+              loading={shareListLoadingVisual}
+              stoppingId={shareStoppingId}
+              onRefresh={fetchShareRecords}
+              onManage={() => { setAccountPage(null); openShareManageDialog(); }}
+              onEdit={openShareEditDialog}
+              onCopy={share => void copyShareLink(share)}
+              onOpen={share => window.open(buildShareUrl(share), "_blank", "noopener,noreferrer")}
+              onStop={share => void stopShare(share)}
+              formatDate={formatDateYmd}
+              renderIcon={share => getIcon(share.isCollection ? "folder" : share.itemType, share.itemName, "sm")}
+            />,
+          },
           canReviewPermissionRequest && {
             page: "reviews",
             count: pendingReviewRequestCount,
@@ -16705,10 +16774,7 @@ export default function R2Admin() {
       >
         <div className="flex min-h-0 flex-col gap-4 lg:flex-1">
           {teamConsoleLoading ? (
-            <div className="flex min-h-72 flex-1 items-center justify-center gap-2.5 text-sm text-gray-500 dark:text-gray-400" role="status" aria-live="polite">
-              <RefreshCw className="h-5 w-5 animate-spin text-blue-500" aria-hidden="true" />
-              <span>{tx("正在加载团队信息...")}</span>
-            </div>
+            <LoadingState variant="compact" label={tx("正在加载团队信息...")} className="min-h-72 flex-1" />
           ) : (
           <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)]">
             <aside className="flex min-h-0 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900" aria-label="团队成员列表">
@@ -16744,7 +16810,7 @@ export default function R2Admin() {
               </div>
               <div className="max-h-64 min-h-0 flex-1 space-y-1 overflow-y-auto px-4 py-2 lg:max-h-none" aria-busy={teamMembersLoadingVisual}>
                 {teamMembersLoadingVisual ? (
-                  <div className="flex items-center justify-center gap-2 py-12 text-xs text-gray-500" role="status"><RefreshCw className="h-4 w-4 animate-spin" />成员加载中...</div>
+                  <LoadingState variant="compact" label={tx("正在加载团队成员…")} className="h-full min-h-28" />
                 ) : filteredTeamMembers.length ? filteredTeamMembers.map((member) => {
                   const selected = !teamMemberCreateOpen && selectedTeamMember?.id === member.id;
                   return (
@@ -18443,7 +18509,7 @@ export default function R2Admin() {
 		                    className={`group inline-flex h-8 min-w-8 items-center justify-center gap-1.5 rounded-md px-2 text-blue-50 transition-colors hover:bg-white/15 hover:text-white disabled:cursor-wait disabled:opacity-70 ${officeEditorMode ? "bg-white/15 text-white" : ""}`}
 	                    title={tx(officeEditorMode ? "保存并返回预览" : "使用 ZIZIYI 在浏览器本地编辑")}
 		                  >
-	                    {officeSavingVisual ? <RefreshCw className="h-4 w-4 animate-spin" /> : officeEditorMode ? <Save className="h-4 w-4" /> : <Edit2 className="h-4 w-4" />}
+	                    {officeSavingVisual ? <FadeArc aria-hidden className="h-4 w-4" /> : officeEditorMode ? <Save className="h-4 w-4" /> : <Edit2 className="h-4 w-4" />}
 	                    <span className="hidden whitespace-nowrap text-sm font-medium md:inline-block">{tx(officeSavingVisual ? "正在保存" : officeEditorMode ? "保存并返回" : "在线编辑")}</span>
 		                  </button>
 		                ) : null}

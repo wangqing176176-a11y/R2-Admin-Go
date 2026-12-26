@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Check, ChevronDown, ChevronRight, LoaderCircle, LockKeyhole, Plus, Search, X } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, LockKeyhole, Plus, Search, X } from "lucide-react";
 import { getFileIconSrc } from "@/lib/file-icons";
 import type { FolderAccessDecision, FolderAccessMode } from "@/lib/folder-access-policy";
 import Modal from "./Modal";
 import { useI18n } from "./I18nProvider";
+import DashRing from "./loading-ui/DashRing";
 
 type Item = {
   key: string;
@@ -333,8 +334,8 @@ export default function MoveDialog({
         <div key={term} className="min-h-32 flex-1 overflow-y-auto overscroll-contain">
           {!term ? renderFolder() : <>
             {results.matches.map(item => renderFolder(item, 0, true))}
-            <div role="status" className="flex flex-col items-center gap-2 py-4 text-center text-xs text-slate-500 dark:text-slate-400">
-              {results.searching ? <LoaderCircle aria-label={t("move.loading")} className="size-5 animate-spin" /> : <>
+            <div role="status" className={`flex flex-col items-center gap-2 py-4 text-center text-xs text-slate-500 dark:text-slate-400 ${results.searching && !results.matches.length ? "h-full justify-center" : ""}`}>
+              {results.searching ? <DashRing aria-label={t("move.loading")} className="size-5 text-blue-600 dark:text-blue-400" /> : <>
                 {!results.matches.length && !results.failed.length && !results.pending.length && <span>{tx("未找到匹配的文件夹")}</span>}
                 {!!results.pending.length && <button type="button" onClick={results.more} className="p-2 text-sm text-blue-600 dark:text-blue-400">{tx("继续搜索")}</button>}
                 {!!results.failed.length && <span>{tx("部分目录读取失败")}

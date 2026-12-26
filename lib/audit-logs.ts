@@ -226,7 +226,8 @@ export const writeAuditLogs = async (ctx: AppAccessContext, inputs: AuditLogInpu
 };
 
 export const listAuditLogs = async (ctx: AppAccessContext, options: AuditLogListOptions = {}) => {
-  if (!(ctx.role === "admin" || ctx.role === "super_admin" || ctx.isSuperAdmin) && !options.objectKey) {
+  const canViewTeam = ctx.role === "admin" || ctx.role === "super_admin" || ctx.isSuperAdmin;
+  if (!canViewTeam && ctx.role !== "member") {
     const err = new Error("当前身份没有查看操作记录权限") as Error & { status?: number };
     err.status = 403;
     throw err;
@@ -242,11 +243,14 @@ export const listAuditLogs = async (ctx: AppAccessContext, options: AuditLogList
         ? `action=eq.${encodeFilter(options.action)}`
         : "",
     options.itemType ? `item_type=eq.${encodeFilter(options.itemType)}` : "",
-    options.actors?.length
-      ? `actor_user_id=in.(${options.actors.map(encodeFilter).join(",")})`
-      : options.actor
-        ? `actor_user_id=eq.${encodeFilter(options.actor)}`
-        : "",
+    // Members may never broaden their audit scope with an actor or object filter.
+    !canViewTeam
+      ? `actor_user_id=eq.${encodeFilter(ctx.user.id)}`
+      : options.actors?.length
+        ? `actor_user_id=in.(${options.actors.map(encodeFilter).join(",")})`
+        : options.actor
+          ? `actor_user_id=eq.${encodeFilter(options.actor)}`
+          : "",
     options.dateFrom ? `created_at=gte.${encodeFilter(options.dateFrom)}` : "",
     options.dateTo ? `created_at=lte.${encodeFilter(options.dateTo)}` : "",
     options.objectKey ? `or=(item_key.eq.${encodeFilter(options.objectKey)},source_key.eq.${encodeFilter(options.objectKey)},target_key.eq.${encodeFilter(options.objectKey)})` : "",
@@ -260,7 +264,7 @@ export const listAuditLogs = async (ctx: AppAccessContext, options: AuditLogList
   );
 
   const keyword = String(options.keyword ?? "").trim().toLowerCase();
-  const views = rows.map(toView);
+  const views = rows.filter((row) => row.team_id === ctx.team.id && (canViewTeam || row.actor_user_id === ctx.user.id)).map(toView);
   if (!keyword) return views;
   return views.filter((row) =>
     [row.actorName, row.actorEmail, row.actionLabel, row.itemName, row.itemKey, row.sourceKey, row.targetKey, row.summary]

@@ -1,4 +1,4 @@
-import DashRing from "@/components/loading-ui/DashRing";
+import DashRing from "./loading-ui/DashRing";
 
 type LoadingStateProps = {
   label?: string;

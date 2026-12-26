@@ -65,7 +65,7 @@ function StorageMenu({ label, choices, add = false }: { label: string; choices: 
     <button ref={anchor} type="button" aria-label={label} title={label} aria-haspopup="menu"
       aria-controls={expanded ? id : undefined} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}
       className={add
-        ? "inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-blue-600 px-2.5 py-1.5 text-[13px] font-medium whitespace-nowrap text-white transition-colors hover:bg-blue-700 sm:min-h-9 sm:text-sm"
+        ? "inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-blue-600 px-2.5 py-1.5 text-[13px] font-medium whitespace-nowrap text-white transition-colors hover:bg-blue-700 sm:min-h-8 sm:text-sm"
         : "inline-flex size-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-blue-600 dark:text-slate-400 dark:hover:bg-gray-800 dark:hover:text-blue-300"}>
       {add ? <><Plus className="size-4 shrink-0" />{label}<ChevronDown className={`size-4 shrink-0 ${expanded ? "rotate-180" : ""}`} /></> : <Ellipsis className="size-5" />}
     </button>

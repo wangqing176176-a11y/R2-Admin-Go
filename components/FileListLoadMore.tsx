@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type RefObject } from "react";
-import { RefreshCw } from "lucide-react";
+import FadeArc from "./loading-ui/FadeArc";
 import { useI18n } from "@/components/I18nProvider";
 
 type FileListLoadMoreProps = {
@@ -40,7 +40,7 @@ export default function FileListLoadMore({ scrollRef, visibleCount, total, hasMo
       className="mt-auto flex min-h-12 shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 px-4 py-3 text-xs text-gray-400 dark:text-gray-500"
     >
       <span role="status" className="inline-flex items-center gap-1.5">
-        {loading ? <><RefreshCw aria-hidden="true" className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />{t("list.loadingMore", { scope })}</> : error ? t("list.loadError", { scope: scope || t("delete.file") }) : hasMore ? t("list.visible", { count: visibleCount, scope }) : t("list.complete", { count: total, scope })}
+        {loading ? <><FadeArc aria-hidden="true" className="h-3.5 w-3.5" />{t("list.loadingMore", { scope })}</> : error ? t("list.loadError", { scope: scope || t("delete.file") }) : hasMore ? t("list.visible", { count: visibleCount, scope }) : t("list.complete", { count: total, scope })}
       </span>
       {hasMore && !loading ? (
         <button

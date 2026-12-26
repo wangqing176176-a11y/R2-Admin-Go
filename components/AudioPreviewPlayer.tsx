@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import {
   ChevronDown,
-  LoaderCircle,
   MessageSquareQuote,
   Music,
   Pause,
@@ -17,6 +16,7 @@ import {
 import { isBrowserPlayableAudioExt } from "@/lib/media-preview";
 import playbackSettingsStyles from "./AudioPlaybackSettings.module.css";
 import { useI18n } from "./I18nProvider";
+import DashRing from "./loading-ui/DashRing";
 
 type AudioPreviewFile = {
   name: string;
@@ -658,7 +658,7 @@ export default function AudioPreviewPlayer({
                   aria-busy={playbackStatus === "loading"}
                 >
                   {playbackStatus === "loading" && !playbackError ? (
-                    <LoaderCircle className="r2-audio-loading-icon h-8 w-8" strokeWidth={1.5} />
+                    <DashRing aria-hidden className="h-8 w-8 [&_circle]:stroke-[1.5]" />
                   ) : playing ? (
                     <Pause className="h-9 w-9" fill="currentColor" strokeWidth={1} />
                   ) : (
