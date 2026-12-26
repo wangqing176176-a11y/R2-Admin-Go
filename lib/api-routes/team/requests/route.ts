@@ -21,6 +21,8 @@ type RequestRow = {
   perm_key: string;
   reason: string | null;
   status: "pending" | "approved" | "rejected" | "canceled";
+  requester_hidden?: boolean;
+  app_permission_review_hides?: { request_id: string }[];
   reviewed_by: string | null;
   reviewed_at: string | null;
   created_at: string;
@@ -96,15 +98,18 @@ export async function GET(req: NextRequest) {
     const teamId = resolveTeamId(req, ctx);
 
     const canReview = ctx.permissions.has("team.permission.request.review");
-    const query = canReview
-      ? `app_permission_requests?select=id,team_id,user_id,perm_key,reason,status,reviewed_by,reviewed_at,created_at,updated_at&team_id=eq.${encodeFilter(
-          teamId,
-        )}&order=created_at.desc`
-      : `app_permission_requests?select=id,team_id,user_id,perm_key,reason,status,reviewed_by,reviewed_at,created_at,updated_at&team_id=eq.${encodeFilter(
-          teamId,
-        )}&user_id=eq.${encodeFilter(ctx.user.id)}&order=created_at.desc`;
-
-    const res = await supabaseAdminRestFetch(query, { method: "GET" });
+    const query = `app_permission_requests?team_id=eq.${encodeFilter(teamId)}&order=created_at.desc`
+      + (canReview ? "" : `&user_id=eq.${encodeFilter(ctx.user.id)}`);
+    // Keep the parent requests for system messages, including dismissed reviews.
+    const visibility = canReview
+      ? `&select=*,app_permission_review_hides(request_id)&app_permission_review_hides.reviewer_id=eq.${encodeFilter(ctx.user.id)}`
+      : "";
+    let res = await supabaseAdminRestFetch(query + visibility);
+    if (canReview && !res.ok) {
+      const error = await readJsonSafe(res.clone());
+      // Keep the review list available while the visibility migration is pending.
+      if (String(error.message).includes("app_permission_review_hides")) res = await supabaseAdminRestFetch(query);
+    }
     const rows = await readSupabaseRestArray<RequestRow>(res, "读取权限申请失败");
     const userIds = Array.from(new Set(rows.flatMap((r) => [r.user_id, r.reviewed_by || ""]).filter(Boolean)));
     const [profiles, authUsers, memberRoles] = await Promise.all([
@@ -132,6 +137,8 @@ export async function GET(req: NextRequest) {
         permKey: row.perm_key,
         reason: row.reason ?? "",
         status: row.status,
+        requesterHidden: row.user_id === ctx.user.id && Boolean(row.requester_hidden),
+        reviewHidden: Boolean(row.app_permission_review_hides?.length),
         reviewedBy: row.reviewed_by,
         reviewedAt: row.reviewed_at,
         requesterDisplayName: profileMap.get(row.user_id)?.display_name || "",
@@ -246,7 +253,7 @@ export async function PATCH(req: NextRequest) {
     const target = found[0];
     if (!target?.id) return NextResponse.json({ error: "申请不存在" }, { status: 404 });
 
-    const patchRes = await supabaseAdminRestFetch(`app_permission_requests?id=eq.${encodeFilter(target.id)}`, {
+    const patchRes = await supabaseAdminRestFetch(`app_permission_requests?id=eq.${encodeFilter(target.id)}&team_id=eq.${encodeFilter(teamId)}&status=eq.pending`, {
       method: "PATCH",
       body: {
         status,
@@ -257,7 +264,7 @@ export async function PATCH(req: NextRequest) {
     });
     const updated = await readSupabaseRestArray<RequestRow>(patchRes, "审批权限申请失败");
     const row = updated[0];
-    if (!row?.id) throw new Error("审批权限申请失败");
+    if (!row?.id) return NextResponse.json({ error: "该申请已处理" }, { status: 409 });
 
     if (status === "approved") {
       const permKey = sanitizePermissionInput(target.perm_key);
@@ -312,31 +319,49 @@ export async function DELETE(req: NextRequest) {
   try {
     const ctx = await getAppAccessContextFromRequest(req);
     const teamId = resolveTeamId(req, ctx);
-    const scopeRaw = String(new URL(req.url).searchParams.get("scope") ?? "").trim();
-    const scope = scopeRaw === "team" ? "team" : "self";
-
+    const params = new URL(req.url).searchParams;
+    const scope = params.get("scope") ?? "self";
+    const filter = params.get("filter") ?? "approved";
     if (scope === "team") {
       requirePermission(ctx, "team.permission.request.review", "你没有清除团队审批记录的权限");
+      const id = params.get("id");
+      if (filter === "single" ? !id : (filter !== "approved" && filter !== "all") || id !== null) {
+        return NextResponse.json({ error: "无效状态" }, { status: 400 });
+      }
+      const res = await supabaseAdminRestFetch("rpc/clear_permission_reviews", {
+        method: "POST",
+        body: { p_team_id: teamId, p_reviewer_id: ctx.user.id, p_filter: filter, p_request_id: id },
+      });
+      if (!res.ok) {
+        const error = await readJsonSafe(res);
+        if (String(error.message).includes("clear_permission_reviews")) {
+          return NextResponse.json({ error: "请先在 Supabase 执行 app_permission_request_history.sql" }, { status: 503 });
+        }
+        return NextResponse.json({ error: "清除审批记录失败" }, { status: 500 });
+      }
+      return NextResponse.json({ success: true, deleted: await res.json(), scope });
     }
 
-    const deleteQuery =
-      scope === "team"
-        ? `app_permission_requests?team_id=eq.${encodeFilter(teamId)}&status=eq.approved`
-        : `app_permission_requests?team_id=eq.${encodeFilter(teamId)}&user_id=eq.${encodeFilter(
-            ctx.user.id,
-          )}&status=eq.approved`;
-    const deleteRes = await supabaseAdminRestFetch(deleteQuery, {
-      method: "DELETE",
-      prefer: "return=representation",
+    // Requests are shared with reviewers and system messages. Clearing personal
+    // history must not revoke access or cancel a pending request.
+    if (scope !== "self" || (filter !== "approved" && filter !== "all")) {
+      return NextResponse.json({ error: "无效状态" }, { status: 400 });
+    }
+    const query = `app_permission_requests?select=id&team_id=eq.${encodeFilter(teamId)}&user_id=eq.${encodeFilter(ctx.user.id)}`
+      + "&requester_hidden=eq.false" + (filter === "approved" ? "&status=eq.approved" : "");
+    const res = await supabaseAdminRestFetch(query, {
+      method: "PATCH", body: { requester_hidden: true }, prefer: "return=representation",
     });
-    const deletedRows = await readSupabaseRestArray<RequestRow>(deleteRes, "清除已批准申请失败");
-
-    return NextResponse.json({
-      success: true,
-      deleted: deletedRows.length,
-      scope,
-    });
+    if (!res.ok) {
+      const error = await readJsonSafe(res);
+      if (String(error.message).includes("requester_hidden")) {
+        return NextResponse.json({ error: "请先在 Supabase 执行 app_permission_request_history.sql" }, { status: 503 });
+      }
+      return NextResponse.json({ error: "清除申请记录失败" }, { status: 500 });
+    }
+    const cleared = await readSupabaseRestArray<{ id: string }>(res, "清除申请记录失败");
+    return NextResponse.json({ success: true, deleted: cleared.length, scope });
   } catch (error: unknown) {
-    return NextResponse.json({ error: toMessage(error, "清除已批准申请失败") }, { status: toStatus(error) });
+    return NextResponse.json({ error: toMessage(error, "清除申请记录失败") }, { status: toStatus(error) });
   }
 }

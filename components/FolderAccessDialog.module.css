@@ -1,190 +1,28 @@
-/* Folder protection uses one stable frame; only small viewports need scrolling. */
-.panel:global(.r2-modal-panel) {
-  width: 680px;
-  max-width: 100%;
-  height: 620px;
-}
-
-.panel > :global(.r2-modal-header),
-.panel > :global(.r2-modal-footer) {
-  flex-shrink: 0;
-  padding-left: 20px;
-  padding-right: 20px;
-}
-
-.panel > :global(.r2-modal-footer) {
-  min-height: 64px;
-}
-
-.content {
-  position: relative;
-  padding: 20px;
-  scrollbar-width: none !important;
-}
-
-.content::-webkit-scrollbar {
-  display: none !important;
-}
-
-.loading {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-}
-
-.form {
-  margin-top: 20px;
-}
-
-.field {
-  display: grid;
-  grid-template-columns: 88px minmax(0, 1fr);
-  align-items: start;
-  column-gap: 20px;
-}
-
-.label {
-  display: flex;
-  min-height: 40px;
-  align-items: center;
-  font-size: 14px;
-  font-weight: 500;
-  color: #475569;
-}
-
-.modes {
-  display: grid;
-  min-width: 0;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.mode {
-  display: flex;
-  height: 40px;
-  min-width: 0;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
-  font-size: 14px;
-  color: #4b5563;
-  cursor: pointer;
-  transition: border-color 140ms, background-color 140ms, color 140ms;
-}
-
-.mode:hover {
-  border-color: #93c5fd;
-}
-
-.mode.selected {
-  border-color: #3b82f6;
-  background: #eff6ff;
-  color: #1d4ed8;
-  font-weight: 500;
-}
-
-.mode:has(input:focus-visible) {
-  outline: 2px solid #93c5fd;
-  outline-offset: 2px;
-}
-
-.audience {
-  min-height: 84px;
-}
-
-.scopeDetails {
-  display: grid;
-  margin-top: 12px;
-}
-
-/* Both choices share a cell so even wrapped roles reserve the same space. */
-.scopeDetail {
-  grid-area: 1 / 1;
-  min-width: 0;
-  min-height: 32px;
-  align-self: start;
-}
-
-.roleChoices {
+.footer {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px 20px;
+  gap: 8px;
 }
 
-.memberChoice {
-  display: flex;
-  align-items: flex-start;
+.footer button {
+  max-width: 100%;
+  height: auto;
+  min-height: 36px;
+  overflow-wrap: anywhere;
 }
 
-.inactiveScope {
-  visibility: hidden;
-  pointer-events: none;
-}
-
-.combinedScope {
-  row-gap: 12px;
-}
-
-.combinedScope .scopeDetail {
-  grid-area: auto;
-}
-
-.visibility {
-  border-top: 1px solid #f1f5f9;
-  padding-top: 16px;
-}
-
-:global(:root.dark) .label {
-  color: var(--r2-text);
-}
-
-:global(:root.dark) .mode {
-  border-color: var(--r2-border-strong);
-  color: var(--r2-text);
-}
-
-:global(:root.dark) .mode.selected {
-  border-color: var(--r2-accent-strong);
-  background: var(--r2-accent-surface);
-  color: var(--r2-accent);
-}
-
-:global(:root.dark) .visibility {
-  border-color: var(--r2-border-subtle);
-}
-
-@media (min-width: 640px) {
-  .panel > :global(.r2-modal-header),
-  .panel > :global(.r2-modal-footer) {
-    padding-left: 24px;
-    padding-right: 24px;
-  }
-
-  .content {
-    padding-left: 24px;
-    padding-right: 24px;
+@media (max-width: 639px) {
+  .footer button {
+    min-height: 40px;
+    padding-inline: 12px;
   }
 }
 
-@media (max-width: 539px) {
-  .field {
-    grid-template-columns: minmax(0, 1fr);
-    row-gap: 10px;
-  }
-
-  .label {
-    min-height: 20px;
-  }
-
-  .mode {
-    gap: 6px;
+@media (max-width: 389px) {
+  .footer button {
+    gap: 4px;
+    padding-inline: 8px;
     font-size: 13px;
   }
 }

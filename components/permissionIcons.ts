@@ -1,0 +1,37 @@
+import {
+  Building2, ChartColumn, ClipboardList, Contact, Copy, Crown, Database, Download, Eye,
+  FileText, FolderPlus, HardDrive, KeyRound, List, Save, Search, Settings2, Share2,
+  Shield, SlidersHorizontal, TextCursorInput, Trash2, Upload, UserPlus, UserRoundPen,
+  Users, UserX, type LucideIcon,
+} from "lucide-react";
+import type { PermissionKey } from "@/lib/access-control";
+
+export const permissionIcons: Record<PermissionKey, LucideIcon> = {
+  "account.self.manage": UserRoundPen,
+  "account.self.delete": UserX,
+  "bucket.read": Database,
+  "bucket.add": HardDrive,
+  "bucket.edit": Settings2,
+  "object.list": List,
+  "object.read": FileText,
+  "object.download": Download,
+  "object.upload": Upload,
+  "object.rename": TextCursorInput,
+  "object.move_copy": Copy,
+  "object.mkdir": FolderPlus,
+  "object.delete": Trash2,
+  "object.search": Search,
+  "preview.online": Eye,
+  "editor.online.save": Save,
+  "share.manage": Share2,
+  "team.member.read": Users,
+  "team.member.manage": UserPlus,
+  "team.role.manage": Contact,
+  "team.permission.grant": Shield,
+  "team.permission.request.create": KeyRound,
+  "team.permission.request.review": ClipboardList,
+  "sys.team.read": Building2,
+  "sys.team.manage": SlidersHorizontal,
+  "sys.admin.manage": Crown,
+  "sys.metrics.read": ChartColumn,
+};

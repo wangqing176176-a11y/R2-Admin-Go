@@ -103,6 +103,7 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const bucketId = searchParams.get("bucket");
     const prefix = searchParams.get("prefix") || "";
+    const foldersOnly = searchParams.get("foldersOnly") === "1";
     const includeFolderStats =
       searchParams.get("folderStats") === "1" || searchParams.get("includeFolderStats") === "1";
 
@@ -111,7 +112,7 @@ export async function GET(req: NextRequest) {
     const [{ creds }, access, favoriteKeys] = await Promise.all([
       resolveBucketCredentials(ctx, bucketId),
       createFolderAccessReader(req, ctx, bucketId),
-      listFavoriteKeySet(ctx, bucketId),
+      foldersOnly ? new Set<string>() : listFavoriteKeySet(ctx, bucketId),
     ]);
     const currentLock = access.assert(prefix);
 
@@ -122,13 +123,14 @@ export async function GET(req: NextRequest) {
     let listCursor: string | undefined;
     do {
       const page = await bucket.list({ prefix, delimiter: "/", cursor: listCursor, limit: 1000 });
-      listed.objects.push(...(page.objects ?? []));
+      const objects = page.objects ?? [];
+      listed.objects.push(...(foldersOnly ? objects.filter(object => object.key.endsWith("/")) : objects));
       listed.delimitedPrefixes.push(...(page.delimitedPrefixes ?? []));
       listCursor = page.truncated ? page.cursor : undefined;
     } while (listCursor);
     // Recursive folder stats are expensive on large prefixes. Keep list loading fast by default
     // and only enable deep scanning when explicitly requested.
-    const folderStats = includeFolderStats ? await collectFolderStatsForLevel(bucket, prefix, (key) => access.decision(key) === "allow") : new Map<string, { size: number; lastModified?: string }>();
+    const folderStats = !foldersOnly && includeFolderStats ? await collectFolderStatsForLevel(bucket, prefix, (key) => access.decision(key) === "allow") : new Map<string, { size: number; lastModified?: string }>();
     const folderPlaceholderMeta = new Map<string, { size?: number; lastModified?: string }>();
     for (const o of listed.objects ?? []) {
       const k = typeof o?.key === "string" ? (o.key as string) : "";
@@ -160,7 +162,7 @@ export async function GET(req: NextRequest) {
     const folderKeys = new Set<string>(
       (listed.delimitedPrefixes ?? []).filter((p: string) => !isRecycleHiddenKey(p)),
     );
-    const files = (listed.objects ?? [])
+    const files = foldersOnly ? [] : (listed.objects ?? [])
       .filter((o) => {
         const key = typeof o.key === "string" ? o.key : "";
         if (!key || isRecycleHiddenKey(key) || access.decision(key) !== "allow") return false;
@@ -203,6 +205,9 @@ export async function GET(req: NextRequest) {
       }
     }
 
+    if (foldersOnly) {
+      return NextResponse.json({ items: folders }, { headers: { "Cache-Control": "private, no-store" } });
+    }
     const items = [...folders, ...files];
     const nameCounts = new Map<string, number>();
     for (const item of items) {

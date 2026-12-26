@@ -19,7 +19,11 @@ import MessageHistoryViewport, { type MessageReadingPosition } from "@/component
 import MessageEmojiPicker from "@/components/MessageEmojiPicker";
 import MessageEmojiText from "@/components/MessageEmojiText";
 import HoverMarqueeText from "@/components/HoverMarqueeText";
-import AccountActionLabel from "@/components/AccountActionLabel";
+import AccountCenterDialog, { type AccountPage } from "@/components/AccountCenterDialog";
+import { MyPermissionsPanel, PermissionReviewPanel, TeamMembersPanel } from "@/components/AccountMemberPanels";
+import { permissionIcons } from "@/components/permissionIcons";
+import StorageSettingsPanel from "@/components/StorageSettingsPanel";
+import MoveDialog from "@/components/MoveDialog";
 import AnnouncementSettings from "@/components/announcements/AnnouncementSettings";
 import LoginAnnouncements from "@/components/announcements/LoginAnnouncements";
 import { translateAnnouncement } from "@/lib/announcement-i18n";
@@ -1432,6 +1436,8 @@ const getRoleLabel = (role?: AppRole | string | null) => {
 
 type PermissionRequestRecord = {
   id: string;
+  requesterHidden?: boolean;
+  reviewHidden?: boolean;
   teamId: string;
   userId: string;
   permKey: PermissionKey;
@@ -1763,18 +1769,14 @@ const MOVE_TREE_ROOT_KEY = "/";
 
 const getMoveTreeKey = (currentPath: string[]) => (currentPath.length > 0 ? `${currentPath.join("/")}/` : MOVE_TREE_ROOT_KEY);
 
-const getMovePathFromTreeKey = (key: string) => (key === MOVE_TREE_ROOT_KEY ? [] : key.replace(/\/$/, "").split("/").filter(Boolean));
+const getMovePathFromTreeKey = (key: string) => (key === MOVE_TREE_ROOT_KEY ? [] : key.slice(0, -1).split("/"));
 
-const getMoveTreeAncestorKeys = (currentPath: string[]) => {
+const getMoveTreeExpandedKeys = (currentPath: string[]) => {
   const keys = new Set<string>([MOVE_TREE_ROOT_KEY]);
-  for (let i = 1; i < currentPath.length; i += 1) {
+  for (let i = 1; i <= currentPath.length; i += 1) {
     keys.add(getMoveTreeKey(currentPath.slice(0, i)));
   }
   return keys;
-};
-
-const getMoveTreeExpandedKeysForPath = (currentPath: string[]) => {
-  return getMoveTreeAncestorKeys(currentPath);
 };
 
 const formatMoveTargetLabel = (currentPath: string[]) => (currentPath.length > 0 ? `/${currentPath.join("/")}/` : "/");
@@ -2069,159 +2071,6 @@ const ViewModeToggle = ({
   );
 };
 
-const MoveDirectoryTree = ({
-  selectedPath,
-  expandedKeys,
-  nodes,
-  onSelect,
-  onToggle,
-  onRetry,
-  onUnlockRequest,
-}: {
-  selectedPath: string[];
-  expandedKeys: Set<string>;
-  nodes: Record<string, MoveTreeNodeState>;
-  onSelect: (nextPath: string[]) => void;
-  onToggle: (nextPath: string[]) => void;
-  onRetry: (nextPath: string[]) => void;
-  onUnlockRequest: (nextPath: string[], item?: FileItem) => void;
-}) => {
-  const { t } = useI18n();
-  const selectedKey = getMoveTreeKey(selectedPath);
-
-  const renderStatusRow = (depth: number, kind: "loading" | "empty" | "error", message: string, retryPath?: string[]) => (
-    <div
-      className={[
-        "flex min-h-9 items-center gap-2 py-1.5 pr-3 text-xs",
-        kind === "error" ? "text-amber-600 dark:text-amber-300" : "text-gray-400 dark:text-gray-500",
-      ].join(" ")}
-      style={{ paddingLeft: `${Math.max(0, depth) * 22 + 40}px` }}
-    >
-      {kind === "loading" ? (
-        <DashRing role="presentation" aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-blue-400 [&_circle]:stroke-[2.2]" />
-      ) : kind === "error" ? (
-        <Lock className="h-3.5 w-3.5" />
-      ) : (
-        <span className="h-px w-4 bg-gray-200 dark:bg-gray-800" />
-      )}
-      <span className="min-w-0 flex-1 truncate">{message}</span>
-      {kind === "error" && retryPath ? (
-        <button
-          type="button"
-          onClick={() => onRetry(retryPath)}
-          className="shrink-0 rounded-md px-2 py-1 font-medium text-blue-600 hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-blue-950/30"
-        >
-          {t("common.retry")}
-        </button>
-      ) : null}
-    </div>
-  );
-
-  const renderNode = (nodePath: string[], name: string, depth: number, isRoot = false, item?: FileItem): React.ReactNode => {
-    const key = getMoveTreeKey(nodePath);
-    const state = nodes[key];
-    const expanded = expandedKeys.has(key);
-    const selected = selectedKey === key;
-    const loading = Boolean(state?.loading);
-    const folders = state?.folders ?? [];
-    const locked = Boolean(item?.locked);
-
-    return (
-      <React.Fragment key={key}>
-        <div className="relative">
-          <button
-            type="button"
-            onClick={() => {
-              if (state?.unlockRequired) {
-                onUnlockRequest(nodePath, item);
-                return;
-              }
-              onSelect(nodePath);
-              onToggle(nodePath);
-            }}
-            className={[
-            "group mx-2 flex min-h-10 w-[calc(100%_-_1rem)] items-center gap-2 rounded-lg py-2 pr-3 text-left text-sm transition-colors",
-              selected
-                ? "bg-blue-50 text-blue-700 shadow-[inset_0_0_0_1px_rgba(59,130,246,0.08)] dark:bg-blue-950/35 dark:text-blue-200 dark:shadow-[inset_0_0_0_1px_rgba(96,165,250,0.12)]"
-                : "text-gray-700 hover:bg-slate-50 dark:text-gray-200 dark:hover:bg-gray-800/60",
-            ].join(" ")}
-            style={{ paddingLeft: `${depth * 22 + 10}px` }}
-          >
-            <span
-              role="button"
-              tabIndex={0}
-              aria-label={expanded ? "收起目录" : "展开目录"}
-              onClick={(event) => {
-                event.stopPropagation();
-                if (state?.unlockRequired) {
-                  onUnlockRequest(nodePath, item);
-                  return;
-                }
-                onToggle(nodePath);
-              }}
-              onKeyDown={(event) => {
-                if (event.key !== "Enter" && event.key !== " ") return;
-                event.preventDefault();
-                event.stopPropagation();
-                if (state?.unlockRequired) {
-                  onUnlockRequest(nodePath, item);
-                  return;
-                }
-                onToggle(nodePath);
-              }}
-              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-gray-400 transition-colors hover:bg-white hover:text-gray-700 dark:text-gray-500 dark:hover:bg-gray-900 dark:hover:text-gray-200"
-            >
-              <ChevronRight className={`h-4 w-4 transition-transform ${expanded ? "rotate-90" : ""}`} />
-            </span>
-            <span className="relative shrink-0">
-              <img
-                src={getFileIconSrc("folder", name)}
-                alt=""
-                aria-hidden="true"
-                className="h-6 w-6 object-contain"
-                draggable={false}
-              />
-              {locked ? (
-                <span className="absolute bottom-0 right-0 inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-amber-500 text-white shadow-sm ring-1 ring-white dark:bg-amber-400 dark:text-gray-900 dark:ring-gray-900">
-                  <Lock className="h-2 w-2" />
-                </span>
-              ) : null}
-            </span>
-            <span className="min-w-0 flex-1 truncate font-medium">{name}</span>
-            {state?.loaded ? (
-              <span className="shrink-0 rounded bg-gray-100 px-1.5 py-0.5 text-[11px] font-normal text-gray-400 dark:bg-gray-800 dark:text-gray-500">
-                {folders.length} 项
-              </span>
-            ) : null}
-          </button>
-        </div>
-
-        {expanded ? (
-          loading || !state ? (
-            renderStatusRow(depth + 1, "loading", t("move.loading"))
-          ) : state?.error ? (
-            renderStatusRow(depth + 1, "error", state.error, state.error.includes("加密") ? undefined : nodePath)
-          ) : folders.length === 0 ? (
-            renderStatusRow(depth + 1, "empty", "没有子文件夹")
-          ) : (
-            <div className="space-y-px">
-              {folders.map((folder) => renderNode([...nodePath, folder.name], folder.name, depth + 1, false, folder))}
-            </div>
-          )
-        ) : null}
-      </React.Fragment>
-    );
-  };
-
-  return (
-    <div className="h-full overflow-y-auto px-1 py-3">
-      <div className="w-full space-y-px">
-        {renderNode([], t("nav.files"), 0, true)}
-      </div>
-    </div>
-  );
-};
-
 const formatWatermarkDate = (date: Date) => {
   const pad = (value: number) => String(value).padStart(2, "0");
   return `${String(date.getFullYear()).slice(-2)}${pad(date.getMonth() + 1)}${pad(date.getDate())}`;
@@ -2266,6 +2115,33 @@ const ScreenWatermark = ({
     </div>
   );
 };
+
+function ShareSelectionDetails({ summary, children }: { summary: React.ReactNode; children: React.ReactNode }) {
+  const [expanded, setExpanded] = useState(false);
+  const listId = React.useId();
+  return (
+    <div className="rounded-xl bg-slate-50 dark:bg-gray-950/60">
+      <button
+        type="button"
+        aria-expanded={expanded}
+        aria-controls={listId}
+        onClick={() => setExpanded(value => !value)}
+        className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium focus-visible:outline-2 focus-visible:outline-blue-500"
+      >
+        {summary}
+        <ChevronDown aria-hidden className={`ml-auto size-4 text-slate-500 transition-transform duration-300 ease-in-out motion-reduce:transition-none dark:text-slate-400 ${expanded ? "rotate-180" : ""}`} />
+      </button>
+      <div
+        id={listId}
+        aria-hidden={!expanded}
+        inert={!expanded}
+        className={`grid transition-[grid-template-rows,opacity] duration-300 ease-in-out motion-reduce:transition-none ${expanded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
+      >
+        <div className="min-h-0 overflow-hidden">{children}</div>
+      </div>
+    </div>
+  );
+}
 
 export default function R2Admin() {
   // --- 状态管理 ---
@@ -2435,9 +2311,9 @@ export default function R2Admin() {
 
   const [moveOpen, setMoveOpen] = useState(false);
   const [moveMode, setMoveMode] = useState<"move" | "copy">("move");
-  const [moveTarget, setMoveTarget] = useState("");
-  const [moveSources, setMoveSources] = useState<string[]>([]);
+  const [moveSources, setMoveSources] = useState<FileItem[]>([]);
   const [moveBrowserPath, setMoveBrowserPath] = useState<string[]>([]);
+  const moveTreeRequests = useRef(new Map<string, AbortController>());
   const [moveTreeNodes, setMoveTreeNodes] = useState<Record<string, MoveTreeNodeState>>({});
   const [moveTreeExpanded, setMoveTreeExpanded] = useState<Set<string>>(() => new Set([MOVE_TREE_ROOT_KEY]));
   const [moveSubmitting, setMoveSubmitting] = useState(false);
@@ -2477,7 +2353,7 @@ export default function R2Admin() {
   const [messageFilePickerLoading, setMessageFilePickerLoading] = useState(false);
   const [messageSending, setMessageSending] = useState(false);
   const [messagesLoading, setMessagesLoading] = useState(false);
-  const [messageReviewLoadingId, setMessageReviewLoadingId] = useState<string | null>(null);
+  const [reviewLoadingId, setReviewLoadingId] = useState<string | null>(null);
   const [messagesError, setMessagesError] = useState<string | null>(null);
   const [messagesLastSyncedAt, setMessagesLastSyncedAt] = useState<string | null>(null);
   const [messageSyncClock, setMessageSyncClock] = useState(() => Date.now());
@@ -2555,7 +2431,6 @@ export default function R2Admin() {
   const [profileSaving, setProfileSaving] = useState(false);
   const [teamConsoleOpen, setTeamConsoleOpen] = useState(false);
   const [teamConsoleLoading, setTeamConsoleLoading] = useState(false);
-  const [teamMemberViewerOpen, setTeamMemberViewerOpen] = useState(false);
   const [teamMembers, setTeamMembers] = useState<TeamMemberRecord[]>([]);
   const [teamMembersLoading, setTeamMembersLoading] = useState(false);
   const [teamNameEditing, setTeamNameEditing] = useState(false);
@@ -2600,8 +2475,6 @@ export default function R2Admin() {
   const [requestRecords, setRequestRecords] = useState<PermissionRequestRecord[]>([]);
   const [requestLoading, setRequestLoading] = useState(false);
   const [requestRecordsHydrated, setRequestRecordsHydrated] = useState(false);
-  const [requestPermKeys, setRequestPermKeys] = useState<PermissionKey[]>(["object.upload"]);
-  const [requestReason, setRequestReason] = useState("");
   const [requestSubmitting, setRequestSubmitting] = useState(false);
   const [requestClearing, setRequestClearing] = useState(false);
   const [platformConsoleOpen, setPlatformConsoleOpen] = useState(false);
@@ -2616,13 +2489,11 @@ export default function R2Admin() {
   const [registerOpen, setRegisterOpen] = useState(false);
   const [addBucketOpen, setAddBucketOpen] = useState(false);
   const [editingBucketId, setEditingBucketId] = useState<string | null>(null);
-  const [accountCenterOpen, setAccountCenterOpen] = useState(false);
-  const [storageProviderMenuOpen, setStorageProviderMenuOpen] = useState(false);
-  const [storageProviderMenuPosition, setStorageProviderMenuPosition] = useState<{ left: number; top: number } | null>(null);
+  const [accountPage, setAccountPage] = useState<AccountPage | null>(null);
+  const accountCenterOpen = accountPage !== null;
+  const [savingDefaultBucket, setSavingDefaultBucket] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [profileEditOpen, setProfileEditOpen] = useState(false);
-  const [permissionOverviewOpen, setPermissionOverviewOpen] = useState(false);
-  const [permissionRequestOpen, setPermissionRequestOpen] = useState(false);
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
   const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
   const [bucketDeleteOpen, setBucketDeleteOpen] = useState(false);
@@ -2673,9 +2544,6 @@ export default function R2Admin() {
   const fileSpaceRef = useRef<FileSpace>("files");
   const pathRef = useRef<string[]>([]);
   const accountMenuRef = useRef<HTMLDivElement>(null);
-  const storageProviderMenuRef = useRef<HTMLDivElement>(null);
-  const storageProviderMenuButtonRef = useRef<HTMLButtonElement>(null);
-  const storageProviderPopupRef = useRef<HTMLDivElement>(null);
   const auditLogDateRangeRef = useRef<HTMLDivElement>(null);
   const messageDateRangeRef = useRef<HTMLDivElement>(null);
   const messageListRef = useRef<HTMLDivElement>(null);
@@ -2852,7 +2720,7 @@ export default function R2Admin() {
     const closeSelectionOnBlankPress = (event: PointerEvent) => {
       const target = event.target;
       if (!(target instanceof Element)) return;
-      if (mobileSelectionBarRef.current?.contains(target)) return;
+      if (mobileSelectionBarRef.current?.contains(target) || target.closest(".r2-modal-panel")) return;
       if (target.closest("button, a, input, textarea, select, [role='button'], [role='checkbox'], [data-mobile-selection-item]")) return;
       setSelectedKeys(new Set());
       setSelectedItem(null);
@@ -3292,53 +3160,6 @@ export default function R2Admin() {
     };
   }, [accountMenuOpen]);
 
-  useEffect(() => {
-    if (!storageProviderMenuOpen) return;
-    const onDown = (event: Event) => {
-      const target = event.target as Node | null;
-      if (target && (storageProviderMenuRef.current?.contains(target) || storageProviderPopupRef.current?.contains(target))) return;
-      setStorageProviderMenuOpen(false);
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setStorageProviderMenuOpen(false);
-    };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("touchstart", onDown, { passive: true });
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("touchstart", onDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [storageProviderMenuOpen]);
-
-  useLayoutEffect(() => {
-    if (!storageProviderMenuOpen) {
-      setStorageProviderMenuPosition(null);
-      return;
-    }
-    const updatePosition = () => {
-      const trigger = storageProviderMenuButtonRef.current;
-      if (!trigger) return;
-      const rect = trigger.getBoundingClientRect();
-      const menuWidth = 224;
-      const menuHeight = 324;
-      const viewportWidth = window.innerWidth;
-      const viewportHeight = window.innerHeight;
-      const left = Math.min(Math.max(12, rect.right - menuWidth), viewportWidth - menuWidth - 12);
-      const top = rect.bottom + 8 + menuHeight <= viewportHeight - 12
-        ? rect.bottom + 8
-        : Math.max(12, rect.top - menuHeight - 8);
-      setStorageProviderMenuPosition({ left, top });
-    };
-    updatePosition();
-    window.addEventListener("resize", updatePosition);
-    window.addEventListener("scroll", updatePosition, true);
-    return () => {
-      window.removeEventListener("resize", updatePosition);
-      window.removeEventListener("scroll", updatePosition, true);
-    };
-  }, [storageProviderMenuOpen]);
 
   useEffect(() => {
     if (!auditLogDateRangeOpen) return;
@@ -3639,9 +3460,8 @@ export default function R2Admin() {
       fileListCacheRef.current.invalidate();
       setFileListError(null);
       setPath([]);
-      setAccountCenterOpen(false);
+      setAccountPage(null);
       setProfileEditOpen(false);
-      setPermissionRequestOpen(false);
       setChangePasswordOpen(false);
       setDeleteAccountOpen(false);
       setForgotOpen(false);
@@ -3720,7 +3540,8 @@ export default function R2Admin() {
   };
 
   // --- 核心：带鉴权的 Fetch ---
-  const fetchWithAuth = async (url: string, options: RequestInit = {}, tryRefresh = true): Promise<Response> => {
+  const fetchWithAuth = async (url: string, options: RequestInit & { handleLockLocally?: boolean } = {}, tryRefresh = true): Promise<Response> => {
+    const { handleLockLocally, ...request } = options;
     const headers: Record<string, string> = {
       ...(options.headers as Record<string, string> | undefined),
     };
@@ -3728,8 +3549,8 @@ export default function R2Admin() {
     const current = authRef.current;
     if (current?.accessToken) headers.Authorization = `Bearer ${current.accessToken}`;
 
-    const res = await fetch(url, { ...options, headers, credentials: options.credentials ?? "same-origin" });
-    if (res.status === 423) {
+    const res = await fetch(url, { ...request, headers, credentials: options.credentials ?? "same-origin" });
+    if (res.status === 423 && !handleLockLocally) {
       const data = await res.clone().json().catch(() => null);
       if (data?.lock?.bucketId && data?.lock?.prefix) {
         setFolderUnlockTarget({ bucketId: data.lock.bucketId, prefix: data.lock.prefix, hint: data.lock.hint, protectionMode: data.lock.protectionMode, nextAction: "refresh" });
@@ -3880,12 +3701,18 @@ export default function R2Admin() {
   const canViewPlatformConsole = Boolean(meInfo?.features.canOpenPlatformConsole);
   const canCreatePermissionRequest = hasPermission("team.permission.request.create");
   const canReviewPermissionRequest = hasPermission("team.permission.request.review");
-  const canOpenPermissionOverview = meInfo?.profile.role === "member";
+  const showTeamManagement = canViewTeamConsole && meInfo?.profile.role !== "member";
+  const showTeamMembers = canReadTeamMembers && !showTeamManagement;
+  const showMyPermissions = meInfo?.profile.role === "member" || (canCreatePermissionRequest && !canReviewPermissionRequest);
   const canViewAuditLog = meInfo?.profile.role === "admin" || meInfo?.profile.role === "super_admin";
+  const teamReviewRequests = useMemo(
+    () => canReviewPermissionRequest ? requestRecords.filter(record => record.teamId === meInfo?.team.id && !record.reviewHidden) : [],
+    [requestRecords, canReviewPermissionRequest, meInfo?.team.id],
+  );
   const pendingReviewRequestCount = canReviewPermissionRequest
     ? Math.max(
         meInfo?.stats.pendingRequestCount ?? 0,
-        requestRecords.reduce((total, record) => total + (record.status === "pending" ? 1 : 0), 0),
+        teamReviewRequests.reduce((total, record) => total + (record.status === "pending" ? 1 : 0), 0),
       )
     : 0;
   const pendingReviewRequestLabel = pendingReviewRequestCount > 99 ? "99+" : String(pendingReviewRequestCount);
@@ -3928,9 +3755,9 @@ export default function R2Admin() {
     }
     return { enabled, disabled };
   }, [permissionSet]);
-  const approvedRequestCount = useMemo(
-    () => requestRecords.reduce((total, item) => total + (item.status === "approved" ? 1 : 0), 0),
-    [requestRecords],
+  const myPermissionRequests = useMemo(
+    () => requestRecords.filter(record => record.userId === meInfo?.profile.userId && record.teamId === meInfo?.team.id),
+    [requestRecords, meInfo?.profile.userId, meInfo?.team.id],
   );
   const pickSupabaseAuthError = (raw: unknown, fallback: string) => {
     const obj = raw as { msg?: unknown; error_description?: unknown; error?: unknown };
@@ -4769,6 +4596,27 @@ export default function R2Admin() {
     }
   };
 
+  const handleSetDefaultBucket = async (id: string) => {
+    const userId = authRef.current?.userId;
+    if (!canEditBucket || !userId || savingDefaultBucket) return;
+    setSavingDefaultBucket(true);
+    try {
+      const res = await fetchWithAuth("/api/buckets", {
+        method: "PATCH",
+        body: JSON.stringify({ id, setDefaultOnly: true }),
+      });
+      const data = await readJsonSafe(res) as { buckets?: Bucket[]; error?: string };
+      if (authRef.current?.userId !== userId) return;
+      if (!res.ok || !Array.isArray(data.buckets)) throw new Error(data.error || "设置默认存储失败");
+      setBuckets(data.buckets);
+      setToast("已设为默认存储");
+    } catch (error) {
+      setToast(toChineseErrorMessage(error, "设置默认存储失败"));
+    } finally {
+      setSavingDefaultBucket(false);
+    }
+  };
+
   const handleDeleteBucket = async (bucketId: string) => {
     if (!bucketId) return;
     try {
@@ -4811,11 +4659,11 @@ export default function R2Admin() {
     setUploadPanelOpen(false);
     setUploadQueuePaused(false);
     cancelInlineRename();
-    setMoveOpen(false);
+    closeMoveDialog();
+    setMkdirOpen(false);
     setLinkOpen(false);
-    setAccountCenterOpen(false);
+    setAccountPage(null);
     setProfileEditOpen(false);
-    setPermissionRequestOpen(false);
     setChangePasswordOpen(false);
     setDeleteAccountOpen(false);
     setDeleteOpen(false);
@@ -5410,57 +5258,49 @@ export default function R2Admin() {
     setToast({ kind: "warning", message: "在线预览权限已关闭" });
   }, [meInfo, canOnlinePreview, preview]);
 
-  const submitPermissionRequest = async () => {
-    if (requestPermKeys.length === 0) {
-      setToast("请至少选择一项权限");
-      return;
-    }
+  const submitPermissionRequest = async (permKey: PermissionKey, reason: string) => {
+    if (!canCreatePermissionRequest || requestSubmitting || permissionSet.has(permKey)
+      || !REQUESTABLE_PERMISSION_OPTIONS.some(option => option.key === permKey)
+      || myPermissionRequests.some(record => record.permKey === permKey && record.status === "pending")) return false;
     try {
       setRequestSubmitting(true);
       const res = await fetchWithAuth("/api/team/requests", {
         method: "POST",
-        body: JSON.stringify({ permKey: requestPermKeys[0], reason: requestReason.trim() }),
+        body: JSON.stringify({ permKey, reason: reason.trim() }),
       });
       const data = await readJsonSafe(res);
       if (!res.ok) throw new Error(String((data as { error?: unknown }).error ?? "提交权限申请失败"));
-      setRequestReason("");
       setToast("权限申请已提交");
-      await fetchPermissionRequests();
-      await fetchMeInfo();
+      await Promise.all([fetchPermissionRequests(), fetchMeInfo({ silent: true })]);
+      return true;
     } catch (error) {
       setToast(toChineseErrorMessage(error, "提交权限申请失败，请稍后重试。"));
+      return false;
     } finally {
       setRequestSubmitting(false);
     }
   };
 
-  const clearApprovedPermissionRequests = async (scope: "self" | "team" = "self") => {
-    if (approvedRequestCount <= 0) {
-      setToast({ kind: "info", message: "当前没有可清除的已批准记录" });
-      return;
-    }
-    const confirmText =
-      scope === "team"
-        ? "确定清除当前团队所有“已批准”的权限申请记录吗？该操作会同步删除数据库记录。"
-        : "确定清除所有“已批准”的权限申请记录吗？该操作会同步删除数据库记录。";
-    const confirmed = await openConfirmDialog({
-      title: "清除已批准申请",
-      description: confirmText,
-      confirmLabel: "确认清除",
-      danger: true,
-    });
-    if (!confirmed) return;
+  const clearPermissionHistory = async (
+    target: { scope: "self" | "team"; filter: "approved" | "all" } | { scope: "team"; filter: "single"; id: string },
+  ) => {
+    const review = target.scope === "team";
+    if (requestClearing || (review && !canReviewPermissionRequest)) return;
+    const params = new URLSearchParams({ scope: target.scope, filter: target.filter });
+    if (target.filter === "single") params.set("id", target.id);
+    const failure = review ? "清除审批记录失败" : "清除申请记录失败";
     try {
       setRequestClearing(true);
-      const suffix = scope === "team" ? "?scope=team" : "";
-      const res = await fetchWithAuth(`/api/team/requests${suffix}`, { method: "DELETE" });
-      const data = await readJsonSafe(res);
-      if (!res.ok) throw new Error(String((data as { error?: unknown }).error ?? "清除已批准申请失败"));
-      const deleted = Number((data as { deleted?: unknown }).deleted ?? 0);
-      setToast(scope === "team" ? "已清除团队 {count} 条已批准记录" : "已清除 {count} 条已批准记录", { count: Number.isFinite(deleted) ? deleted : 0 });
+      const res = await fetchWithAuth(`/api/team/requests?${params}`, { method: "DELETE" });
+      const data = await readJsonSafe(res) as { error?: string; deleted?: number };
+      if (!res.ok) {
+        setToast(data.error || failure);
+        return;
+      }
+      setToast(review ? "已清除 {count} 条审批记录" : "已清除 {count} 条申请记录", { count: data.deleted ?? 0 });
       await fetchPermissionRequests();
     } catch (error) {
-      setToast(toChineseErrorMessage(error, "清除已批准申请失败，请稍后重试。"));
+      setToast(toChineseErrorMessage(error, failure));
     } finally {
       setRequestClearing(false);
     }
@@ -6099,6 +5939,8 @@ export default function R2Admin() {
   };
 
   const reviewPermissionRequest = async (requestId: string, status: "approved" | "rejected") => {
+    if (!canReviewPermissionRequest || reviewLoadingId) return;
+    setReviewLoadingId(requestId);
     try {
       const res = await fetchWithAuth("/api/team/requests", {
         method: "PATCH",
@@ -6110,16 +5952,9 @@ export default function R2Admin() {
       await Promise.all([fetchPermissionRequests(), fetchTeamMembers(), fetchMeInfo()]);
     } catch (error) {
       setToast(toChineseErrorMessage(error, "审批失败，请稍后重试。"));
-    }
-  };
-
-  const reviewPermissionRequestFromMessage = async (requestId: string, status: "approved" | "rejected") => {
-    if (messageReviewLoadingId) return;
-    setMessageReviewLoadingId(requestId);
-    try {
-      await reviewPermissionRequest(requestId, status);
+      await fetchPermissionRequests({ silent: true });
     } finally {
-      setMessageReviewLoadingId(null);
+      setReviewLoadingId(null);
     }
   };
 
@@ -6165,9 +6000,8 @@ export default function R2Admin() {
   };
 
   useEffect(() => {
-    if (!teamMemberViewerOpen) return;
-    void fetchTeamMembers();
-  }, [teamMemberViewerOpen]);
+    if (accountPage === "members" && showTeamMembers) void fetchTeamMembers();
+  }, [accountPage, showTeamMembers, meInfo?.team.id]);
 
   useEffect(() => {
     if (!platformConsoleOpen) return;
@@ -6176,13 +6010,14 @@ export default function R2Admin() {
 
   useEffect(() => {
     if (!accountCenterOpen) return;
-    void fetchMeInfo();
+    void fetchMeInfo({ silent: Boolean(meInfo) });
   }, [accountCenterOpen]);
 
   useEffect(() => {
-    if (!permissionRequestOpen) return;
-    void fetchPermissionRequests();
-  }, [permissionRequestOpen]);
+    if ((accountPage === "permissions" && showMyPermissions) || (accountPage === "reviews" && canReviewPermissionRequest)) {
+      void fetchPermissionRequests();
+    }
+  }, [accountPage, showMyPermissions, canReviewPermissionRequest, meInfo?.team.id]);
 
   const runGlobalSearch = async (bucketName: string, term: string, requestSeq: number, cursor?: string) => {
     const q = term.trim();
@@ -6628,22 +6463,17 @@ export default function R2Admin() {
     }
   };
 
-  const openMessagesPageAt = (peerId: "" | "system", systemFilter: "pending" | "processed" = "pending") => {
+  const openMessagesPage = () => {
     if (isMobile) setMobileNavOpen(false);
     setSystemSettingsTab(null);
     setAuditLogOpen(false);
     setShareManagePageOpen(false);
     setMessagesPageOpen(true);
-    setMessageMobileConversationOpen(isMobile && Boolean(peerId));
-    setSelectedMessagePeerId(peerId);
-    if (peerId === "system") setMessageSystemFilter(systemFilter);
+    setMessageMobileConversationOpen(false);
+    setSelectedMessagePeerId("");
     setMessageQuoteTarget(null);
     setMessageContextMenu(null);
     setMessageDateRangeOpen(false);
-    if (peerId === "system") {
-      setMessageDateFrom("");
-      setMessageDateTo("");
-    }
     setSelectedItem(null);
     setSelectedKeys(new Set());
     setObjectPropertiesTarget(null);
@@ -6653,15 +6483,6 @@ export default function R2Admin() {
     setMessageShowJumpToBottom(false);
     void fetchMessages();
     void fetchPermissionRequests({ silent: true });
-  };
-
-  const openMessagesPage = () => openMessagesPageAt("");
-
-  const openPermissionReviewMessages = () => {
-    setAccountMenuOpen(false);
-    setMobileAccountDrawerOpen(false);
-    setAccountCenterOpen(false);
-    openMessagesPageAt("system", "pending");
   };
 
   const handleMessageListScroll = () => {
@@ -6899,17 +6720,6 @@ export default function R2Admin() {
     } finally {
       setMessageForwardSending(false);
     }
-  };
-
-  const openTeamMemberViewerDialog = () => {
-    if (!canReadTeamMembers) {
-      setToast("当前身份没有查看团队成员的权限");
-      return;
-    }
-    if (isMobile) setMobileNavOpen(false);
-    setAccountCenterOpen(false);
-    setTeamMemberViewerOpen(true);
-    void fetchTeamMembers();
   };
 
   const normalizeSharePasscodeInput = (raw: string) =>
@@ -7325,14 +7135,7 @@ export default function R2Admin() {
         const nodeKey = getMoveTreeKey(nodePath);
         const parentKey = getMoveTreeKey(nodePath.slice(0, -1));
         const folderName = nodePath[nodePath.length - 1];
-        setMoveBrowserPath(nodePath);
-        setMoveTarget(formatMoveTargetLabel(nodePath));
-        setMoveTreeExpanded((prev) => {
-          const next = new Set(prev);
-          for (const key of getMoveTreeAncestorKeys(nodePath)) next.add(key);
-          next.add(nodeKey);
-          return next;
-        });
+        chooseMoveDirectory(nodePath);
         setMoveTreeNodes((prev) => {
           const next: Record<string, MoveTreeNodeState> = {
             ...prev,
@@ -7815,7 +7618,8 @@ export default function R2Admin() {
       setToast(nameError);
       return;
     }
-    const prefix = path.length > 0 ? path.join("/") + "/" : "";
+    const parent = moveOpen ? moveBrowserPath : path;
+    const prefix = toPrefixFromPath(parent);
     try {
       setMkdirSubmitting(true);
       setLoading(true);
@@ -7832,9 +7636,15 @@ export default function R2Admin() {
         throw new Error(String((data as { error?: unknown }).error ?? "新建文件夹失败"));
       }
       setMkdirOpen(false);
-      setSearchTerm("");
       invalidateFileListCache(selectedBucket);
-      await fetchFiles(selectedBucket, path, { force: true, silent: true });
+      if (moveOpen) {
+        chooseMoveDirectory([...parent, name]);
+        await loadMoveTreeNode(parent, true);
+        if (prefix === toPrefixFromPath(path)) void refreshCurrentView({ silent: true });
+      } else {
+        setSearchTerm("");
+        await fetchFiles(selectedBucket, path, { force: true, silent: true });
+      }
       setToast("新建文件夹成功");
     } catch (error) {
       setToast(toChineseErrorMessage(error, "新建文件夹失败，请重试"));
@@ -8040,61 +7850,35 @@ export default function R2Admin() {
     }
   };
 
-  const handleMoveOrCopy = (mode: "move" | "copy") => {
+  const openMoveDialog = (items: FileItem[], mode: "move" | "copy") => {
     if (!canMoveCopyObject) {
       setToast("当前身份没有移动/复制权限");
       return;
     }
-    if (!selectedBucket || !selectedItem) return;
+    if (!selectedBucket || !items.length) return;
     setMoveMode(mode);
-    const defaultPath = [...path];
-    setMoveBrowserPath(defaultPath);
+    setMoveBrowserPath(path);
     setMoveTreeNodes({});
-    setMoveTreeExpanded(getMoveTreeExpandedKeysForPath(defaultPath));
-    setMoveTarget(formatMoveTargetLabel(defaultPath));
-    setMoveSources([selectedItem.key]);
+    setMoveTreeExpanded(getMoveTreeExpandedKeys(path));
+    setMoveSources(items);
     setMoveOpen(true);
+  };
+
+  const handleMoveOrCopy = (mode: "move" | "copy") => {
+    if (selectedItem) openMoveDialog([selectedItem], mode);
   };
 
   const openMoveFor = (item: FileItem, mode: "move" | "copy") => {
-    if (!canMoveCopyObject) {
-      setToast("当前身份没有移动/复制权限");
-      return;
-    }
-    if (!selectedBucket) return;
     setSelectedItem(item);
-    setMoveMode(mode);
-    const defaultPath = [...path];
-    setMoveBrowserPath(defaultPath);
-    setMoveTreeNodes({});
-    setMoveTreeExpanded(getMoveTreeExpandedKeysForPath(defaultPath));
-    setMoveTarget(formatMoveTargetLabel(defaultPath));
-    setMoveSources([item.key]);
-    setMoveOpen(true);
+    openMoveDialog([item], mode);
   };
 
-  const openBatchMove = () => {
-    if (!canMoveCopyObject) {
-      setToast("当前身份没有移动权限");
-      return;
-    }
-    if (!selectedBucket) return;
-    const keys = Array.from(selectedKeys).filter((k) => typeof k === "string" && k.length > 0);
-    if (!keys.length) {
-      setToast("请选择要移动的文件或文件夹");
-      return;
-    }
-    setMoveMode("move");
-    const defaultPath = [...path];
-    setMoveBrowserPath(defaultPath);
-    setMoveTreeNodes({});
-    setMoveTreeExpanded(getMoveTreeExpandedKeysForPath(defaultPath));
-    setMoveTarget(formatMoveTargetLabel(defaultPath));
-    setMoveSources(keys);
-    setMoveOpen(true);
-  };
+  const openBatchMove = () => openMoveDialog(selectedFileItems, "move");
+  const openBatchCopy = () => openMoveDialog(selectedFileItems, "copy");
 
   const closeMoveDialog = () => {
+    moveTreeRequests.current.forEach(controller => controller.abort());
+    moveTreeRequests.current.clear();
     setMoveOpen(false);
     setMoveSources([]);
     setMoveBrowserPath([]);
@@ -8104,14 +7888,19 @@ export default function R2Admin() {
 
   const chooseMoveDirectory = (nextPath: string[]) => {
     setMoveBrowserPath(nextPath);
-    setMoveTarget(formatMoveTargetLabel(nextPath));
+    setMoveTreeExpanded(prev => new Set([...prev, ...getMoveTreeExpandedKeys(nextPath)]));
   };
 
-  const loadMoveTreeNode = useCallback(async (nodePath: string[]) => {
+  const loadMoveTreeNode = useCallback(async (nodePath: string[], refresh = false) => {
     if (!selectedBucket) return;
     const nodeKey = getMoveTreeKey(nodePath);
-    const prefix = nodePath.length ? `${nodePath.join("/")}/` : "";
+    const prefix = toPrefixFromPath(nodePath);
 
+    const pending = moveTreeRequests.current.get(nodeKey);
+    if (pending && !refresh) return;
+    pending?.abort();
+    const controller = new AbortController();
+    moveTreeRequests.current.set(nodeKey, controller);
     setMoveTreeNodes((prev) => {
       const current = prev[nodeKey];
       if (current?.loading) return prev;
@@ -8129,9 +7918,18 @@ export default function R2Admin() {
 
     try {
       const res = await fetchWithAuth(
-        `/api/files?bucket=${encodeURIComponent(selectedBucket)}&prefix=${encodeURIComponent(prefix)}`,
+        `/api/files?foldersOnly=1&bucket=${encodeURIComponent(selectedBucket)}&prefix=${encodeURIComponent(prefix)}`,
+        { signal: controller.signal, handleLockLocally: true },
       );
       const data = await readJsonSafe(res);
+      if (controller.signal.aborted) return;
+      if (res.status === 423) {
+        setMoveTreeNodes(prev => ({
+          ...prev,
+          [nodeKey]: { folders: [], loaded: true, loading: false, error: "请先解锁此文件夹", unlockRequired: true },
+        }));
+        return;
+      }
       if (!res.ok) {
         throw new Error(toChineseErrorMessage((data as { error?: unknown }).error, "读取目录失败"));
       }
@@ -8168,6 +7966,7 @@ export default function R2Admin() {
         return next;
       });
     } catch (error) {
+      if (controller.signal.aborted) return;
       setMoveTreeNodes((prev) => ({
         ...prev,
         [nodeKey]: {
@@ -8178,8 +7977,10 @@ export default function R2Admin() {
           unlockRequired: false,
         },
       }));
+    } finally {
+      if (moveTreeRequests.current.get(nodeKey) === controller) moveTreeRequests.current.delete(nodeKey);
     }
-  }, [selectedBucket, auth, fetchWithAuth]);
+  }, [selectedBucket, fetchWithAuth]);
 
   const requestMoveTreeDirectoryUnlock = (nodePath: string[], item?: FileItem) => {
     if (!selectedBucket || nodePath.length === 0) return;
@@ -8195,15 +7996,11 @@ export default function R2Admin() {
   const toggleMoveTreeDirectory = (nextPath: string[]) => {
     const key = getMoveTreeKey(nextPath);
     setMoveTreeExpanded((prev) => {
-      if (key === MOVE_TREE_ROOT_KEY) return new Set([MOVE_TREE_ROOT_KEY]);
-      const next = getMoveTreeAncestorKeys(nextPath);
-      if (!prev.has(key)) next.add(key);
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
       return next;
     });
-  };
-
-  const retryMoveTreeDirectory = (nextPath: string[]) => {
-    void loadMoveTreeNode(nextPath);
   };
 
   useEffect(() => {
@@ -8222,52 +8019,26 @@ export default function R2Admin() {
       return;
     }
     if (!selectedBucket) return;
-    const rawInput = moveTarget.trim();
-    if (!rawInput) {
-      closeMoveDialog();
-      return;
-    }
-
-    let cleaned = rawInput;
-    while (cleaned.startsWith("/")) cleaned = cleaned.slice(1);
-    const treatAsDirectory = rawInput.endsWith("/") || rawInput === "/";
-
-    const sources = moveSources.length ? moveSources : selectedItem ? [selectedItem.key] : [];
-    if (!sources.length) return;
-
+    if (!moveSources.length || moveSubmitting) return;
+    const targetPrefix = toPrefixFromPath(moveBrowserPath);
+    const source = moveSources[0];
     try {
       setMoveSubmitting(true);
       setLoading(true);
-      const op = moveMode === "move" ? "move" : "copy";
-      const manyOp = op === "move" ? "moveMany" : "copyMany";
-      const useMany = sources.length > 1 || !selectedItem || sources[0] !== selectedItem.key;
-
-      const res =
-        useMany
-          ? await fetchWithAuth("/api/operate", {
-              method: "POST",
-              body: JSON.stringify({
-                bucket: selectedBucket,
-                sourceKeys: sources,
-                targetPrefix: cleaned,
-                operation: manyOp,
-              }),
-            })
-          : await fetchWithAuth("/api/operate", {
-              method: "POST",
-              body: JSON.stringify({
-                bucket: selectedBucket,
-                sourceKey: selectedItem.key,
-                targetKey: (() => {
-                  const suffix = selectedItem.type === "folder" ? "/" : "";
-                  let targetKey = cleaned;
-                  if (treatAsDirectory || cleaned === "") targetKey = cleaned + selectedItem.name + suffix;
-                  else if (selectedItem.type === "folder" && !targetKey.endsWith("/")) targetKey += "/";
-                  return targetKey;
-                })(),
-                operation: op,
-              }),
-            });
+      const res = await fetchWithAuth("/api/operate", {
+        method: "POST",
+        body: JSON.stringify(moveSources.length > 1 ? {
+          bucket: selectedBucket,
+          sourceKeys: moveSources.map(item => item.key),
+          targetPrefix,
+          operation: moveMode === "move" ? "moveMany" : "copyMany",
+        } : {
+          bucket: selectedBucket,
+          sourceKey: source.key,
+          targetKey: targetPrefix + source.name + (source.type === "folder" ? "/" : ""),
+          operation: moveMode,
+        }),
+      });
       const data = await readJsonSafe(res);
       if (!res.ok) {
         throw new Error(toChineseErrorMessage((data as { error?: unknown }).error, moveMode === "move" ? "移动失败" : "复制失败"));
@@ -10163,7 +9934,6 @@ export default function R2Admin() {
   const officeSavingVisual = officeSaving || saveLoadingVisual;
   const shareSubmittingVisual = shareSubmitting || actionLoadingVisual;
   const mkdirSubmittingVisual = mkdirSubmitting || actionLoadingVisual;
-  const moveSubmittingVisual = moveSubmitting || actionLoadingVisual;
   const transferMotionPreviewActive = process.env.NODE_ENV === "development" && transferMotionPreview !== "off";
   const transferIconUploading = allLoadingVisual
     ? true
@@ -11173,6 +10943,9 @@ export default function R2Admin() {
         isFilesSpace && selectedFileItems.length > 0
           ? { id: "move", label: "移动", icon: <ArrowRightLeft className="h-5 w-5" />, onClick: openBatchMove }
           : null,
+        isFilesSpace && selectedFileItems.length > 0
+          ? { id: "copy", label: "复制", icon: <Copy className="h-5 w-5" />, onClick: openBatchCopy }
+          : null,
         isFilesSpace && Boolean(mobileSingleSelectedItem)
           ? { id: "rename", label: "重命名", icon: <TextCursorInput className="h-5 w-5" />, onClick: handleRenameFromToolbar }
           : null,
@@ -11345,11 +11118,6 @@ export default function R2Admin() {
         if (isMobile) setMobileNavOpen(false);
       };
 
-      const launchStorageConfigModal = () => {
-        setStorageProviderMenuOpen(false);
-        setAddBucketOpen(true);
-      };
-
       const openAddBucketForProvider = (provider: StorageProvider) => {
           if (!canAddBucket) {
             setToast("当前身份没有添加存储桶权限");
@@ -11365,10 +11133,9 @@ export default function R2Admin() {
 		          provider,
 		          region: provider === "aws_s3" || provider === "custom_s3" ? prev.region || "us-east-1" : prev.region,
 		        }));
-		        launchStorageConfigModal();
+		        setAddBucketOpen(true);
 		      };
 
-      const openAddBucket = () => openAddBucketForProvider("cloudflare_r2");
 
       const closeAddBucket = () => {
         setAddBucketOpen(false);
@@ -11418,7 +11185,7 @@ export default function R2Admin() {
           publicBaseUrl: target.publicBaseUrl ?? "",
 	          customBaseUrl: target.customBaseUrl ?? "",
 	        });
-        launchStorageConfigModal();
+        setAddBucketOpen(true);
       };
 
       const openDeleteBucketConfirm = (bucketId: string) => {
@@ -11493,7 +11260,7 @@ export default function R2Admin() {
       ? {
           label: canAddBucket ? t("common.bind") : t("common.view"),
           onSelect: () => {
-            setAccountCenterOpen(true);
+            setAccountPage("storage");
             onClose?.();
           },
         }
@@ -11522,7 +11289,7 @@ export default function R2Admin() {
         selectedBucketId={selectedBucket}
         onSelectBucket={selectBucket}
         onManageStorage={() => {
-          setAccountCenterOpen(true);
+          setAccountPage("storage");
           onClose?.();
         }}
         navigation={[
@@ -11885,7 +11652,7 @@ export default function R2Admin() {
       {accountMenuOpen ? (
         <div
           role="menu"
-          className="r2-account-popover r2-popover-enter absolute right-3 top-full z-30 w-72 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-[0_10px_30px_rgba(15,23,42,0.16)] ring-1 ring-black/[0.03] dark:border-gray-700 dark:bg-gray-900 dark:shadow-[0_14px_34px_rgba(0,0,0,0.42)] dark:ring-white/[0.05]"
+          className="r2-account-popover r2-popover-enter absolute right-3 top-full z-30 max-h-[calc(100dvh-5rem)] w-72 overflow-x-hidden overflow-y-auto overscroll-contain rounded-xl border border-gray-200 bg-white shadow-[0_10px_30px_rgba(15,23,42,0.16)] ring-1 ring-black/[0.03] dark:border-gray-700 dark:bg-gray-900 dark:shadow-[0_14px_34px_rgba(0,0,0,0.42)] dark:ring-white/[0.05]"
         >
           <div className="bg-blue-600 px-4 py-4 text-white">
             <div className="flex items-center gap-3">
@@ -11909,14 +11676,14 @@ export default function R2Admin() {
               role="menuitem"
               onClick={() => {
                 setAccountMenuOpen(false);
-                setAccountCenterOpen(true);
+                setAccountPage("profile");
               }}
               className="mt-1 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
             >
               <UserCircle2 className="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500" />
               <HoverMarqueeText className="flex-1">{t("account.center")}</HoverMarqueeText>
             </button>
-            {canViewTeamConsole && meInfo?.profile.role !== "member" ? (
+            {showTeamManagement ? (
               <button
                 type="button"
                 role="menuitem"
@@ -11929,18 +11696,18 @@ export default function R2Admin() {
                 <Users className="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500" />
                 <HoverMarqueeText className="flex-1">{t("account.team")}</HoverMarqueeText>
               </button>
-            ) : canReadTeamMembers ? (
+            ) : showTeamMembers ? (
               <button
                 type="button"
                 role="menuitem"
                 onClick={() => {
                   setAccountMenuOpen(false);
-                  openTeamMemberViewerDialog();
+                  setAccountPage("members");
                 }}
                 className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
               >
                 <Users className="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500" />
-                <HoverMarqueeText className="flex-1">{t("account.team")}</HoverMarqueeText>
+                <HoverMarqueeText className="flex-1">{tx("团队成员")}</HoverMarqueeText>
               </button>
             ) : null}
             {(canAddBucket || canEditBucket) ? (
@@ -11949,12 +11716,26 @@ export default function R2Admin() {
                 role="menuitem"
                 onClick={() => {
                   setAccountMenuOpen(false);
-                  setAccountCenterOpen(true);
+                  setAccountPage("storage");
                 }}
                 className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
               >
                 <HardDrive className="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500" />
                 <HoverMarqueeText className="flex-1">{t("account.storage")}</HoverMarqueeText>
+              </button>
+            ) : null}
+            {canViewPlatformConsole ? (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setAccountMenuOpen(false);
+                  setPlatformConsoleOpen(true);
+                }}
+                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
+              >
+                <Crown className="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500" />
+                <HoverMarqueeText className="flex-1">{tx("平台管理")}</HoverMarqueeText>
               </button>
             ) : null}
             {canReviewPermissionRequest ? (
@@ -11963,7 +11744,7 @@ export default function R2Admin() {
                 role="menuitem"
                 onClick={() => {
                   setAccountMenuOpen(false);
-                  openPermissionReviewMessages();
+                  setAccountPage("reviews");
                 }}
                 className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
               >
@@ -11975,31 +11756,18 @@ export default function R2Admin() {
                   </span>
                 ) : null}
               </button>
-            ) : canOpenPermissionOverview ? (
+            ) : showMyPermissions ? (
               <button
                 type="button"
                 role="menuitem"
                 onClick={() => {
                   setAccountMenuOpen(false);
-                  setPermissionOverviewOpen(true);
+                  setAccountPage("permissions");
                 }}
                 className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
               >
                 <ShieldCheck className="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500" />
-                <HoverMarqueeText className="flex-1">{t("account.permission")}</HoverMarqueeText>
-              </button>
-            ) : canCreatePermissionRequest ? (
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setAccountMenuOpen(false);
-                  setPermissionRequestOpen(true);
-                }}
-                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
-              >
-                <ShieldCheck className="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500" />
-                <HoverMarqueeText className="flex-1">{t("account.permission")}</HoverMarqueeText>
+                <HoverMarqueeText className="flex-1">{tx("我的权限")}</HoverMarqueeText>
               </button>
             ) : null}
             {canConfigurePreviewSource ? (
@@ -13355,7 +13123,7 @@ export default function R2Admin() {
                   {showDateGroup ? <div className="flex items-center justify-center py-0.5" role="separator" aria-label={formatMessageDateGroup(message.createdAt, new Date(messageSyncClock), locale)}><span className="shrink-0 rounded-full bg-gray-200/70 px-2 py-0.5 text-[10px] font-medium text-gray-500 dark:bg-gray-800 dark:text-gray-400">{formatMessageDateGroup(message.createdAt, new Date(messageSyncClock), locale)}</span></div> : null}
                   {showUnreadDivider ? <div className="flex items-center gap-3 py-1" role="separator" aria-label={tx("以下为未读消息")}><span className="h-px flex-1 bg-red-200 dark:bg-red-900/70" /><span className="shrink-0 text-[11px] font-medium text-red-500 dark:text-red-300">{tx("以下为未读消息")}</span><span className="h-px flex-1 bg-red-200 dark:bg-red-900/70" /></div> : null}
                 </>;
-                const reviewing = Boolean(message.relatedId && messageReviewLoadingId === message.relatedId);
+                const reviewing = Boolean(message.relatedId && reviewLoadingId === message.relatedId);
                 if (message.kind === "system") {
                   const statusLabel = relatedRequest?.status === "approved"
                     ? "已批准"
@@ -13444,8 +13212,8 @@ export default function R2Admin() {
                             <span className="text-[11px] font-normal text-gray-400">{tx("通知发送于 {time}", { time: formatStandardDateTime(message.createdAt) })}</span>
                             {relatedRequest.status === "pending" && canReviewPermissionRequest ? (
                               <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
-                                <button type="button" disabled={reviewing} onClick={() => void reviewPermissionRequestFromMessage(relatedRequest.id, "rejected")} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 text-xs font-medium text-gray-600 transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600 disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:border-blue-700 dark:hover:bg-blue-950/30 dark:hover:text-blue-300"><X className="h-3.5 w-3.5" />{tx("拒绝申请")}</button>
-                                <button type="button" disabled={reviewing} onClick={() => void reviewPermissionRequestFromMessage(relatedRequest.id, "approved")} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-blue-600 px-3 text-xs font-medium text-white transition-colors hover:bg-blue-700 disabled:opacity-50"><Check className="h-3.5 w-3.5" />{tx("批准申请")}</button>
+                                <button type="button" disabled={reviewing} onClick={() => void reviewPermissionRequest(relatedRequest.id, "rejected")} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 text-xs font-medium text-gray-600 transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600 disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:border-blue-700 dark:hover:bg-blue-950/30 dark:hover:text-blue-300"><X className="h-3.5 w-3.5" />{tx("拒绝申请")}</button>
+                                <button type="button" disabled={reviewing} onClick={() => void reviewPermissionRequest(relatedRequest.id, "approved")} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-blue-600 px-3 text-xs font-medium text-white transition-colors hover:bg-blue-700 disabled:opacity-50"><Check className="h-3.5 w-3.5" />{tx("批准申请")}</button>
                               </div>
                             ) : null}
                           </div>
@@ -13871,6 +13639,13 @@ export default function R2Admin() {
                   {tx("移动")}
                 </button>
                 <button
+                  onClick={() => handleMoveOrCopy("copy")}
+                  className="flex items-center justify-center gap-2 px-3 py-2 bg-white border border-gray-200 text-gray-700 hover:bg-gray-50 hover:text-blue-600 rounded-lg text-sm font-medium transition-colors dark:bg-gray-900 dark:border-gray-800 dark:text-gray-100 dark:hover:bg-gray-800 dark:hover:text-blue-200"
+                >
+                  <Copy className="w-4 h-4" />
+                  {t("context.copy")}
+                </button>
+                <button
                   onClick={() => openObjectProperties(selectedItem!)}
                   className="flex items-center justify-center gap-2 px-3 py-2 bg-white border border-gray-200 text-gray-700 hover:bg-gray-50 hover:text-blue-600 rounded-lg text-sm font-medium transition-colors dark:bg-gray-900 dark:border-gray-800 dark:text-gray-100 dark:hover:bg-gray-800 dark:hover:text-blue-200"
                 >
@@ -13914,6 +13689,13 @@ export default function R2Admin() {
                 >
                   <ArrowRightLeft className="w-4 h-4" />
                   {tx("移动")}
+                </button>
+                <button
+                  onClick={() => handleMoveOrCopy("copy")}
+                  className="flex items-center justify-center gap-2 px-3 py-2 bg-white border border-gray-200 text-gray-700 hover:bg-gray-50 hover:text-blue-600 rounded-lg text-sm font-medium transition-colors dark:bg-gray-900 dark:border-gray-800 dark:text-gray-100 dark:hover:bg-gray-800 dark:hover:text-blue-200"
+                >
+                  <Copy className="w-4 h-4" />
+                  {t("context.copy")}
                 </button>
                 <button
                   onClick={openShareCreateDialog}
@@ -14045,14 +13827,14 @@ export default function R2Admin() {
                   role="menuitem"
                   onClick={() => {
                     setMobileAccountDrawerOpen(false);
-                    setAccountCenterOpen(true);
+                    setAccountPage("profile");
                   }}
                   className="mt-1 flex w-full items-center gap-2 rounded-lg px-3 py-3 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
                 >
                   <UserCircle2 className="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500" />
                   {t("account.center")}
                 </button>
-                {canViewTeamConsole && meInfo?.profile.role !== "member" ? (
+                {showTeamManagement ? (
                   <button
                     type="button"
                     role="menuitem"
@@ -14065,18 +13847,18 @@ export default function R2Admin() {
                     <Users className="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500" />
                     {t("account.team")}
                   </button>
-                ) : canReadTeamMembers ? (
+                ) : showTeamMembers ? (
                   <button
                     type="button"
                     role="menuitem"
                     onClick={() => {
                       setMobileAccountDrawerOpen(false);
-                      openTeamMemberViewerDialog();
+                      setAccountPage("members");
                     }}
                     className="flex w-full items-center gap-2 rounded-lg px-3 py-3 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
                   >
                     <Users className="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500" />
-                    {t("account.team")}
+                    {tx("团队成员")}
                   </button>
                 ) : null}
                 {(canAddBucket || canEditBucket) ? (
@@ -14085,12 +13867,26 @@ export default function R2Admin() {
                     role="menuitem"
                     onClick={() => {
                       setMobileAccountDrawerOpen(false);
-                      setAccountCenterOpen(true);
+                      setAccountPage("storage");
                     }}
                     className="flex w-full items-center gap-2 rounded-lg px-3 py-3 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
                   >
                     <HardDrive className="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500" />
                     {t("account.storage")}
+                  </button>
+                ) : null}
+                {canViewPlatformConsole ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMobileAccountDrawerOpen(false);
+                      setPlatformConsoleOpen(true);
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-3 py-3 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
+                  >
+                    <Crown className="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500" />
+                    {tx("平台管理")}
                   </button>
                 ) : null}
                 {canReviewPermissionRequest ? (
@@ -14099,7 +13895,7 @@ export default function R2Admin() {
                     role="menuitem"
                     onClick={() => {
                       setMobileAccountDrawerOpen(false);
-                      openPermissionReviewMessages();
+                      setAccountPage("reviews");
                     }}
                     className="flex w-full items-center gap-2 rounded-lg px-3 py-3 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
                   >
@@ -14111,31 +13907,18 @@ export default function R2Admin() {
                       </span>
                     ) : null}
                   </button>
-                ) : canOpenPermissionOverview ? (
+                ) : showMyPermissions ? (
                   <button
                     type="button"
                     role="menuitem"
                     onClick={() => {
                       setMobileAccountDrawerOpen(false);
-                      setPermissionOverviewOpen(true);
+                      setAccountPage("permissions");
                     }}
                     className="flex w-full items-center gap-2 rounded-lg px-3 py-3 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
                   >
                     <ShieldCheck className="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500" />
-                    {t("account.permission")}
-                  </button>
-                ) : canCreatePermissionRequest ? (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setMobileAccountDrawerOpen(false);
-                      setPermissionRequestOpen(true);
-                    }}
-                    className="flex w-full items-center gap-2 rounded-lg px-3 py-3 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
-                  >
-                    <ShieldCheck className="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500" />
-                    {t("account.permission")}
+                    {tx("我的权限")}
                   </button>
                 ) : null}
                 {canConfigurePreviewSource ? (
@@ -14356,6 +14139,16 @@ export default function R2Admin() {
                   >
                     <ArrowRightLeft className={toolbarIconClass} />
                     <HoverMarqueeText className="w-full text-[10px] leading-none">{t("action.move")}</HoverMarqueeText>
+                  </button>
+                  <button
+                    onClick={openBatchCopy}
+                    disabled={selectedKeys.size === 0 || !isFilesSpace}
+                    className={toolbarButtonClass}
+                    title={t("context.copy")}
+                    aria-label={t("context.copy")}
+                  >
+                    <Copy className={toolbarIconClass} />
+                    <HoverMarqueeText className="w-full text-[10px] leading-none">{t("context.copy")}</HoverMarqueeText>
                   </button>
                   <button
                     onClick={handleRenameFromToolbar}
@@ -14744,7 +14537,7 @@ export default function R2Admin() {
                     </div>
                   </div>
                   <button
-                    onClick={openAddBucket}
+                    onClick={() => setAccountPage("storage")}
                     className="px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 text-sm font-medium transition-colors whitespace-nowrap"
                   >
                     {canAddBucket ? "新增存储桶" : "联系管理员"}
@@ -15333,7 +15126,7 @@ export default function R2Admin() {
           {accountMenuOpen ? (
             <div
               role="menu"
-              className="r2-account-popover r2-popover-enter absolute right-3 top-full z-30 w-72 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-[0_10px_30px_rgba(15,23,42,0.16)] ring-1 ring-black/[0.03] dark:border-gray-700 dark:bg-gray-900 dark:shadow-[0_14px_34px_rgba(0,0,0,0.42)] dark:ring-white/[0.05]"
+              className="r2-account-popover r2-popover-enter absolute right-3 top-full z-30 max-h-[calc(100dvh-5rem)] w-72 overflow-x-hidden overflow-y-auto overscroll-contain rounded-xl border border-gray-200 bg-white shadow-[0_10px_30px_rgba(15,23,42,0.16)] ring-1 ring-black/[0.03] dark:border-gray-700 dark:bg-gray-900 dark:shadow-[0_14px_34px_rgba(0,0,0,0.42)] dark:ring-white/[0.05]"
             >
               <div className="bg-blue-600 px-4 py-4 text-white">
                 <div className="flex items-center gap-3">
@@ -15357,14 +15150,14 @@ export default function R2Admin() {
                 role="menuitem"
                 onClick={() => {
                   setAccountMenuOpen(false);
-                  setAccountCenterOpen(true);
+                  setAccountPage("profile");
                 }}
                 className="mt-1 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
               >
                 <UserCircle2 className="h-[1.125rem] w-[1.125rem] shrink-0 text-slate-500 dark:text-slate-400" strokeWidth={1.8} />
                 <HoverMarqueeText className="flex-1">{t("account.center")}</HoverMarqueeText>
               </button>
-              {canViewTeamConsole && meInfo?.profile.role !== "member" ? (
+              {showTeamManagement ? (
                 <button
                   type="button"
                   role="menuitem"
@@ -15377,18 +15170,18 @@ export default function R2Admin() {
                   <Users className="h-[1.125rem] w-[1.125rem] shrink-0 text-slate-500 dark:text-slate-400" strokeWidth={1.8} />
                   <HoverMarqueeText className="flex-1">{t("account.team")}</HoverMarqueeText>
                 </button>
-              ) : canReadTeamMembers ? (
+              ) : showTeamMembers ? (
                 <button
                   type="button"
                   role="menuitem"
                   onClick={() => {
                     setAccountMenuOpen(false);
-                    openTeamMemberViewerDialog();
+                    setAccountPage("members");
                   }}
                   className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
                 >
                   <Users className="h-[1.125rem] w-[1.125rem] shrink-0 text-slate-500 dark:text-slate-400" strokeWidth={1.8} />
-                  <HoverMarqueeText className="flex-1">{t("account.team")}</HoverMarqueeText>
+                  <HoverMarqueeText className="flex-1">{tx("团队成员")}</HoverMarqueeText>
                 </button>
               ) : null}
               {(canAddBucket || canEditBucket) ? (
@@ -15397,12 +15190,26 @@ export default function R2Admin() {
                   role="menuitem"
                   onClick={() => {
                     setAccountMenuOpen(false);
-                    setAccountCenterOpen(true);
+                    setAccountPage("storage");
                   }}
                   className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
                 >
                   <HardDrive className="h-[1.125rem] w-[1.125rem] shrink-0 text-slate-500 dark:text-slate-400" strokeWidth={1.8} />
                   <HoverMarqueeText className="flex-1">{t("account.storage")}</HoverMarqueeText>
+                </button>
+              ) : null}
+              {canViewPlatformConsole ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setAccountMenuOpen(false);
+                    setPlatformConsoleOpen(true);
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
+                >
+                  <Crown className="h-[1.125rem] w-[1.125rem] shrink-0 text-slate-500 dark:text-slate-400" strokeWidth={1.8} />
+                  <HoverMarqueeText className="flex-1">{tx("平台管理")}</HoverMarqueeText>
                 </button>
               ) : null}
               {canReviewPermissionRequest ? (
@@ -15411,7 +15218,7 @@ export default function R2Admin() {
                   role="menuitem"
                   onClick={() => {
                     setAccountMenuOpen(false);
-                    openPermissionReviewMessages();
+                    setAccountPage("reviews");
                   }}
                   className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
                 >
@@ -15423,31 +15230,18 @@ export default function R2Admin() {
                     </span>
                   ) : null}
                 </button>
-              ) : canOpenPermissionOverview ? (
+              ) : showMyPermissions ? (
                 <button
                   type="button"
                   role="menuitem"
                   onClick={() => {
                     setAccountMenuOpen(false);
-                    setPermissionOverviewOpen(true);
+                    setAccountPage("permissions");
                   }}
                   className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
                 >
                   <ShieldCheck className="h-[1.125rem] w-[1.125rem] shrink-0 text-slate-500 dark:text-slate-400" strokeWidth={1.8} />
-                  <HoverMarqueeText className="flex-1">{t("account.permission")}</HoverMarqueeText>
-                </button>
-              ) : canCreatePermissionRequest ? (
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setAccountMenuOpen(false);
-                    setPermissionRequestOpen(true);
-                  }}
-                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
-                >
-                  <ShieldCheck className="h-[1.125rem] w-[1.125rem] shrink-0 text-slate-500 dark:text-slate-400" strokeWidth={1.8} />
-                  <HoverMarqueeText className="flex-1">{t("account.permission")}</HoverMarqueeText>
+                  <HoverMarqueeText className="flex-1">{tx("我的权限")}</HoverMarqueeText>
                 </button>
               ) : null}
               {canConfigurePreviewSource ? (
@@ -15521,7 +15315,9 @@ export default function R2Admin() {
               取消
             </button>
           </div>
-          <div className="grid min-w-0 grid-flow-col auto-cols-fr items-stretch gap-1">
+          <div className={visibleMobileSelectionActions.length > 6
+            ? "grid min-w-0 grid-cols-5 items-stretch gap-1 min-[480px]:grid-flow-col min-[480px]:auto-cols-fr min-[480px]:grid-cols-none"
+            : "grid min-w-0 grid-flow-col auto-cols-fr items-stretch gap-1"}>
             {visibleMobileSelectionActions.map((action) => (
               <button
                 key={action.id}
@@ -16418,12 +16214,10 @@ export default function R2Admin() {
         ) : (
           <div className="space-y-5">
             {shareTargets.length > 1 ? (
-              <details className="group rounded-xl bg-slate-50 dark:bg-gray-950/60">
-                <summary className="flex cursor-pointer list-none items-center gap-3 px-3 py-2.5 text-sm font-medium [&::-webkit-details-marker]:hidden">
-                  {getIcon("folder", "", "sm")}
-                  {tx("已选 {count} 项", { count: shareTargets.length })}
-                  <ChevronDown className="ml-auto h-4 w-4 text-slate-500 group-open:rotate-180" />
-                </summary>
+              <ShareSelectionDetails summary={<>
+                {getIcon("folder", "", "sm")}
+                {tx("已选 {count} 项", { count: shareTargets.length })}
+              </>}>
                 <div className="max-h-40 divide-y divide-slate-200 overflow-y-auto px-3 dark:divide-gray-800">
                   {shareTargets.map(target => (
                     <div key={target.key} className="flex items-center gap-2 py-2 text-sm">
@@ -16433,7 +16227,7 @@ export default function R2Admin() {
                     </div>
                   ))}
                 </div>
-              </details>
+              </ShareSelectionDetails>
             ) : shareTarget ? (
               <div className="flex items-center gap-3 rounded-xl bg-slate-50 px-3 py-2.5 dark:bg-gray-950/60">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center">{getIcon(shareTarget.type, shareTarget.name, "sm")}</span>
@@ -16729,9 +16523,11 @@ export default function R2Admin() {
 
       <Modal
         open={mkdirOpen}
-	        title={t("mkdir.title")}
-	        description={t("mkdir.location", { path: path.length ? `/${path.join("/")}/` : "/" })}
-	        onClose={() => { setMkdirOpen(false); setMkdirName(""); }}
+        zIndex={moveOpen ? 340 : 300}
+        busy={mkdirSubmitting}
+        busyLabel={t("common.creating")}
+        title={t("mkdir.title")}
+        onClose={() => { setMkdirOpen(false); setMkdirName(""); }}
         footer={
           <div className="flex justify-end gap-2">
             <button
@@ -16751,6 +16547,7 @@ export default function R2Admin() {
           </div>
         }
       >
+        {moveOpen && <p className="mb-3 text-sm text-slate-500 [overflow-wrap:anywhere]">{t("mkdir.location", { path: formatMoveTargetLabel(moveBrowserPath) })}</p>}
         <label className="block text-sm font-medium text-gray-700 mb-2 dark:text-gray-200">{t("mkdir.name")}</label>
         <input
           value={mkdirName}
@@ -16760,552 +16557,126 @@ export default function R2Admin() {
         />
       </Modal>
 
-      <Modal
+      <MoveDialog
         open={moveOpen}
-        title={t("move.title", { action: moveDialogActionLabel })}
-        description={t("move.description")}
-        panelClassName="max-w-[94vw] sm:max-w-[680px] h-[calc(100dvh-1.5rem)] sm:h-[580px] rounded-xl"
-        contentClassName="flex min-h-0 flex-col overflow-hidden px-0 py-0"
-        showHeaderClose
+        action={moveDialogActionLabel}
+        submitting={moveSubmitting}
+        sources={moveSources}
+        formatSize={formatSize}
+        selectedPath={moveBrowserPath}
+        expandedKeys={moveTreeExpanded}
+        nodes={moveTreeNodes}
+        canSearch={hasPermission("object.search")}
+        onSelect={chooseMoveDirectory}
+        onToggle={toggleMoveTreeDirectory}
+        onLoad={loadMoveTreeNode}
+        onUnlockRequest={requestMoveTreeDirectoryUnlock}
+        onNewFolder={canMkdirObject ? openMkdir : undefined}
         onClose={closeMoveDialog}
-        footer={
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex min-w-0 items-center gap-2 rounded-lg bg-white/70 px-2.5 py-1.5 text-xs dark:bg-gray-900/50">
-              <FolderOpen className="h-4 w-4 shrink-0 text-blue-500" />
-              <span className="shrink-0 text-gray-400 dark:text-gray-500">{t("move.target")}</span>
-              <span className="truncate font-semibold text-gray-700 dark:text-gray-200">{formatMoveTargetLabel(moveBrowserPath)}</span>
-            </div>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={closeMoveDialog}
-                className={MODAL_CANCEL_BUTTON_CLASS}
-              >
-                {t("common.cancel")}
-              </button>
-              <button
-                type="button"
-                onClick={executeMoveOrCopy}
-                disabled={moveSubmittingVisual}
-                className="inline-flex h-9 items-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-medium text-white shadow-sm transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {moveSubmittingVisual ? <FadeArc aria-hidden="true" className="h-4 w-4" /> : null}
-                {moveSubmittingVisual ? t("move.progress", { action: moveDialogActionLabel }) : t("move.here", { action: moveDialogActionLabel })}
-              </button>
-            </div>
-          </div>
-        }
-      >
-        <div className="flex min-h-0 flex-1 flex-col bg-white dark:bg-gray-900">
-          <MoveDirectoryTree
-            selectedPath={moveBrowserPath}
-            expandedKeys={moveTreeExpanded}
-            nodes={moveTreeNodes}
-            onSelect={chooseMoveDirectory}
-            onToggle={toggleMoveTreeDirectory}
-            onRetry={retryMoveTreeDirectory}
-            onUnlockRequest={requestMoveTreeDirectoryUnlock}
-          />
-        </div>
-      </Modal>
+        onSubmit={executeMoveOrCopy}
+      />
 
-      <Modal
-        open={accountCenterOpen}
-        title={tx("账号中心")}
-        description={tx("账号资料、身份权限与团队入口")}
+      <AccountCenterDialog
+        page={accountPage}
+        onPageChange={setAccountPage}
+        saving={savingDefaultBucket}
+        onClose={() => setAccountPage(null)}
         loading={meLoading}
-        loadingLabel={tx("正在加载账号信息…")}
-        panelClassName="max-w-[96vw] sm:max-w-[980px]"
-        contentClassName="px-4 py-4 sm:px-5 sm:py-5"
-        zIndex={300}
-        showHeaderClose
-        onClose={() => {
-          setAccountCenterOpen(false);
-          setStorageProviderMenuOpen(false);
-          setBucketDeleteTargetId(null);
-        }}
-      >
-        <div className="space-y-4">
-          <div className="grid grid-cols-1 gap-4 xl:grid-cols-[280px_minmax(0,1fr)]">
-            <aside className="space-y-4">
-              <div className="rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-950/40 dark:text-blue-300">
-                    <UserCircle2 className="h-8 w-8" />
-                  </div>
-                  <div className="min-w-0 flex-1 flex flex-col justify-center">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <div className="max-w-full truncate text-sm font-semibold text-blue-700 dark:text-blue-300">{displayName}</div>
-                      <div className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-700 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-200">
-                        <ShieldCheck className="h-3.5 w-3.5" />
-                        {roleLabel}
-                      </div>
-                    </div>
-                    <div className="mt-0.5 break-all text-[12px] leading-tight text-gray-600 dark:text-gray-300">
-                      {auth?.email || tx("未读取到邮箱")}
-                    </div>
-                  </div>
-                </div>
-                <div className="mt-4 border-t border-gray-100 pt-3 dark:border-gray-800">
-                  <div className="text-xs font-medium text-gray-500 dark:text-gray-400">{tx("账号操作")}</div>
-                  <div className="mt-2 grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setProfileNameDraft(meInfo?.profile.displayName || profileNameDraft);
-                        setProfileEditOpen(true);
-                      }}
-                      disabled={!hasPermission("account.self.manage")}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-gray-200 px-2.5 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
-                      title={locale.startsWith("zh") ? undefined : tx("修改用户名")}
-                      aria-label={tx("修改用户名")}
-                    >
-                      <Edit2 className="h-3.5 w-3.5" />
-                      <AccountActionLabel source="修改用户名" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setChangePasswordOpen(true)}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-gray-200 px-2.5 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
-                      title={locale.startsWith("zh") ? undefined : tx("修改密码")}
-                      aria-label={tx("修改密码")}
-                    >
-                      <KeyRound className="h-3.5 w-3.5" />
-                      <AccountActionLabel source="修改密码" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setLogoutOpen(true);
-                      }}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-gray-200 px-2.5 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
-                      title={locale.startsWith("zh") ? undefined : tx("退出登录")}
-                      aria-label={tx("退出登录")}
-                    >
-                      <LogOut className="h-3.5 w-3.5" />
-                      <AccountActionLabel source="退出登录" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDeleteAccountOpen(true)}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-red-200 px-2.5 py-2 text-xs font-medium text-red-600 hover:bg-red-50 dark:border-red-900 dark:text-red-200 dark:hover:bg-red-950/30"
-                      title={locale.startsWith("zh") ? undefined : tx("注销账号")}
-                      aria-label={tx("注销账号")}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      <AccountActionLabel source="注销账号" />
-                    </button>
-                  </div>
-                </div>
-                <div className="mt-4 border-t border-gray-100 pt-3 dark:border-gray-800">
-                  <div className="text-xs font-medium text-gray-500 dark:text-gray-400">{tx("管理入口")}</div>
-                  <div className="mt-2 grid grid-cols-2 gap-2">
-                    {canReviewPermissionRequest ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          openPermissionReviewMessages();
-                        }}
-                        className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-2 text-xs font-medium text-indigo-700 hover:bg-indigo-100/70 dark:border-indigo-900 dark:bg-indigo-950/20 dark:text-indigo-200 dark:hover:bg-indigo-950/35"
-                      title={locale.startsWith("zh") ? undefined : tx("权限审批")}
-                      aria-label={tx("权限审批")}
-                      >
-                        <KeyRound className="h-3.5 w-3.5" />
-                        <AccountActionLabel source="权限审批" />
-                        {(meInfo?.stats.pendingRequestCount ?? 0) > 0 ? (
-                          <span className="rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] leading-none text-white">
-                            {meInfo?.stats.pendingRequestCount}
-                          </span>
-                        ) : null}
-                      </button>
-                    ) : null}
-                    {canOpenPermissionOverview ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setAccountCenterOpen(false);
-                          setPermissionOverviewOpen(true);
-                        }}
-                        className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-cyan-200 bg-cyan-50 px-2.5 py-2 text-xs font-medium text-cyan-700 hover:bg-cyan-100/70 dark:border-cyan-900 dark:bg-cyan-950/20 dark:text-cyan-200 dark:hover:bg-cyan-950/35"
-                      title={locale.startsWith("zh") ? undefined : tx("我的权限")}
-                      aria-label={tx("我的权限")}
-                      >
-                        <ShieldCheck className="h-3.5 w-3.5" />
-                        <AccountActionLabel source="我的权限" />
-                      </button>
-                    ) : null}
-                    {canCreatePermissionRequest && !canReviewPermissionRequest ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setAccountCenterOpen(false);
-                          setPermissionRequestOpen(true);
-                        }}
-                        className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-2 text-xs font-medium text-indigo-700 hover:bg-indigo-100/70 dark:border-indigo-900 dark:bg-indigo-950/20 dark:text-indigo-200 dark:hover:bg-indigo-950/35"
-                      title={locale.startsWith("zh") ? undefined : tx("权限申请")}
-                      aria-label={tx("权限申请")}
-                      >
-                        <KeyRound className="h-3.5 w-3.5" />
-                        <AccountActionLabel source="权限申请" />
-                      </button>
-                    ) : null}
-                    {canManageShare ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          openShareManageDialog();
-                        }}
-                        className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-2 text-xs font-medium text-blue-700 hover:bg-blue-100/70 dark:border-blue-900 dark:bg-blue-950/20 dark:text-blue-200 dark:hover:bg-blue-950/35"
-                      title={locale.startsWith("zh") ? undefined : tx("分享管理")}
-                      aria-label={tx("分享管理")}
-                      >
-                        <Share2 className="h-3.5 w-3.5" />
-                        <AccountActionLabel source="分享管理" />
-                      </button>
-                    ) : null}
-                    {canViewTeamConsole && meInfo?.profile.role !== "member" ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setTeamConsoleOpen(true);
-                        }}
-                        className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-2 text-xs font-medium text-indigo-700 hover:bg-indigo-100/70 dark:border-indigo-900 dark:bg-indigo-950/20 dark:text-indigo-200 dark:hover:bg-indigo-950/35"
-                      title={locale.startsWith("zh") ? undefined : tx("团队管理")}
-                      aria-label={tx("团队管理")}
-                      >
-                        <Users className="h-3.5 w-3.5" />
-                        <AccountActionLabel source="团队管理" />
-                      </button>
-                    ) : null}
-                    {canReadTeamMembers && meInfo?.profile.role === "member" ? (
-                      <button
-                        type="button"
-                        onClick={openTeamMemberViewerDialog}
-                        className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-2 text-xs font-medium text-indigo-700 hover:bg-indigo-100/70 dark:border-indigo-900 dark:bg-indigo-950/20 dark:text-indigo-200 dark:hover:bg-indigo-950/35"
-                      title={locale.startsWith("zh") ? undefined : tx("团队成员")}
-                      aria-label={tx("团队成员")}
-                      >
-                        <Users className="h-3.5 w-3.5" />
-                        <AccountActionLabel source="团队成员" />
-                      </button>
-                    ) : null}
-                    {canViewPlatformConsole ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPlatformConsoleOpen(true);
-                        }}
-                        className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs font-medium text-amber-700 hover:bg-amber-100/70 dark:border-amber-900 dark:bg-amber-950/20 dark:text-amber-200 dark:hover:bg-amber-950/35"
-                      title={locale.startsWith("zh") ? undefined : tx("平台管理")}
-                      aria-label={tx("平台管理")}
-                      >
-                        <Crown className="h-3.5 w-3.5" />
-                        <AccountActionLabel source="平台管理" />
-                      </button>
-                    ) : null}
-                    {!canCreatePermissionRequest && !canReviewPermissionRequest && !canOpenPermissionOverview && !canManageShare && !canReadTeamMembers && !(canViewTeamConsole && meInfo?.profile.role !== "member") && !canViewPlatformConsole ? (
-                      <div className="col-span-2 rounded-lg border border-dashed border-gray-200 px-2.5 py-2 text-[11px] text-gray-500 dark:border-gray-700 dark:text-gray-400">
-                        {tx("当前身份暂无管理入口")}
-                      </div>
-                    ) : null}
-                  </div>
-                </div>
-              </div>
-            </aside>
-
-            <div className="min-w-0">
-              <div
-                className="rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900 xl:flex xl:h-[340px] xl:min-h-0 xl:flex-col"
-              >
-                <div className="flex items-center justify-between gap-3 border-b border-gray-200 px-4 py-2.5 dark:border-gray-800">
-                  <div className="text-sm font-semibold text-gray-700 dark:text-gray-200">{tx("存储连接（{count}）", { count: buckets.length })}</div>
-	                  {canAddBucket ? (
-	                    <div ref={storageProviderMenuRef} className="relative shrink-0">
-	                      <button
-	                        ref={storageProviderMenuButtonRef}
-	                        type="button"
-                        aria-haspopup="menu"
-                        aria-expanded={storageProviderMenuOpen}
-                        onClick={() => setStorageProviderMenuOpen((open) => !open)}
-                        className="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
-                      >
-                        <HardDrive className="h-3.5 w-3.5" />
-                        {tx("添加存储")}
-                        <ChevronDown className={`h-3.5 w-3.5 transition-transform ${storageProviderMenuOpen ? "rotate-180" : ""}`} />
-                      </button>
-                      {storageProviderMenuOpen && storageProviderMenuPosition && typeof document !== "undefined" ? createPortal(
-                        <div
-                          ref={storageProviderPopupRef}
-                          role="menu"
-                          aria-label={tx("选择存储平台")}
-                          className="r2-popover-enter fixed z-[360] w-56 rounded-xl border border-gray-200 bg-white p-1 shadow-xl shadow-gray-900/10 dark:border-gray-700 dark:bg-gray-900 dark:shadow-black/30"
-                          style={storageProviderMenuPosition}
-                        >
-                          {STORAGE_PROVIDER_OPTIONS.map((option) => (
-                            <button
-                              key={option.value}
-                              type="button"
-                              role="menuitem"
-                              onClick={() => openAddBucketForProvider(option.value)}
-                              className="flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-blue-50 dark:hover:bg-blue-950/30"
-                            >
-                              <span className="flex h-8 w-8 shrink-0 items-center justify-center">
-                                <StorageProviderIcon provider={option.value} className="h-4.5 w-4.5" />
-                              </span>
-                              <span className="min-w-0 flex-1 truncate text-sm font-medium text-gray-800 dark:text-gray-100">{tx(option.label)}</span>
-                              <ChevronRight className="h-4 w-4 shrink-0 text-gray-300 dark:text-gray-600" />
-                            </button>
-                          ))}
-                        </div>,
-                        document.body,
-                      ) : null}
-                    </div>
-                  ) : null}
-                </div>
-                {buckets.length ? (
-                  <div className="max-h-[46vh] space-y-2 overflow-y-auto p-3 xl:max-h-none xl:min-h-0 xl:flex-1">
-                    {buckets.map((bucket) => {
-                      const isCurrent = selectedBucket === bucket.id;
-                      return (
-                        <div
-                          key={bucket.id}
-                          className={`rounded-xl border p-3 ${
-                            isCurrent
-                              ? "border-blue-200 bg-blue-50 dark:border-blue-900 dark:bg-blue-950/30"
-                              : "border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900"
-                          }`}
-                        >
-                          <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                            <div className="min-w-0">
-                              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                                <span className="truncate text-sm font-medium text-gray-800 dark:text-gray-100">
-                                  {bucket.Name || (canEditBucket ? bucket.bucketName : "") || tx("未命名存储")}
-                                </span>
-                                <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                                  {tx(bucket.providerLabel || getStorageProviderLabel(bucket.provider))}
-                                </span>
-                                {bucket.isDefault ? (
-                                  <span className="rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-950/30 dark:text-amber-200">{tx("默认")}</span>
-                                ) : null}
-                              </div>
-                              {canEditBucket ? (
-                                <>
-                                  {isS3StorageProvider(bucket.provider) ? (
-                                    <div className="mt-1 text-xs text-gray-500 dark:text-gray-400">{tx("存储桶：{name}", { name: bucket.bucketName || "-" })}</div>
-                                  ) : (
-                                    <div className="mt-1 text-xs text-gray-500 dark:text-gray-400">{tx("根目录：{path}", { path: bucket.rootPath || "/" })}</div>
-                                  )}
-                                </>
-                              ) : null}
-                            </div>
-                            <div className="flex shrink-0 items-center gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  if (isCurrent) return;
-                                  selectBucket(bucket.id);
-                                  setAccountCenterOpen(false);
-                                }}
-                                disabled={isCurrent}
-                                className="rounded-md border border-gray-200 px-2 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800 dark:disabled:hover:bg-transparent"
-                              >
-                                {isCurrent ? tx("当前") : tx("切换")}
-                              </button>
-                              {canEditBucket ? (
-                                <>
-                                  <button
-                                    type="button"
-                                    onClick={() => openEditBucket(bucket.id)}
-                                    className="rounded-md border border-gray-200 px-2 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
-                                  >
-                                    {tx("编辑")}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => openDeleteBucketConfirm(bucket.id)}
-                                    className="rounded-md border border-red-200 px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50 dark:border-red-900 dark:text-red-200 dark:hover:bg-red-950/30"
-                                  >
-                                    {tx("删除")}
-                                  </button>
-                                </>
-                              ) : null}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <div className="p-4 text-sm text-gray-500 dark:text-gray-400 xl:flex xl:min-h-0 xl:flex-1 xl:items-center">
-                    {tx("当前账号还未添加存储连接，请点击右上角「添加存储」。")}
-                  </div>
-                )}
-              </div>
-
-            </div>
-          </div>
-        </div>
-      </Modal>
-
-      <Modal
-        open={canOpenPermissionOverview && permissionOverviewOpen}
-        title="我的权限"
-        description="查看当前账号已开启与未开启权限"
-        panelClassName="max-w-[96vw] sm:max-w-[760px]"
-        showHeaderClose
-        onClose={() => setPermissionOverviewOpen(false)}
-      >
-        <div className="rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
-          <div className="flex items-center justify-between gap-2 border-b border-gray-200 px-4 py-3 dark:border-gray-800">
-            <div className="text-xs font-medium text-gray-500 dark:text-gray-400">当前账号权限</div>
-            <div className="flex items-center gap-2">
-              <div className="text-[11px] text-gray-400 dark:text-gray-500">
-                已开启 {permissionOverview.enabled.length} / 未开启 {permissionOverview.disabled.length}
-              </div>
-              {canCreatePermissionRequest ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPermissionOverviewOpen(false);
-                    setPermissionRequestOpen(true);
-                  }}
-                  className="inline-flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-1 text-[11px] font-medium text-indigo-700 hover:bg-indigo-100/70 dark:border-indigo-900 dark:bg-indigo-950/20 dark:text-indigo-200 dark:hover:bg-indigo-950/35"
-                >
-                  <KeyRound className="h-3.5 w-3.5" />
-                  申请权限
-                </button>
-              ) : null}
-            </div>
-          </div>
-          {!meInfo ? (
-            <div className="px-4 py-3 text-sm text-gray-500 dark:text-gray-400">权限加载中...</div>
-          ) : (
-            <div className="grid grid-cols-1 gap-3 p-3 md:grid-cols-2">
-              <div className="rounded-xl border border-blue-100 bg-blue-50/70 p-3 dark:border-blue-900 dark:bg-blue-950/20">
-                <div className="mb-2 text-xs font-semibold text-blue-700 dark:text-blue-200">已开启权限</div>
-                <div className="max-h-52 space-y-2 overflow-auto pr-1">
-                  {permissionOverview.enabled.map((item) => (
-                    <div
-                      key={`perm-on-${item.key}`}
-                      className="flex min-h-8 items-center gap-2 rounded-lg border border-blue-200 bg-white px-2.5 py-1 text-[11px] text-blue-700 dark:border-blue-800 dark:bg-blue-950/30 dark:text-blue-200"
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                      {item.label}
-                    </div>
-                  ))}
-                </div>
-              </div>
-              <div className="rounded-xl border border-gray-200 bg-gray-50/70 p-3 dark:border-gray-800 dark:bg-gray-950/30">
-                <div className="mb-2 text-xs font-semibold text-gray-600 dark:text-gray-300">未开启权限</div>
-                <div className="max-h-52 space-y-2 overflow-auto pr-1">
-                  {permissionOverview.disabled.map((item) => (
-                    <div
-                      key={`perm-off-${item.key}`}
-                      className="flex min-h-8 items-center gap-2 rounded-lg border border-gray-300 bg-white px-2.5 py-1 text-[11px] text-gray-600 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
-                    >
-                      <CircleX className="h-3.5 w-3.5 shrink-0" />
-                      {item.label}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      </Modal>
-
-      <Modal
-        open={permissionRequestOpen}
-        title="权限申请"
-        description="向管理员申请额外操作权限"
-        loading={requestLoadingVisual}
-        loadingLabel="正在加载申请记录…"
-        panelClassName="max-w-[96vw] sm:max-w-[620px]"
-        showHeaderClose
-        onClose={() => setPermissionRequestOpen(false)}
-      >
-        <div className="space-y-3">
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
-            <CompactMultiSelect
-              values={requestPermKeys}
-              options={REQUESTABLE_PERMISSION_OPTIONS.map((option) => ({ value: option.key, label: option.label }))}
-              allLabel="全部权限"
-              placeholder="请选择申请权限"
-              emptyMeansAll={false}
-              onConfirm={(values) => setRequestPermKeys(values as PermissionKey[])}
-              mobileAlign="left"
-              selectionMode="single"
-              showAllOption={false}
-            />
-            <button
-              type="button"
-              onClick={() => void submitPermissionRequest()}
-              disabled={requestSubmitting || requestPermKeys.length === 0}
-              className="inline-flex items-center justify-center gap-1 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <KeyRound className="h-3.5 w-3.5" />
-              提交申请
-            </button>
-          </div>
-          <textarea
-            value={requestReason}
-            onChange={(e) => setRequestReason(e.target.value)}
-            rows={3}
-            placeholder="可选：说明申请原因"
-            className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-100"
+        name={displayName}
+        email={meInfo?.profile.email || auth?.email || tx("未读取到邮箱")}
+        role={roleLabel}
+        status={meInfo?.profile.status}
+        onRename={hasPermission("account.self.manage") ? () => {
+          setProfileNameDraft(meInfo?.profile.displayName || profileNameDraft);
+          setProfileEditOpen(true);
+        } : undefined}
+        onPassword={() => setChangePasswordOpen(true)}
+        onDelete={() => setDeleteAccountOpen(true)}
+        onLogout={() => setLogoutOpen(true)}
+        entries={[
+          showTeamManagement && { label: "团队管理", icon: Users, action: () => setTeamConsoleOpen(true) },
+          showTeamMembers && {
+            page: "members",
+            content: <TeamMembersPanel
+              members={teamMembers}
+              team={meInfo?.team.name || ""}
+              userId={meInfo?.profile.userId}
+              loading={teamMembersLoadingVisual}
+              onRefresh={fetchTeamMembers}
+              formatDate={formatDateYmd}
+            />,
+          },
+          showMyPermissions && {
+            page: "permissions",
+            content: <MyPermissionsPanel
+              overview={permissionOverview}
+              requestable={REQUESTABLE_PERMISSION_OPTIONS}
+              records={myPermissionRequests}
+              loading={requestLoadingVisual}
+              submitting={requestSubmitting}
+              clearing={requestClearing}
+              formatTime={formatDateTime}
+              getLabel={getPermissionLabel}
+              onRequest={canCreatePermissionRequest ? submitPermissionRequest : undefined}
+              onClear={filter => clearPermissionHistory({ scope: "self", filter })}
+            />,
+          },
+          canManageShare && { label: "分享管理", icon: Share2, action: openShareManageDialog },
+          canReviewPermissionRequest && {
+            page: "reviews",
+            count: pendingReviewRequestCount,
+            content: <PermissionReviewPanel
+              records={teamReviewRequests}
+              loading={requestLoadingVisual}
+              reviewingId={reviewLoadingId}
+              formatTime={formatStandardDateTimeMinute}
+              getLabel={getPermissionLabel}
+              onReview={reviewPermissionRequest}
+              clearing={requestClearing}
+              onClear={filter => clearPermissionHistory({ scope: "team", filter })}
+              onDelete={id => clearPermissionHistory({ scope: "team", filter: "single", id })}
+              onRefresh={() => void Promise.all([fetchPermissionRequests(), fetchMeInfo({ silent: true })])}
+            />,
+          },
+        ]}
+        storage={
+          <StorageSettingsPanel
+            currentId={selectedBucket}
+            onSwitch={(id) => {
+              selectBucket(id);
+              setAccountPage(null);
+            }}
+            providers={canAddBucket ? STORAGE_PROVIDER_OPTIONS.map(({ value, label }) => ({
+              label: tx(label),
+              icon: <StorageProviderIcon provider={value} className="size-4" />,
+              action: () => openAddBucketForProvider(value),
+            })) : []}
+            connections={buckets.map((bucket) => {
+              const provider = bucket.provider ?? "cloudflare_r2";
+              const type = tx(bucket.providerLabel || getStorageProviderLabel(provider));
+              const name = bucket.Name || (canEditBucket ? bucket.bucketName : "") || tx("未命名存储");
+              const location = canEditBucket
+                ? isS3StorageProvider(provider) ? bucket.bucketName : tx("根目录：{path}", { path: bucket.rootPath || "/" })
+                : "";
+              return {
+                id: bucket.id,
+                name,
+                detail: !location ? type : name === type ? location : [type, location].join(" · "),
+                isDefault: bucket.isDefault,
+                icon: <StorageProviderIcon provider={provider} className="size-4.5" />,
+                iconClass: provider === "cloudflare_r2" || provider === "aws_s3"
+                  ? "bg-orange-50 dark:bg-orange-950/40"
+                  : "bg-blue-100/60 dark:bg-blue-900/40",
+              };
+            })}
+            manage={canEditBucket ? {
+              edit: openEditBucket,
+              remove: openDeleteBucketConfirm,
+              makeDefault: handleSetDefaultBucket,
+            } : undefined}
           />
-          <div className="rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
-            <div className="flex items-center justify-between gap-2 border-b border-gray-200 px-3 py-2 dark:border-gray-800">
-              <div className="text-xs font-medium text-gray-500 dark:text-gray-400">最近申请记录</div>
-              <button
-                type="button"
-                onClick={() => void clearApprovedPermissionRequests()}
-                disabled={requestClearing || requestLoadingVisual || approvedRequestCount <= 0}
-                className="rounded-md border border-gray-200 px-2 py-1 text-[11px] font-medium text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
-              >
-                {requestClearing ? "清除中..." : `清除已批准${approvedRequestCount > 0 ? `（${approvedRequestCount}）` : ""}`}
-              </button>
-            </div>
-            <div className="max-h-44 space-y-1 overflow-auto p-2">
-              {requestLoadingVisual ? (
-                <div className="px-1 py-1 text-xs text-gray-500 dark:text-gray-400">申请记录加载中...</div>
-              ) : requestRecords.length ? (
-                requestRecords.slice(0, 10).map((record) => (
-                  <div
-                    key={record.id}
-                    className="flex items-start justify-between gap-2 rounded-md border border-gray-200 bg-gray-50 px-2 py-1.5 text-[11px] dark:border-gray-800 dark:bg-gray-950/40"
-                  >
-                    <div className="min-w-0">
-                      <div className="truncate">{getPermissionLabel(record.permKey)}</div>
-                      <div className="mt-0.5 text-[10px] text-gray-500 dark:text-gray-400">
-                        申请时间：{formatDateTime(record.createdAt)}
-                      </div>
-                      {record.status !== "pending" ? (
-                        <div className="mt-0.5 text-[10px] text-gray-500 dark:text-gray-400">
-                          审批时间：{formatDateTime(record.reviewedAt)}
-                        </div>
-                      ) : null}
-                    </div>
-                    <span
-                      className={`shrink-0 ${
-                        record.status === "approved"
-                          ? "text-green-600 dark:text-green-300"
-                          : record.status === "rejected"
-                            ? "text-red-600 dark:text-red-300"
-                            : "text-amber-600 dark:text-amber-300"
-                      }`}
-                    >
-                      {record.status === "approved" ? "已通过" : record.status === "rejected" ? "已拒绝" : "待审批"}
-                    </span>
-                  </div>
-                ))
-              ) : (
-                <div className="px-1 py-1 text-xs text-gray-500 dark:text-gray-400">暂无权限申请记录</div>
-              )}
-            </div>
-          </div>
-        </div>
-      </Modal>
+        }
+      />
 
       <Modal
         open={teamConsoleOpen}
@@ -17648,7 +17019,7 @@ export default function R2Admin() {
                               const permissionSaving = permissionSavingKeys.includes(`${member.id}:${option.key}`);
                               const permissionSavingVisual = permissionSaving || allLoadingVisual;
                               const enabled = permissionSaving && permissionSavingEnabled !== null ? permissionSavingEnabled : visualState === "enabled" || visualState === "draft_enable";
-                              const PermissionIcon = ({ "bucket.add": HardDrive, "bucket.edit": Settings2, "object.download": Download, "object.upload": Upload, "object.mkdir": FolderPlus, "object.rename": TextCursorInput, "object.move_copy": Copy, "object.delete": Trash2, "share.manage": Share2, "preview.online": Eye, "editor.online.save": Save } as Partial<Record<PermissionKey, typeof Upload>>)[option.key] || ShieldCheck;
+                              const PermissionIcon = permissionIcons[option.key];
                               return (
                                 <div key={option.key} className={`flex items-center gap-2.5 rounded-xl border p-3 text-left ${visualState === "draft_enable" ? "border-emerald-300 bg-emerald-50/70 dark:border-emerald-800 dark:bg-emerald-950/30" : visualState === "draft_disable" ? "border-amber-300 bg-amber-50/70 dark:border-amber-800 dark:bg-amber-950/30" : enabled ? "border-blue-200 bg-blue-50/50 dark:border-blue-900 dark:bg-blue-950/20" : "border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900"}`}>
                                   <PermissionIcon className={`h-5 w-5 shrink-0 ${enabled ? "text-blue-500" : "text-gray-400"}`} />
@@ -17673,95 +17044,6 @@ export default function R2Admin() {
             </section>
           </div>
           )}
-        </div>
-      </Modal>
-
-      <Modal
-        open={teamMemberViewerOpen}
-        title="团队成员"
-        description="查看当前项目团队成员（只读）"
-        loading={teamMembersLoadingVisual}
-        loadingLabel="正在加载团队成员…"
-        panelClassName="max-w-[96vw] sm:max-w-[760px]"
-        zIndex={320}
-        showHeaderClose
-        onClose={() => setTeamMemberViewerOpen(false)}
-      >
-        <div className="space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <div className="inline-flex items-center gap-2 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-700 dark:border-indigo-900 dark:bg-indigo-950/30 dark:text-indigo-200">
-              <Users className="w-3.5 h-3.5" />
-              {meInfo?.team.name || "当前团队"}
-              <span className="rounded-full bg-indigo-600 px-1.5 py-0.5 text-[10px] leading-none text-white">{teamMembers.length}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                void fetchTeamMembers();
-              }}
-              className="inline-flex items-center gap-1 rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
-            >
-              {teamMembersLoadingVisual ? <FadeArc aria-hidden="true" className="h-3.5 w-3.5" /> : <RefreshCw className="h-3.5 w-3.5" />}
-              刷新
-            </button>
-          </div>
-
-          <div className="rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
-            <div className="max-h-[60vh] overflow-auto">
-              {teamMembersLoadingVisual ? (
-                <div className="px-4 py-4 text-sm text-gray-500 dark:text-gray-400">成员加载中...</div>
-              ) : teamMembers.length ? (
-                <div className="divide-y divide-gray-100 dark:divide-gray-800">
-                  {teamMembers.map((member) => {
-                    const isSelfMember = member.userId === auth?.userId;
-                    const roleText =
-                      member.role === "super_admin" ? "超级管理员" : member.role === "admin" ? "管理员" : "协作成员";
-                    return (
-                      <div key={`viewer-${member.id}`} className="px-4 py-3">
-                        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2">
-                              <div className="truncate text-sm font-semibold text-gray-800 dark:text-gray-100">
-                                {member.displayName || "未命名成员"}
-                              </div>
-                              {isSelfMember ? (
-                                <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-700 dark:border-blue-900 dark:bg-blue-950/30 dark:text-blue-200">
-                                  <ShieldCheck className="h-3 w-3" />
-                                  当前账号
-                                </span>
-                              ) : null}
-                            </div>
-                            <div className="mt-0.5 truncate text-xs text-gray-500 dark:text-gray-400">
-                              {member.email || member.userId}
-                            </div>
-                          </div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="inline-flex rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700 dark:border-indigo-900 dark:bg-indigo-950/30 dark:text-indigo-200">
-                              {roleText}
-                            </span>
-                            <span
-                              className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                                member.status === "active"
-                                  ? "border border-green-200 bg-green-50 text-green-700 dark:border-green-900 dark:bg-green-950/30 dark:text-green-200"
-                                  : "border border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200"
-                              }`}
-                            >
-                              {member.status === "active" ? "启用中" : "已禁用"}
-                            </span>
-                            <span className="text-[11px] text-gray-400 dark:text-gray-500">
-                              加入于 {formatDateTime(member.createdAt)}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="px-4 py-4 text-sm text-gray-500 dark:text-gray-400">暂无成员</div>
-              )}
-            </div>
-          </div>
         </div>
       </Modal>
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, Search, X } from "lucide-react";
+import { ChevronDown, Search, UsersRound, X } from "lucide-react";
 import { useI18n } from "./I18nProvider";
 
 type Member = {
@@ -39,15 +39,17 @@ function positionPanel(anchor: HTMLElement, preferredHeight: number): CSSPropert
   const below = Math.max(0, viewportBottom - belowTop);
   const above = Math.max(0, aboveBottom - minTop);
   const placeBelow = below >= preferredHeight || below >= above;
-  const width = Math.min(340, Math.max(0, viewportWidth - edge * 2));
+  const width = Math.min(Math.max(320, rect.width), Math.max(0, viewportWidth - edge * 2));
+  // A short visual viewport can leave no room for results beside the trigger.
+  const useViewport = Math.max(above, below) < Math.min(220, preferredHeight);
 
   return {
     position: "fixed",
     zIndex: 320,
     width,
     left: Math.max(viewportLeft + edge, Math.min(rect.left, viewportLeft + viewportWidth - edge - width)),
-    maxHeight: Math.min(360, placeBelow ? below : above),
-    ...(placeBelow ? { top: belowTop } : { bottom: window.innerHeight - aboveBottom }),
+    maxHeight: Math.min(360, useViewport ? viewportBottom - minTop : placeBelow ? below : above),
+    ...(useViewport ? { top: minTop } : placeBelow ? { top: belowTop } : { bottom: window.innerHeight - aboveBottom }),
   };
 }
 
@@ -101,7 +103,7 @@ export default function FolderMemberPicker({ members, selectedIds, reservedIds, 
 
   useEffect(() => {
     if (!visible) return;
-    searchRef.current?.focus({ preventScroll: true });
+    if (!window.matchMedia("(pointer: coarse)").matches) searchRef.current?.focus({ preventScroll: true });
     let frame = 0;
     const reposition = () => {
       window.cancelAnimationFrame(frame);
@@ -175,10 +177,13 @@ export default function FolderMemberPicker({ members, selectedIds, reservedIds, 
           close(true);
         }
       }}
-      className="inline-flex min-h-8 items-center gap-1 text-sm font-medium text-blue-600 outline-none transition-colors hover:text-blue-700 focus-visible:rounded focus-visible:ring-2 focus-visible:ring-blue-500/30 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:text-blue-400 dark:hover:text-blue-300 dark:focus-visible:ring-offset-gray-900"
+      className="flex min-h-10 w-full items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-left text-sm text-gray-800 outline-none transition-colors hover:border-blue-300 focus-visible:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500/10 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-100 dark:hover:border-blue-700"
     >
-      {tx("已授予 {count} 名成员访问权限", { count: selectedCount })}
-      <ChevronDown aria-hidden="true" className={"h-4 w-4 transition-transform " + (visible ? "rotate-180" : "")} />
+      <UsersRound aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-500 dark:text-slate-400" />
+      <span className="min-w-0 flex-1 truncate" title={tx("已授予 {count} 名成员访问权限", { count: selectedCount })}>
+        {tx("已授予 {count} 名成员访问权限", { count: selectedCount })}
+      </span>
+      <ChevronDown aria-hidden="true" className={"h-3.5 w-3.5 shrink-0 text-gray-400 transition-transform " + (visible ? "rotate-180" : "")} />
     </button>
     {visible && typeof document !== "undefined" ? createPortal(
       <div

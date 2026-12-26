@@ -13,17 +13,20 @@ const shortLabels = {
   "权限审批": { en: "Approvals", ja: "承認", de: "Prüfung", ru: "Заявки" },
   "我的权限": { en: "Permissions", ja: "権限", de: "Rechte", ru: "Права" },
   "权限申请": { en: "Request", ja: "申請", de: "Anfragen", ru: "Запрос" },
+  "存储配置": { en: "Storage", ja: "ストレージ", de: "Speicher", ru: "Хранилище" },
   "分享管理": { en: "Shares", ja: "共有", de: "Freigaben", ru: "Ссылки" },
   "团队管理": { en: "Team", ja: "チーム", de: "Team", ru: "Команда" },
   "团队成员": { en: "Members", ja: "メンバー", de: "Mitglieder", ru: "Участники" },
   "平台管理": { en: "Platform", ja: "プラットフォーム", de: "Plattform", ru: "Платформа" },
 };
 
-export default function AccountActionLabel({ source }: { source: keyof typeof shortLabels }) {
+export type AccountAction = keyof typeof shortLabels;
+
+export default function AccountActionLabel({ source, title }: { source: AccountAction; title?: string }) {
   const { locale, tx } = useI18n();
-  const fullLabel = tx(source);
+  const fullLabel = title ?? tx(source);
   if (locale === "zh-CN" || locale === "zh-TW") return <>{fullLabel}</>;
-  return <HoverMarqueeText className="min-w-0 flex-1 text-center" title={fullLabel}>
+  return <HoverMarqueeText className="min-w-0" title={fullLabel}>
     {shortLabels[source][locale]}
   </HoverMarqueeText>;
 }

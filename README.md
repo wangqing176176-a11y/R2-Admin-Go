@@ -256,6 +256,8 @@ OneDrive、Dropbox 均使用 OAuth 登录，最终用户无需复制 Access Toke
 
 仅可预览会禁用站内下载并拒绝新的附件下载请求。浏览器必须接收预览内容，访客仍可能截图、另存或使用第三方查看器中的导出功能。已签发的直链在到期前可能仍然有效。
 
+已有安装请在 Supabase SQL Editor 执行 `supabase/app_permission_request_history.sql`，启用申请人和审批人各自的记录清理功能。之前只添加了 `requester_hidden` 字段的安装也需重新执行此脚本。清理仅影响操作人的对应列表，保留待审批申请、其他成员的历史和系统消息。新安装已包含这些结构。
+
 启用登录公告前，已有安装还需执行 `supabase/app_announcements.sql`；新安装的 `app_rbac.sql` 已包含相同结构。该迁移创建公告、版本阅读记录和原子确认函数，限制直接客户端访问，公告与接收范围均由服务端按当前团队校验。未初始化时仅公告设置页提示初始化，不阻断现有登录。
 
 启用混合文件夹保护前，执行 `supabase/folder_access_policies.sql`（先完成上面的六个初始化脚本）。
