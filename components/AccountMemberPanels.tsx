@@ -16,8 +16,8 @@ const titleClass = "text-base font-semibold text-slate-900 sm:text-lg dark:text-
 const listClass = "min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto overscroll-contain pb-3 dark:divide-gray-800";
 const centeredListClass = `${listClass} grid place-items-center`;
 const muted = "text-xs text-slate-500 dark:text-slate-400";
-const linkClass = "inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg px-2 text-[13px] font-medium text-blue-600 hover:bg-blue-50 disabled:opacity-50 dark:text-blue-300 dark:hover:bg-blue-950";
-const primaryClass = "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3 text-[13px] font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50";
+const linkClass = "r2-account-action inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg px-2 text-[13px] font-medium text-blue-600 disabled:opacity-50 dark:text-blue-300";
+const primaryClass = "r2-account-action r2-account-action-primary inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3 text-[13px] font-medium text-white disabled:cursor-not-allowed disabled:opacity-50";
 const inputClass = "w-full rounded-lg border border-slate-200 bg-white text-base outline-none placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-500/10 sm:text-sm dark:border-gray-700 dark:bg-gray-950";
 
 type Member = {
@@ -57,7 +57,7 @@ export function TeamMembersPanel<T extends Member>({ members, team, userId, load
   const term = query.trim().toLowerCase();
   const visible = term ? members.filter(m => [m.displayName, m.email, m.userId].some(value => value?.toLowerCase().includes(term))) : members;
   const roles = { super_admin: t("role.superAdmin"), admin: t("role.admin"), member: t("role.member") };
-  const quickActionClass = "inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors enabled:hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:cursor-not-allowed disabled:text-slate-400 dark:enabled:hover:bg-gray-800 dark:disabled:text-slate-500";
+  const quickActionClass = "r2-account-action inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-blue-500 disabled:cursor-not-allowed disabled:text-slate-400 dark:disabled:text-slate-500";
   const closeMemberActions = () => { setExpandedMemberId(null); setConfirmAction(null); };
   const runMemberAction = (action: () => void) => { closeMemberActions(); action(); };
   useEffect(() => {
@@ -86,7 +86,7 @@ export function TeamMembersPanel<T extends Member>({ members, team, userId, load
           aria-label={tx("搜索成员姓名或邮箱")} placeholder={tx("搜索成员姓名或邮箱")}
           className={`h-10 px-9 sm:h-9 ${inputClass}`} />
         {query && <button type="button" aria-label={tx("清除搜索")} onClick={() => { closeMemberActions(); setQuery(""); }}
-          className="absolute inset-y-0 right-0 flex w-9 items-center justify-center text-slate-400 hover:text-blue-600 dark:hover:text-blue-300">
+          className="r2-account-action absolute inset-y-1 right-1 flex w-8 items-center justify-center rounded-md text-slate-400">
           <X className="size-4" />
         </button>}
       </div>
@@ -98,7 +98,7 @@ export function TeamMembersPanel<T extends Member>({ members, team, userId, load
           const modifyDisabled = !memberActions || memberActions.busy || !memberActions.canModify(member);
           const statusAction = active ? "disable" : "enable";
           const confirming = expanded && (confirmAction === "reset" || confirmAction === statusAction);
-          const statusActionClass = active ? "enabled:text-red-600 dark:enabled:text-red-400" : "enabled:text-emerald-600 dark:enabled:text-emerald-400";
+          const statusActionClass = active ? "r2-account-action-danger enabled:text-red-600 dark:enabled:text-red-400" : "enabled:text-emerald-600 dark:enabled:text-emerald-400";
           return (
             <li key={member.id} onKeyDown={event => {
               if (event.key === "Escape" && expanded) {
@@ -128,7 +128,7 @@ export function TeamMembersPanel<T extends Member>({ members, team, userId, load
                   <span>{tx("{date} 加入", { date: formatDate(member.createdAt) })}</span>
                 </div>
               </div>
-              {memberActions && <button type="button" aria-label={`${tx("操作")}：${name}`} aria-expanded={expanded} onClick={() => { setExpandedMemberId(expanded ? null : member.id); setConfirmAction(null); }} className="flex size-8 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-blue-500 dark:text-slate-400 dark:hover:bg-gray-800">
+              {memberActions && <button type="button" aria-label={`${tx("操作")}：${name}`} aria-expanded={expanded} onClick={() => { setExpandedMemberId(expanded ? null : member.id); setConfirmAction(null); }} className="r2-account-action flex size-8 shrink-0 items-center justify-center rounded-md text-slate-500 focus-visible:outline-2 focus-visible:outline-blue-500 dark:text-slate-400">
                 <MoreHorizontal aria-hidden className="size-4" />
               </button>}
               </div>
@@ -136,7 +136,7 @@ export function TeamMembersPanel<T extends Member>({ members, team, userId, load
                 {confirming ? <>
                   <span className="min-w-0 flex-1 px-1 text-xs text-slate-600 [overflow-wrap:anywhere] dark:text-slate-300">{confirmAction === "reset" ? tx("确认重置成员 {name} 的密码吗？重置后会生成新的临时密码。", { name }) : tx(active ? "确认禁用成员 {name} 的账号吗？" : "确认启用成员 {name} 的账号吗？", { name })}</span>
                   <button type="button" className={quickActionClass} onClick={() => setConfirmAction(null)}>{t("common.cancel")}</button>
-                  <button type="button" disabled={modifyDisabled} className={`${quickActionClass} ${confirmAction === "reset" ? "enabled:text-red-600 dark:enabled:text-red-400" : statusActionClass}`} onClick={() => {
+                  <button type="button" disabled={modifyDisabled} className={`${quickActionClass} ${confirmAction === "reset" ? "r2-account-action-danger enabled:text-red-600 dark:enabled:text-red-400" : statusActionClass}`} onClick={() => {
                     if (modifyDisabled) return;
                     runMemberAction(() => confirmAction === "reset" ? memberActions.onResetPassword(member) : memberActions.onToggleStatus(member));
                   }}>{tx(confirmAction === "reset" ? "重置密码" : active ? "禁用账号" : "启用账号")}</button>
@@ -231,14 +231,14 @@ function ClearHistory({ approved, busy, onClear, reviews = false }: {
   const confirmText = step === "all"
     ? (reviews ? "清除我的全部已处理记录？" : "清除全部申请记录？待审批的申请仍然有效。")
     : (reviews ? "从我的审批记录中清除已通过的申请？" : "确定删除已通过的申请记录吗？");
-  const optionClass = "block min-h-10 w-full rounded-md px-3 py-2 text-left text-[13px] hover:bg-slate-100 dark:hover:bg-gray-800";
+  const optionClass = "r2-account-action block min-h-10 w-full rounded-md px-3 py-2 text-left text-[13px]";
   return (
     <div className="relative shrink-0" ref={root} onKeyDown={event => {
       if (event.key === "Escape" && step) { event.stopPropagation(); close(); }
     }}>
       <button ref={trigger} type="button" aria-expanded={Boolean(step)} aria-label={tx("清除记录")}
         disabled={busy} onClick={() => setStep(step ? null : "options")}
-        className="flex size-9 items-center justify-center gap-1 rounded-lg text-xs text-slate-500 hover:bg-slate-100 hover:text-slate-800 disabled:opacity-50 sm:w-auto sm:px-2 dark:text-slate-400 dark:hover:bg-gray-800 dark:hover:text-slate-100">
+        className="r2-account-action flex size-9 items-center justify-center gap-1 rounded-lg text-xs text-slate-500 disabled:opacity-50 sm:w-auto sm:px-2 dark:text-slate-400">
         <Trash2 className="size-4 sm:size-3.5" />
         <span className="hidden sm:inline">{tx("清除记录")}</span>
         <ChevronDown className={`hidden size-3.5 transition-transform sm:block ${step ? "rotate-180" : ""}`} />
@@ -248,12 +248,12 @@ function ClearHistory({ approved, busy, onClear, reviews = false }: {
         className="absolute top-full right-0 z-10 mt-1 max-h-[min(14rem,30dvh)] w-60 max-w-[75vw] overflow-y-auto overscroll-contain rounded-xl border border-gray-200 bg-white p-1 text-slate-800 shadow-xl dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100">
         {step === "options" ? <>
           {approved && <button type="button" className={optionClass} onClick={() => setStep("approved")}>{tx("清除已通过记录")}</button>}
-          <button type="button" className={`${optionClass} text-red-600 dark:text-red-400`} onClick={() => setStep("all")}>{tx("清除全部记录")}</button>
+          <button type="button" className={`${optionClass} r2-account-action-danger text-red-600 dark:text-red-400`} onClick={() => setStep("all")}>{tx("清除全部记录")}</button>
         </> : <div className="p-2">
           <p id={promptId} className="text-[13px] leading-5">{tx(confirmText)}</p>
           <div className="mt-2 flex flex-wrap justify-end gap-1">
             <button type="button" className={linkClass} onClick={close}>{t("common.cancel")}</button>
-            <button type="button" className="min-h-9 rounded-lg bg-red-600 px-3 text-xs font-medium text-white hover:bg-red-700 disabled:opacity-50"
+            <button type="button" className="r2-account-action r2-account-action-danger-solid min-h-9 rounded-lg bg-red-600 px-3 text-xs font-medium text-white disabled:opacity-50"
               disabled={busy} onClick={() => { close(); void onClear(step); }}>{tx("确认清除")}</button>
           </div>
         </div>}
@@ -323,6 +323,7 @@ export function MyPermissionsPanel({
         <div className="mt-5 min-w-0 shrink-0">
           <div className={`${ACCESS_LABEL_CLASS} mb-2`}>{tx("申请的权限")}</div>
           <AnnouncementSelect<PermissionKey | "">
+            accountCenterStyle
             label={tx("申请的权限")}
             value={selected?.key ?? ""}
             placeholder={tx("请选择申请权限")}
@@ -405,7 +406,7 @@ export function MyPermissionsPanel({
 
 type ReviewFilter = "pending" | "processed";
 
-const reviewButtonClass = "inline-flex h-8 items-center justify-center rounded-lg px-3 text-xs font-medium transition-colors disabled:opacity-50 sm:h-7";
+const reviewButtonClass = "r2-account-action inline-flex h-8 items-center justify-center rounded-lg px-3 text-xs font-medium transition-colors disabled:opacity-50 sm:h-7";
 
 function ReviewDetails({ record, formatTime }: { record: RequestRecord; formatTime: PermissionProps["formatTime"] }) {
   const { tx } = useI18n();
@@ -485,25 +486,25 @@ export function PermissionReviewPanel({
                   <button type="button" aria-expanded={expanded}
                     aria-label={`${tx(expanded ? "收起详情" : "查看详情")} · ${name} · ${label}`}
                     onClick={() => setActive(expanded ? null : { id: record.id, mode: "details" })}
-                    className="inline-flex min-h-8 items-center gap-1 rounded-md px-1 text-xs text-blue-600 hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-blue-950">
+                    className="r2-account-action inline-flex min-h-8 items-center gap-1 rounded-md px-1 text-xs text-blue-600 dark:text-blue-300">
                     {tx(expanded ? "收起详情" : "查看详情")}
                     <ChevronDown aria-hidden className={`size-3.5 transition-transform ${expanded ? "rotate-180" : ""}`} />
                   </button>
                   {record.status === "pending" ? <>
                     {reviewingId === record.id && <FadeArc aria-hidden className="size-4 text-blue-500" />}
                     <button type="button" disabled={busy} onClick={() => void onReview(record.id, "rejected")}
-                      className={`${reviewButtonClass} border border-slate-200 hover:bg-slate-50 dark:border-gray-700 dark:hover:bg-gray-800`}>
+                      className={`${reviewButtonClass} border border-slate-200 dark:border-gray-700`}>
                       {tx("拒绝")}
                     </button>
                     <button type="button" disabled={busy} onClick={() => void onReview(record.id, "approved")}
-                      className={`${reviewButtonClass} bg-blue-600 text-white hover:bg-blue-700`}>
+                      className={`${reviewButtonClass} r2-account-action-primary bg-blue-600 text-white`}>
                       {tx("批准")}
                     </button>
                   </> : <>
                     <span className={`text-xs ${statusColors[record.status]}`}>{tx(statusLabels[record.status])}</span>
                     <button type="button" disabled={busy} title={tx("删除记录")} aria-label={`${tx("删除记录")} · ${name} · ${label}`}
                       aria-expanded={mode === "delete"} onClick={() => setActive(mode === "delete" ? null : { id: record.id, mode: "delete" })}
-                      className="inline-flex size-8 items-center justify-center rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-600 disabled:opacity-50 dark:text-slate-400 dark:hover:bg-red-950/60 dark:hover:text-red-300">
+                      className="r2-account-action r2-account-action-danger inline-flex size-8 items-center justify-center rounded-lg text-slate-500 disabled:opacity-50 dark:text-slate-400">
                       <Trash2 aria-hidden className="size-4" />
                     </button>
                   </>}
@@ -514,7 +515,7 @@ export function PermissionReviewPanel({
                 <div className="mt-2 flex flex-wrap items-center justify-end gap-2 rounded-lg bg-slate-50 p-2 text-xs dark:bg-gray-800/60">
                   <span className="mr-auto">{tx("从我的审批记录中删除这一条？")}</span>
                   <button type="button" className={linkClass} onClick={() => setActive(null)}>{t("common.cancel")}</button>
-                  <button type="button" disabled={busy} className={`${reviewButtonClass} bg-red-600 text-white hover:bg-red-700`}
+                  <button type="button" disabled={busy} className={`${reviewButtonClass} r2-account-action-danger-solid bg-red-600 text-white`}
                     onClick={() => { setActive(null); void onDelete(record.id); }}>{tx("确认删除")}</button>
                 </div>
               )}

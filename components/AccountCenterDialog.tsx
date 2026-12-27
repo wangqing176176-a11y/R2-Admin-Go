@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { ArrowUpRight, ChevronRight, HardDrive, KeyRound, LogOut, Pencil, Share2, ShieldCheck, Trash2, UserRound, Users, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, HardDrive, KeyRound, LogOut, Pencil, Share2, ShieldCheck, UserRound, Users, type LucideIcon } from "lucide-react";
 import Modal from "./Modal";
 import AccountActionLabel, { type AccountAction } from "./AccountActionLabel";
 import HoverMarqueeText from "./HoverMarqueeText";
@@ -14,6 +14,7 @@ type Props = {
   page: AccountPage | null;
   onPageChange: (page: AccountPage) => void;
   storage: ReactNode;
+  security: ReactNode;
   saving: boolean;
   loading: boolean;
   name: string;
@@ -23,8 +24,6 @@ type Props = {
   entries: (Entry | false)[];
   onClose: () => void;
   onRename?: () => void;
-  onPassword: () => void;
-  onDelete: () => void;
   onLogout: () => void;
 };
 
@@ -32,7 +31,7 @@ const tabIcons = { profile: UserRound, security: KeyRound, storage: HardDrive, t
 const panelLabels = { storage: "存储配置", team: "团队管理", shares: "分享管理", members: "团队成员", permissions: "我的权限", reviews: "权限审批" } as const;
 export type AccountPage = keyof typeof tabIcons;
 
-export default function AccountCenterDialog({ page: requestedPage, onPageChange, storage, saving, loading, name, email, role, status, entries, onClose, onRename, onPassword, onDelete, onLogout }: Props) {
+export default function AccountCenterDialog({ page: requestedPage, onPageChange, storage, security, saving, loading, name, email, role, status, entries, onClose, onRename, onLogout }: Props) {
   const { t, tx } = useI18n();
   const pages = { profile: tx("个人资料"), security: tx("账号安全"), storage: t("account.storage"), team: tx("团队管理"), shares: tx("分享管理"), members: tx("团队成员"), permissions: tx("我的权限"), reviews: tx("权限审批") };
   const links = entries.filter((entry): entry is Entry => Boolean(entry));
@@ -45,10 +44,10 @@ export default function AccountCenterDialog({ page: requestedPage, onPageChange,
     const active = page === key;
     return (
       <button key={key} type="button" aria-label={pages[key]} aria-current={active ? "page" : undefined} onClick={() => onPageChange(key)}
-        className={"relative flex min-h-11 min-w-0 w-full items-center justify-center rounded-lg whitespace-nowrap sm:min-h-10 sm:flex-row sm:justify-start sm:gap-2.5 sm:px-2.5 sm:py-2 sm:text-left sm:text-sm " +
+        className={"r2-account-action relative flex min-h-11 min-w-0 w-full items-center justify-center rounded-lg whitespace-nowrap sm:min-h-10 sm:flex-row sm:justify-start sm:gap-2.5 sm:px-2.5 sm:py-2 sm:text-left sm:text-sm " +
           (panels.length ? "flex-col gap-1 px-0.5 py-1 text-[11px] " : "gap-1.5 px-1 py-2 text-[13px] ") + (
-          active ? "bg-blue-100/80 font-medium text-blue-700 dark:bg-blue-950/70 dark:text-blue-300"
-            : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-gray-800"
+          active ? "r2-account-action-selected bg-blue-100/80 font-medium text-blue-700 dark:bg-blue-950/70 dark:text-blue-300"
+            : "text-slate-700 dark:text-slate-200"
         )}>
         <Icon aria-hidden className={panels.length ? "size-4 shrink-0" : "hidden size-4 shrink-0 min-[400px]:block"} />
         <span className="min-w-0 max-w-full truncate">
@@ -69,7 +68,7 @@ export default function AccountCenterDialog({ page: requestedPage, onPageChange,
         const { icon: Icon, label, action } = entry;
         return (
           <button key={label} type="button" aria-label={tx(label)} onClick={() => { onClose(); action(); }}
-            className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 sm:min-h-10 dark:text-slate-200 dark:hover:bg-gray-800">
+            className="r2-account-action flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-slate-700 sm:min-h-10 dark:text-slate-200">
             <Icon aria-hidden className="size-4 shrink-0" />
             <span className="min-w-0 flex-1 truncate"><AccountActionLabel source={label} /></span>
             <ArrowUpRight aria-hidden className="size-4 shrink-0 text-slate-400" />
@@ -79,7 +78,7 @@ export default function AccountCenterDialog({ page: requestedPage, onPageChange,
     </nav>
   );
   const logout = (
-    <button type="button" onClick={onLogout} className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-gray-800">
+    <button type="button" onClick={onLogout} className="r2-account-action flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 text-sm text-slate-700 dark:text-slate-200">
       <LogOut aria-hidden className="size-4 shrink-0" /><HoverMarqueeText>{tx("退出登录")}</HoverMarqueeText>
     </button>
   );
@@ -93,7 +92,7 @@ export default function AccountCenterDialog({ page: requestedPage, onPageChange,
     </div>
   );
   return (
-    <Modal open={page !== null} onClose={onClose} busy={saving} busyLabel={tx("正在保存")} showHeaderClose title={t("account.center")}
+    <Modal open={page !== null} onClose={onClose} busy={saving} busyLabel={tx("正在保存")} showHeaderClose accountCenterStyle title={t("account.center")}
       panelClassName="max-w-[94vw] sm:max-w-[760px]" contentClassName="p-0! overflow-hidden! [&>div:first-child]:h-full">
       <div className="flex h-[min(660px,calc(100dvh-5.5rem))] flex-col sm:h-[min(446px,calc(100dvh-6rem))] sm:flex-row">
         <aside className="flex shrink-0 flex-col overflow-y-auto overscroll-contain border-b border-slate-100 bg-slate-50/80 p-3 sm:w-[27%] sm:border-r sm:border-b-0 sm:py-5 dark:border-gray-800 dark:bg-gray-950/50">
@@ -107,8 +106,8 @@ export default function AccountCenterDialog({ page: requestedPage, onPageChange,
           <div className="hidden sm:block">{actions}</div>
           <div className="mt-auto hidden pt-5 sm:block"><div className="border-t border-slate-200 pt-2 dark:border-gray-800">{logout}</div></div>
         </aside>
-        <section key={page} className={`min-h-0 min-w-0 flex-1 overscroll-contain ${page === "team" || page === "members" || page === "shares" ? "overflow-hidden" : "overflow-y-auto"}`}>
-          {loadingAccount ? <LoadingState variant="compact" label={tx("正在加载账号信息…")} className="h-full" /> : currentPanel ? currentPanel.content : page === "storage" ? (
+        <section key={page} className={`min-h-0 min-w-0 flex-1 overscroll-contain ${page === "security" ? "flex flex-col overflow-hidden" : page === "team" || page === "members" || page === "shares" ? "overflow-hidden" : "overflow-y-auto"}`}>
+          {loadingAccount ? <LoadingState variant="compact" label={tx("正在加载账号信息…")} className="h-full" /> : currentPanel ? currentPanel.content : page === "security" ? security : page === "storage" ? (
             <div className="px-3 pb-2 sm:px-5">{storage}</div>
           ) : (
             <div className="p-5 sm:p-7">
@@ -127,9 +126,9 @@ export default function AccountCenterDialog({ page: requestedPage, onPageChange,
                   <div className="mt-1 truncate text-[13px] text-slate-500 dark:text-slate-400" title={email}>{email}</div>
                 </div>
               </div>
-              {page === "profile" ? <dl className="sm:mt-2">
+              <dl className="sm:mt-2">
                 {detail(tx("用户名"), name, onRename && <button type="button" aria-label={tx("修改用户名")} onClick={onRename}
-                  className="inline-flex h-8 min-h-0 shrink-0 items-center justify-center gap-1.5 p-0 text-sm leading-5 whitespace-nowrap text-blue-600 hover:underline dark:text-blue-400">
+                  className="r2-account-action inline-flex h-8 min-h-0 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 text-sm leading-5 whitespace-nowrap text-blue-600 dark:text-blue-400">
                   <Pencil aria-hidden className="size-3.5" />{tx("修改")}
                 </button>)}
                 {detail(tx("登录邮箱"), email)}
@@ -138,19 +137,10 @@ export default function AccountCenterDialog({ page: requestedPage, onPageChange,
                   <span className={`size-2 shrink-0 rounded-full ${status === "active" ? "bg-green-500" : "bg-slate-400"}`} />
                   {status === "active" ? tx("正常") : tx("已停用")}
                 </span> : "—")}
-              </dl> : (
-                <div className="divide-y divide-slate-100 dark:divide-gray-800">
-                  <button type="button" onClick={onPassword} className="flex min-h-14 w-full items-center gap-3 text-sm hover:text-blue-600 dark:hover:text-blue-300">
-                    <KeyRound className="size-4" />{tx("修改密码")}<ChevronRight className="ml-auto size-4 text-slate-400" />
-                  </button>
-                  <button type="button" onClick={onDelete} className="flex min-h-14 w-full items-center gap-3 text-sm text-red-600 dark:text-red-400">
-                    <Trash2 className="size-4" />{tx("注销账号")}<ChevronRight className="ml-auto size-4 text-slate-400" />
-                  </button>
-                </div>
-              )}
+              </dl>
             </div>
           )}
-          {!currentPanel && !loadingAccount && <div className="px-3 pb-3 sm:hidden">
+          {!currentPanel && !loadingAccount && <div className={`px-3 pb-3 sm:hidden ${page === "security" ? "shrink-0" : ""}`}>
             {links.length > panels.length && actions}
             <div className="mt-3 border-t border-slate-100 pt-2 dark:border-gray-800">{logout}</div>
           </div>}

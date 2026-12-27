@@ -2,6 +2,7 @@
 @import "misans/lib/Normal/MiSans-Medium.min.css";
 @import "misans/lib/Normal/MiSans-Bold.min.css";
 @import "tailwindcss";
+@import "../public/assets/verification-code.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -155,7 +156,7 @@
     box-shadow: none;
   }
 
-  :root.dark [role="dialog"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  :root.dark [role="dialog"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not(.r2-code-native),
   :root.dark [role="dialog"] textarea,
   :root.dark [role="dialog"] select {
     background-color: var(--r2-canvas) !important;
@@ -164,14 +165,14 @@
     box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04);
   }
 
-  :root.dark [role="dialog"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):hover,
+  :root.dark [role="dialog"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not(.r2-code-native):hover,
   :root.dark [role="dialog"] textarea:hover,
   :root.dark [role="dialog"] select:hover {
     border-color: #48515d !important;
     background-color: var(--r2-surface-2) !important;
   }
 
-  :root.dark [role="dialog"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):focus,
+  :root.dark [role="dialog"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not(.r2-code-native):focus,
   :root.dark [role="dialog"] textarea:focus,
   :root.dark [role="dialog"] select:focus {
     border-color: var(--r2-accent-strong) !important;
@@ -1467,13 +1468,13 @@
   padding-bottom: 0.375rem;
 }
 
-.r2-modal-footer button:not([class*="bg-blue-600"]):not([class*="bg-red-600"]):not([class*="bg-emerald-600"]):not([class*="bg-amber-600"]) {
+.r2-modal-footer button:not(.r2-account-action):not([class*="bg-blue-600"]):not([class*="bg-red-600"]):not([class*="bg-emerald-600"]):not([class*="bg-amber-600"]) {
   border-color: rgb(209 213 219 / 0.95);
   background-color: #fff;
   box-shadow: 0 1px 2px rgb(15 23 42 / 0.06);
 }
 
-.r2-modal-footer button:not([class*="bg-blue-600"]):not([class*="bg-red-600"]):not([class*="bg-emerald-600"]):not([class*="bg-amber-600"]):hover {
+.r2-modal-footer button:not(.r2-account-action):not([class*="bg-blue-600"]):not([class*="bg-red-600"]):not([class*="bg-emerald-600"]):not([class*="bg-amber-600"]):hover {
   border-color: rgb(191 219 254);
   background-color: rgb(248 250 252);
 }
@@ -1484,7 +1485,7 @@
   align-items: center;
 }
 
-:root.dark .r2-modal-footer button:not([class*="bg-blue-600"]):not([class*="bg-red-600"]):not([class*="bg-emerald-600"]):not([class*="bg-amber-600"]) {
+:root.dark .r2-modal-footer button:not(.r2-account-action):not([class*="bg-blue-600"]):not([class*="bg-red-600"]):not([class*="bg-emerald-600"]):not([class*="bg-amber-600"]) {
   border-color: rgb(71 85 105 / 0.9);
   background-color: rgb(30 41 59 / 0.94);
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
@@ -1749,4 +1750,54 @@
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* Account center: all interactive rows, menus and buttons share a background-only
+   hover treatment. Semantic color and selection do not change on pointer hover. */
+.r2-account-action {
+  --r2-account-hover-bg: #f1f5f9;
+  transition: background-color 150ms ease;
+}
+.r2-account-action.r2-account-action-danger { --r2-account-hover-bg: #fef2f2; }
+.r2-account-action.r2-account-action-primary { --r2-account-hover-bg: #1d4ed8; }
+.r2-account-action.r2-account-action-danger-solid { --r2-account-hover-bg: #b91c1c; }
+.r2-account-action.r2-account-action-selected { --r2-account-hover-bg: #dbeafe; }
+:root.dark .r2-account-action { --r2-account-hover-bg: #1f2937; }
+:root.dark .r2-account-action.r2-account-action-danger { --r2-account-hover-bg: rgb(127 29 29 / 0.35); }
+:root.dark .r2-account-action.r2-account-action-primary { --r2-account-hover-bg: #1d4ed8; }
+:root.dark .r2-account-action.r2-account-action-danger-solid { --r2-account-hover-bg: #b91c1c; }
+:root.dark .r2-account-action.r2-account-action-selected { --r2-account-hover-bg: rgb(30 58 138 / 0.65); }
+@media (hover: hover) and (pointer: fine) {
+  .r2-account-action:not(:disabled):hover {
+    background-color: var(--r2-account-hover-bg);
+    text-decoration: none;
+  }
+}
+.r2-account-action:focus-visible {
+  outline: 2px solid #3b82f6;
+  outline-offset: -2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .r2-account-action { transition: none; }
+}
+
+
+/* Account security subpages: short directional navigation within the existing panel.
+   The permanent sidebar, dialog chrome and current scroll area do not animate. */
+@keyframes r2-security-view-forward {
+  from { opacity: 0.55; transform: translateX(8px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes r2-security-view-back {
+  from { opacity: 0.55; transform: translateX(-8px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.r2-security-view-forward {
+  animation: r2-security-view-forward 180ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.r2-security-view-back {
+  animation: r2-security-view-back 180ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .r2-security-view-forward, .r2-security-view-back { animation: none; }
 }

@@ -137,7 +137,7 @@ const createUnauthorizedError = (message: string) => {
   return err;
 };
 
-export const requireSupabaseUser = async (req: Request) => {
+const verifySupabaseUser = async (req: Request) => {
   const token = getBearerToken(req);
   if (!token) {
     throw createUnauthorizedError("登录状态已失效，请重新登录。");
@@ -197,6 +197,33 @@ export const requireSupabaseUser = async (req: Request) => {
 
   store.inflight.set(token, verifyPromise);
   return await verifyPromise;
+};
+
+// Read claims only after the token has been validated by Supabase Auth.
+export const readSessionClaims = (token: string): { sessionId: string; aal: string } => {
+  try {
+    const claims = JSON.parse(decodeBase64UrlUtf8(token.split(".")[1])) as { session_id?: string; aal?: string };
+    const id = claims.session_id ?? "";
+    return { sessionId: /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id) ? id : "", aal: claims.aal ?? "aal1" };
+  } catch {
+    return { sessionId: "", aal: "aal1" };
+  }
+};
+
+export const requireSupabaseUser = async (req: Request) => {
+  const auth = await verifySupabaseUser(req);
+  const { sessionId, aal } = readSessionClaims(auth.token);
+  if (!sessionId) throw createUnauthorizedError("登录状态已失效，请重新登录。");
+  // Never cache this check: revoked sessions and newly enrolled MFA must be
+  // enforced even when the existing identity/permission caches are warm.
+  const response = await supabaseAdminRestFetch("rpc/app_check_auth_session", {
+    method: "POST", body: { p_user: auth.user.id, p_session: sessionId, p_aal: aal },
+  });
+  if (!response.ok) throw Object.assign(new Error("账号安全服务暂不可用，请稍后重试。"), { status: 503 });
+  const result: unknown = await response.json();
+  if (result === "mfa_required") throw Object.assign(new Error("请完成双重身份验证后继续。"), { status: 403, code: "mfa_required" });
+  if (result !== "ok") throw createUnauthorizedError("登录状态已失效，请重新登录。");
+  return auth;
 };
 
 export const supabaseRestFetch = async (pathWithQuery: string, opts: {

@@ -406,3 +406,12 @@ npm run lint       # ESLint
 - 小团队资源协作与权限审批
 - 对外文件分享和临时交付
 - 需要回收站、审计日志和目录访问控制的 R2 管理场景
+
+### 账号安全（登录设备、TOTP 2FA）
+
+上线顺序（重要）：先在 Supabase SQL Editor 执行 `supabase/app_account_security.sql`，再发布 Web 代码。此迁移为真实会话和 MFA 增加服务端及数据库 RLS 检查；未执行时新版本会拒绝受保护接口（不会降级到不安全的认证）。先在测试项目验证，特别是已有会话、协作权限和 Realtime。
+
+- Supabase Dashboard → Authentication → Multi-Factor Authentication：确认 TOTP 的 Enrollment 与 Verification 已启用。
+- 登录设备来自 `auth.sessions`（并非物理设备指纹）；支持当前会话标识、浏览器/系统、IP、登录时间、最近会话更新时间、退出单个或其他全部会话。退出时删除对应会话及刷新令牌。已签发的公开链接、对象存储预签名 URL 不会因此提前失效；已建立的 Realtime 连接由其自身的重新鉴权机制约束。
+- 双重验证使用 Supabase 原生 TOTP，支持 Microsoft Authenticator 等应用。首次绑定验证后，原生 Auth 可能会使其他会话失效；后续登录必须通过动态验证码。不要遗失验证器，建议添加备用身份验证器。目前没有专门的恢复码或管理员自助解除 2FA 功能；遗失所有验证器需要由管理员核实身份后处理。
+- 账号安全邮件通知已移除，不再依赖邮件配置。若曾执行旧版邮件通知 SQL，可在部署新版后执行 `supabase/remove_account_security_email.sql`，关闭旧通知及移除其触发器；没有执行过旧脚本则无需执行。该清理不会影响注册、找回密码等 Supabase 原生邮件。

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import LoadingState from "@/components/LoadingState";
+import VerificationCodeInput, { EMAIL_CODE_MAX_LENGTH } from "@/components/VerificationCodeInput";
 import Modal, { MODAL_CANCEL_BUTTON_CLASS } from "@/components/Modal";
 import { useI18n, type AppLocale } from "@/components/I18nProvider";
 
@@ -36,6 +37,7 @@ const AUTH_DIALOG_COPY: Record<AppLocale, AuthDialogCopy> = {
 
 type AuthLandingPageIframeProps = {
   loading: boolean;
+  showLoadingOverlay?: boolean;
   loginNotice: string;
   registerNotice: string;
   registerCodeCooldown: number;
@@ -95,6 +97,7 @@ const injectUiFontIntoIframe = (doc: Document) => {
 
 export default function AuthLandingPageIframe({
   loading,
+  showLoadingOverlay = true,
   loginNotice,
   registerNotice,
   registerCodeCooldown,
@@ -126,7 +129,7 @@ export default function AuthLandingPageIframe({
   const [iframeLoaded, setIframeLoaded] = useState(false);
   const bridgeCleanupRef = useRef<(() => void) | null>(null);
 
-  const iframeSrc = useMemo(() => "/landing-page/index.html?v=20261216e", []);
+  const iframeSrc = useMemo(() => "/landing-page/index.html?v=20261227-otp", []);
 
   useEffect(() => {
     const iframe = iframeRef.current;
@@ -277,7 +280,7 @@ export default function AuthLandingPageIframe({
         allow="clipboard-read; clipboard-write"
       />
 
-      {loading ? (
+      {loading && showLoadingOverlay ? (
         <LoadingState
           label={copy.databaseLoading}
           className="fixed inset-0 z-40 bg-white/90 dark:bg-slate-950/90"
@@ -320,26 +323,18 @@ export default function AuthLandingPageIframe({
             />
           </div>
           <div>
-            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-200">{copy.verificationCode}</label>
-            <div className="flex items-center gap-2">
-              <input
-                type="text"
-                inputMode="numeric"
-                value={forgotCode}
-                onChange={(e) => setForgotCode(e.target.value.replace(/\s+/g, ""))}
-                className="flex-1 rounded-xl border border-gray-200 px-4 py-2.5 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-100"
-              />
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <label htmlFor="iframe-recovery-code" className="text-sm font-medium text-gray-700 dark:text-gray-200">{copy.verificationCode}</label>
               <button
                 type="button"
-                onClick={() => {
-                  void submitSendRecoveryCode({ email: forgotEmail.trim() });
-                }}
+                onClick={() => { void submitSendRecoveryCode({ email: forgotEmail.trim() }); }}
                 disabled={loading || forgotCodeCooldown > 0}
-                className="shrink-0 rounded-lg border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-sm font-medium text-blue-700 disabled:opacity-50 dark:border-blue-400/30 dark:bg-blue-500/15 dark:text-blue-200"
+                className="shrink-0 rounded-lg px-2 py-1 text-xs font-medium text-blue-600 hover:bg-blue-50 disabled:opacity-50 dark:text-blue-300 dark:hover:bg-blue-950"
               >
                 {forgotCodeCooldown > 0 ? `${forgotCodeCooldown}s` : copy.sendCode}
               </button>
             </div>
+            <VerificationCodeInput id="iframe-recovery-code" value={forgotCode} onChange={setForgotCode} maxLength={EMAIL_CODE_MAX_LENGTH} disabled={loading} />
           </div>
           {forgotNotice ? <div className="text-sm text-red-600 dark:text-red-300">{forgotNotice}</div> : null}
         </div>

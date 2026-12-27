@@ -7,14 +7,14 @@ import HoverMarqueeText from "../HoverMarqueeText";
 type Option<T> = { value: T; label: string; color?: string };
 type Props<T extends string | number> = {
   options: readonly Option<T>[]; label: string;
-  disabled?: boolean; className?: string; onInteract?: () => void; restoreFocus?: boolean; leadingIcon?: ReactNode;
+  disabled?: boolean; className?: string; onInteract?: () => void; restoreFocus?: boolean; leadingIcon?: ReactNode; accountCenterStyle?: boolean;
 } & (
   | { multiple?: false; value: T; placeholder?: string; onChange: (value: T) => void }
   | { multiple: true; value: readonly T[]; summary: string; onToggle: (value: T) => void }
 );
 
 export default function AnnouncementSelect<T extends string | number>(props: Props<T>) {
-  const { options, label, disabled, className = "", onInteract, restoreFocus = true, leadingIcon } = props;
+  const { options, label, disabled, className = "", onInteract, restoreFocus = true, leadingIcon, accountCenterStyle = false } = props;
   const id = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -100,7 +100,7 @@ export default function AnnouncementSelect<T extends string | number>(props: Pro
   };
   return <>
     <button ref={triggerRef} type="button" role="combobox" aria-label={label} title={label} aria-haspopup="listbox" aria-expanded={visible} aria-controls={visible ? id : undefined} aria-activedescendant={visible ? `${id}-${active}` : undefined} disabled={disabled} onPointerDown={onInteract} onKeyDown={keyDown} onClick={() => visible ? close() : show()}
-      className={`inline-flex h-10 min-w-0 w-full items-center justify-between gap-2 rounded-lg border border-gray-200 bg-white px-3 text-left text-sm text-gray-800 outline-none transition-colors hover:border-blue-300 focus-visible:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500/10 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-100 dark:hover:border-blue-700 ${className}`}>
+      className={`inline-flex h-10 min-w-0 w-full items-center justify-between gap-2 rounded-lg border border-gray-200 bg-white px-3 text-left text-sm text-gray-800 outline-none transition-colors focus-visible:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500/10 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-100 ${accountCenterStyle ? "r2-account-action" : "hover:border-blue-300 dark:hover:border-blue-700"} ${className}`}>
       {leadingIcon ? <span aria-hidden="true" className="flex h-4 w-4 shrink-0 items-center text-slate-500 dark:text-slate-400">{leadingIcon}</span> : null}
       {selected?.color ? <span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-full border border-black/10 dark:border-white/10" style={{ background: selected.color === "inherit" ? "#64748b" : selected.color }} /> : null}
       <HoverMarqueeText className={`min-w-0 flex-1 ${!props.multiple && !selected ? "text-slate-500 dark:text-slate-400" : ""}`}>{displayValue}</HoverMarqueeText>
@@ -111,7 +111,7 @@ export default function AnnouncementSelect<T extends string | number>(props: Pro
         const checked = isSelected(option);
         return <button id={`${id}-${index}`} data-option-index={index} key={option.value} type="button" role="option" aria-selected={checked}
           tabIndex={-1} onPointerDown={(event) => event.preventDefault()} onMouseEnter={() => setActive(index)} onClick={() => choose(index)}
-          className={`flex min-h-10 w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs transition-colors ${props.multiple ? "" : "sm:min-h-8"} ${index === active ? "bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-200" : "text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"}`}>
+          className={`flex min-h-10 w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs transition-colors ${props.multiple ? "" : "sm:min-h-8"} ${accountCenterStyle ? `r2-account-action text-gray-700 dark:text-gray-200 ${index === active ? "bg-slate-100 dark:bg-gray-800" : ""}` : index === active ? "bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-200" : "text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"}`}>
           {props.multiple && (
             <span aria-hidden="true" className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded border ${checked ? "border-blue-600 bg-blue-600 text-white" : "border-slate-300 dark:border-slate-500"}`}>
               {checked && <Check className="h-3 w-3" strokeWidth={3} />}

@@ -1,8 +1,9 @@
 "use client";
 
 import React, { Dispatch, SetStateAction, useEffect, useState } from "react";
-import { BadgeInfo, BookOpen, Eye, EyeOff, Hash, LockKeyhole, Mail, Menu, ShieldCheck, X } from "lucide-react";
+import { BadgeInfo, BookOpen, Eye, EyeOff, LockKeyhole, Mail, Menu, ShieldCheck, X } from "lucide-react";
 import BrandLogo from "@/components/BrandLogo";
+import VerificationCodeInput, { EMAIL_CODE_MAX_LENGTH } from "@/components/VerificationCodeInput";
 import Modal, { MODAL_CANCEL_BUTTON_CLASS } from "@/components/Modal";
 import { LEGAL_DOCS, LEGAL_TAB_LABELS, LEGAL_TAB_ORDER, type LegalTabKey } from "@/lib/legal-docs";
 import landingBg from "../landing page/login-screen.png";
@@ -373,32 +374,15 @@ export default function AuthLandingPage({
                   </span>
                 </label>
 
-                <label className="grid gap-2">
-                  <span className="text-sm font-normal text-[#17191d]">邮箱验证码</span>
-                  <span className="flex h-12 items-center rounded-[10px] border border-white/66 bg-[rgba(248,251,255,0.82)] px-3 transition-colors focus-within:border-blue-600 focus-within:shadow-[0_0_0_4px_rgba(37,99,235,0.1)]">
-                    <span aria-hidden="true" className="inline-flex h-6 w-6 items-center justify-center text-[#111417]">
-                      <Hash className="h-5 w-5" />
-                    </span>
-                    <input
-                      type="text"
-                      value={registerCode}
-                      onChange={(e) => setRegisterCode(e.target.value.replace(/\s+/g, ""))}
-                      placeholder="请输入验证码"
-                      inputMode="numeric"
-                      className="h-full w-full min-w-0 border-0 bg-transparent pl-3 text-[15px] outline-none placeholder:text-[#8a8f98]"
-                    />
-                    <button
-                      type="button"
-                      className="ml-2 inline-flex h-8 min-w-[96px] items-center justify-center rounded-full border border-blue-200 bg-blue-50 px-3 text-[13px] font-normal text-blue-600 transition-colors hover:border-blue-300 hover:bg-blue-600 hover:text-white disabled:cursor-not-allowed disabled:border-gray-200 disabled:bg-[rgba(138,146,163,0.12)] disabled:text-[#7b8190]"
-                      onClick={() => {
-                        void onSendRegisterCode();
-                      }}
-                      disabled={loading || registerCodeCooldown > 0}
-                    >
+                <div className="grid gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label htmlFor="landing-register-code" className="text-sm font-normal text-[#17191d]">邮箱验证码</label>
+                    <button type="button" className="rounded-lg px-2 py-1 text-xs font-medium text-blue-600 hover:bg-blue-50 disabled:opacity-50" onClick={() => void onSendRegisterCode()} disabled={loading || registerCodeCooldown > 0}>
                       {registerCodeCooldown > 0 ? `${registerCodeCooldown}s 后重发` : "发送验证码"}
                     </button>
-                  </span>
-                </label>
+                  </div>
+                  <VerificationCodeInput id="landing-register-code" value={registerCode} onChange={setRegisterCode} maxLength={EMAIL_CODE_MAX_LENGTH} disabled={loading} />
+                </div>
 
                 <label className="inline-flex items-start gap-2 text-sm leading-5 text-[#17191d]">
                   <input
@@ -554,29 +538,13 @@ export default function AuthLandingPage({
             />
           </div>
           <div>
-            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-200">邮箱验证码</label>
-            <div className="flex items-center gap-2">
-              <input
-                type="text"
-                inputMode="numeric"
-                value={forgotCode}
-                onChange={(e) => {
-                  setForgotCode(e.target.value.replace(/\s+/g, ""));
-                }}
-                className="flex-1 rounded-xl border border-gray-200 px-4 py-2.5 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-100"
-                placeholder="请输入重置验证码"
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  void onSendRecoveryCode();
-                }}
-                disabled={loading || forgotCodeCooldown > 0}
-                className="shrink-0 rounded-lg border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-sm font-medium text-blue-700 transition-colors hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-blue-900 dark:bg-blue-950/30 dark:text-blue-200 dark:hover:bg-blue-950/40"
-              >
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <label htmlFor="landing-recovery-code" className="text-sm font-medium text-gray-700 dark:text-gray-200">邮箱验证码</label>
+              <button type="button" onClick={() => void onSendRecoveryCode()} disabled={loading || forgotCodeCooldown > 0} className="shrink-0 rounded-lg px-2 py-1 text-xs font-medium text-blue-600 hover:bg-blue-50 disabled:opacity-50 dark:text-blue-300 dark:hover:bg-blue-950">
                 {forgotCodeCooldown > 0 ? `${forgotCodeCooldown}s` : "发送验证码"}
               </button>
             </div>
+            <VerificationCodeInput id="landing-recovery-code" value={forgotCode} onChange={setForgotCode} maxLength={EMAIL_CODE_MAX_LENGTH} disabled={loading} />
           </div>
           {forgotNotice ? <div className="text-sm text-red-600 dark:text-red-300">{forgotNotice}</div> : null}
         </div>

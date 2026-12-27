@@ -6,7 +6,8 @@ import ToastStack, { type ToastEntry } from "@/components/ToastStack";
 import workspaceStyles from "./workspace-surfaces.module.css";
 import JSZip from "jszip";
 import AuthLandingPageIframe from "@/components/AuthLandingPageIframe";
-import Modal, { MODAL_CANCEL_BUTTON_CLASS } from "@/components/Modal";
+import VerificationCodeInput, { EMAIL_CODE_MAX_LENGTH } from "@/components/VerificationCodeInput";
+import Modal, { ACCOUNT_CENTER_CANCEL_BUTTON_CLASS, MODAL_CANCEL_BUTTON_CLASS } from "@/components/Modal";
 import LoadingState from "@/components/LoadingState";
 import DashRing from "@/components/loading-ui/DashRing";
 import FadeArc from "@/components/loading-ui/FadeArc";
@@ -19,6 +20,9 @@ import MessageHistoryViewport, { type MessageReadingPosition } from "@/component
 import MessageEmojiPicker from "@/components/MessageEmojiPicker";
 import MessageEmojiText from "@/components/MessageEmojiText";
 import HoverMarqueeText from "@/components/HoverMarqueeText";
+import AccountSecurityPanel from "@/components/AccountSecurityPanel";
+import MfaLoginDialog from "@/components/MfaLoginDialog";
+import { listAuthFactors, verifyTotp, signOutAuthSession, type AuthFactor, type MfaSession } from "@/lib/account-mfa";
 import AccountCenterDialog, { type AccountPage } from "@/components/AccountCenterDialog";
 import { MyPermissionsPanel, PermissionReviewPanel, TeamMembersPanel } from "@/components/AccountMemberPanels";
 import { ShareManagementPanel, type OverviewLoadState } from "@/components/AccountManagementPanels";
@@ -2154,6 +2158,9 @@ export default function R2Admin() {
   } = useMemo(() => createTimeFormatters(locale, timeZone), [locale, timeZone]);
   const loadingTestMode = useLoadingTestMode();
   const [auth, setAuth] = useState<AppSession | null>(null);
+  const [pendingMfaLogin, setPendingMfaLogin] = useState<{ session: AppSession; factors: AuthFactor[]; persistent: boolean } | null>(null);
+  const [mfaLoginError, setMfaLoginError] = useState("");
+  const [pendingMfaRecovery, setPendingMfaRecovery] = useState<{ session: RecoverySession; factors: AuthFactor[]; password: string } | null>(null);
   const authRef = useRef<AppSession | null>(null);
   const restoringSessionRef = useRef(false);
   const [buckets, setBuckets] = useState<Bucket[]>([]);
@@ -2991,7 +2998,9 @@ export default function R2Admin() {
       email: String(((data as { user?: { email?: string } }).user?.email ?? current.email) || ""),
     };
     const isPersistent = !!localStorage.getItem(SESSION_STORE_KEY);
+    if (authRef.current?.accessToken !== current.accessToken) return authRef.current;
     persistSession(next, isPersistent);
+    authRef.current = next;
     setAuth(next);
     return next;
   };
@@ -3575,10 +3584,21 @@ export default function R2Admin() {
         setFolderUnlockOpen(true);
       }
     }
+    if (res.status === 403 && current?.accessToken) {
+      const failure = await res.clone().json().catch(() => null);
+      if (String(failure?.error ?? "").includes("双重身份验证")) {
+        if (authRef.current?.accessToken === current.accessToken) handleReloginRequired();
+        return res;
+      }
+    }
+    if (res.status === 401 && !tryRefresh && current?.accessToken === authRef.current?.accessToken) {
+      handleReloginRequired();
+      return res;
+    }
     if (res.status !== 401 || !tryRefresh || !current?.refreshToken) return res;
 
     const next = await refreshAccessToken(current);
-    if (!next?.accessToken) return res;
+    if (!next?.accessToken) { if (authRef.current?.accessToken === current.accessToken) handleReloginRequired(); return res; }
     return await fetchWithAuth(url, options, false);
   };
 
@@ -3944,6 +3964,109 @@ export default function R2Admin() {
     }
   };
 
+  const finishPasswordRecovery = async (session: RecoverySession, password: string) => {
+    await resetPasswordWithRecoveryToken(session.accessToken, password);
+    void signOutAuthSession(session.accessToken).catch(() => {});
+    setResetPasswordOpen(false);
+    setResetPasswordValue("");
+    setResetPasswordConfirmValue("");
+    setRecoverySession(null);
+    setForgotCode("");
+    setForgotEmail("");
+    setToast("密码重置成功，请使用新密码登录");
+  };
+
+  const startPasswordRecovery = async (session: RecoverySession, password: string) => {
+    const factors = (await listAuthFactors(session.accessToken)).filter(f => f.status === "verified");
+    if (factors.length) {
+      const totp = factors.filter(f => f.factor_type === "totp");
+      if (!totp.length) throw new Error("此账号的验证方式暂不受支持，请联系管理员。");
+      setMfaLoginError("");
+      setPendingMfaRecovery({ session, factors: totp, password });
+      return;
+    }
+    await finishPasswordRecovery(session, password);
+  };
+
+  const completeMfaRecovery = async (factor: string, code: string) => {
+    if (!pendingMfaRecovery || loading || !pendingMfaRecovery.factors.some(f => f.id === factor)) return;
+    setLoading(true);
+    setMfaLoginError("");
+    try {
+      const verified = await verifyTotp(pendingMfaRecovery.session.accessToken, factor, code);
+      const session = { accessToken: verified.access_token, refreshToken: verified.refresh_token };
+      setRecoverySession(session);
+      setPendingMfaRecovery({ ...pendingMfaRecovery, session });
+      await finishPasswordRecovery(session, pendingMfaRecovery.password);
+      setPendingMfaRecovery(null);
+    } catch (error) {
+      setMfaLoginError(toChineseErrorMessage(error, "验证码无效或已过期，请重试。"));
+    } finally { setLoading(false); }
+  };
+
+  const completeLogin = async (session: AppSession, persistent: boolean) => {
+    const profile = await validateLoginSession(session);
+    setMeInfo(profile);
+    setProfileNameDraft(profile.profile.displayName || "");
+    authRef.current = session;
+    setAuth(session);
+    persistSession(session, persistent);
+    setAuthRequired(false);
+    setConnectionStatus("checking");
+    setConnectionDetail(null);
+    setLoginNotice("");
+    setFormPassword("");
+    setToast("登录成功");
+  };
+
+  const startPasswordLogin = async (email: string, password: string, persistent: boolean) => {
+    const session = await signInWithSupabase(email, password);
+    try {
+      const factors = (await listAuthFactors(session.accessToken)).filter(f => f.status === "verified");
+      if (factors.length) {
+        const totp = factors.filter(f => f.factor_type === "totp");
+        if (!totp.length) throw new Error("此账号的验证方式暂不受支持，请联系管理员。");
+        setMfaLoginError("");
+        setPendingMfaLogin({ session, factors: totp, persistent });
+        return;
+      }
+      await completeLogin(session, persistent);
+    } catch (error) {
+      void signOutAuthSession(session.accessToken).catch(() => {});
+      throw error;
+    }
+  };
+
+  const cancelMfaLogin = () => {
+    if (pendingMfaLogin) void signOutAuthSession(pendingMfaLogin.session.accessToken).catch(() => {});
+    setPendingMfaLogin(null);
+    setMfaLoginError("");
+  };
+
+  const completeMfaLogin = async (factor: string, code: string) => {
+    if (!pendingMfaLogin || loading || !pendingMfaLogin.factors.some(f => f.id === factor)) return;
+    setLoading(true);
+    setMfaLoginError("");
+    try {
+      const verified = await verifyTotp(pendingMfaLogin.session.accessToken, factor, code);
+      const session = { ...pendingMfaLogin.session, accessToken: verified.access_token, refreshToken: verified.refresh_token };
+      setPendingMfaLogin({ ...pendingMfaLogin, session });
+      await completeLogin(session, pendingMfaLogin.persistent);
+      setPendingMfaLogin(null);
+    } catch (error) {
+      setMfaLoginError(toChineseErrorMessage(error, "验证码无效或已过期，请重试。"));
+    } finally { setLoading(false); }
+  };
+
+  const acceptElevatedSession = (session: MfaSession) => {
+    const current = authRef.current;
+    if (!current) return;
+    const next = { ...current, accessToken: session.access_token, refreshToken: session.refresh_token };
+    persistSession(next, Boolean(localStorage.getItem(SESSION_STORE_KEY)));
+    authRef.current = next;
+    setAuth(next);
+  };
+
   // --- 登录逻辑 ---
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -3957,17 +4080,7 @@ export default function R2Admin() {
 
     try {
       setLoading(true);
-      const session = await signInWithSupabase(email, password);
-      const profile = await validateLoginSession(session);
-      setMeInfo(profile);
-      setProfileNameDraft(profile.profile.displayName || "");
-      setAuth(session);
-      persistSession(session, rememberMe);
-      setAuthRequired(false);
-      setConnectionStatus("checking");
-      setConnectionDetail(null);
-      setLoginNotice("");
-      setToast("登录成功");
+      await startPasswordLogin(email, password, rememberMe);
     } catch (error) {
       const message = toChineseErrorMessage(error, "登录失败，请重试。");
       persistSession(null, false);
@@ -4128,14 +4241,7 @@ export default function R2Admin() {
     }
     try {
       setLoading(true);
-      await resetPasswordWithRecoveryToken(recoverySession.accessToken, password);
-      setResetPasswordOpen(false);
-      setResetPasswordValue("");
-      setResetPasswordConfirmValue("");
-      setRecoverySession(null);
-      setForgotCode("");
-      setForgotEmail("");
-      setToast("密码重置成功，请使用新密码登录");
+      await startPasswordRecovery(recoverySession, password);
     } catch (error) {
       const message = toChineseErrorMessage(error, "重置密码失败，请重试。");
       setToast(message || "重置密码失败");
@@ -4155,17 +4261,7 @@ export default function R2Admin() {
 
     try {
       setLoading(true);
-      const session = await signInWithSupabase(email, password);
-      const profile = await validateLoginSession(session);
-      setMeInfo(profile);
-      setProfileNameDraft(profile.profile.displayName || "");
-      setAuth(session);
-      persistSession(session, payload.rememberMe);
-      setAuthRequired(false);
-      setConnectionStatus("checking");
-      setConnectionDetail(null);
-      setLoginNotice("");
-      setToast("登录成功");
+      await startPasswordLogin(email, password, payload.rememberMe);
       return { ok: true };
     } catch (error) {
       const message = toChineseErrorMessage(error, "登录失败，请重试。");
@@ -4352,14 +4448,7 @@ export default function R2Admin() {
 
     try {
       setLoading(true);
-      await resetPasswordWithRecoveryToken(recoverySession.accessToken, password);
-      setResetPasswordOpen(false);
-      setResetPasswordValue("");
-      setResetPasswordConfirmValue("");
-      setRecoverySession(null);
-      setForgotCode("");
-      setForgotEmail("");
-      setToast("密码重置成功，请使用新密码登录");
+      await startPasswordRecovery(recoverySession, password);
       return { ok: true };
     } catch (error) {
       const message = toChineseErrorMessage(error, "重置密码失败，请重试。");
@@ -4661,6 +4750,9 @@ export default function R2Admin() {
   };
 
   const handleLogout = () => {
+    const current = authRef.current;
+    if (current) void signOutAuthSession(current.accessToken).catch(() => {});
+    authRef.current = null;
     void fetch("/api/folder-locks", { method: "DELETE" });
     persistSession(null, false);
     setAuth(null);
@@ -4738,6 +4830,7 @@ export default function R2Admin() {
   };
 
   const handleReloginRequired = () => {
+    authRef.current = null;
     persistSession(null, false);
     setAuth(null);
     setAuthRequired(true);
@@ -5093,6 +5186,8 @@ export default function R2Admin() {
       if (authRef.current?.userId !== userId) return;
 
       if (res.status === 401 || res.status === 403) {
+        persistSession(null, false);
+        authRef.current = null;
         setAuth(null);
         setAuthRequired(true);
         setConnectionStatus("error");
@@ -10041,8 +10136,10 @@ export default function R2Admin() {
 
   if (authRequired) {
     return (
+      <>
       <AuthLandingPageIframe
         loading={loading}
+        showLoadingOverlay={!pendingMfaLogin && !pendingMfaRecovery}
         loginNotice={loginNotice}
         registerNotice={registerNotice}
         registerCodeCooldown={registerCodeCooldown}
@@ -10073,6 +10170,9 @@ export default function R2Admin() {
         submitVerifyRecoveryCode={submitVerifyRecoveryCode}
         submitResetPasswordFromRecovery={submitResetPasswordFromRecovery}
       />
+      {pendingMfaRecovery && <MfaLoginDialog key="recovery" email={forgotEmail || formEmail} factors={pendingMfaRecovery.factors} busy={loading} error={mfaLoginError} onCancel={() => { setPendingMfaRecovery(null); setMfaLoginError(""); }} onVerify={(factor, code) => void completeMfaRecovery(factor, code)} />}
+      {pendingMfaLogin && <MfaLoginDialog key="login" email={pendingMfaLogin.session.email} factors={pendingMfaLogin.factors} busy={loading} error={mfaLoginError} onCancel={cancelMfaLogin} onVerify={(factor, code) => void completeMfaLogin(factor, code)} />}
+      </>
     );
   }
 
@@ -10281,7 +10381,7 @@ export default function R2Admin() {
                               </div>
                               <div>
                                 <div className="mb-2 flex items-center justify-between gap-2">
-                                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-200">邮箱验证码</label>
+                                  <label htmlFor="workspace-register-code" className="block text-sm font-medium text-gray-700 dark:text-gray-200">邮箱验证码</label>
                                   <button
                                     type="button"
                                     onClick={() => {
@@ -10294,17 +10394,7 @@ export default function R2Admin() {
                                   </button>
                                 </div>
                                 <div>
-                                  <input
-                                    type="text"
-                                    inputMode="numeric"
-                                    value={registerCode}
-                                    onChange={(e) => {
-                                      setRegisterCode(e.target.value.replace(/\s+/g, ""));
-                                      setRegisterNotice("");
-                                    }}
-                                    className="w-full px-4 py-3 rounded-lg border border-gray-300 bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all dark:border-gray-800 dark:bg-gray-950 dark:text-gray-100 dark:placeholder:text-gray-500"
-                                    placeholder="请输入邮箱验证码"
-                                  />
+                                  <VerificationCodeInput id="workspace-register-code" value={registerCode} onChange={value => { setRegisterCode(value); setRegisterNotice(""); }} maxLength={EMAIL_CODE_MAX_LENGTH} disabled={loading} />
                                 </div>
                               </div>
                             </div>
@@ -10560,30 +10650,13 @@ export default function R2Admin() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2 dark:text-gray-200">邮箱验证码</label>
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  value={forgotCode}
-                  onChange={(e) => {
-                    setForgotCode(e.target.value.replace(/\s+/g, ""));
-                    setForgotNotice("");
-                  }}
-                  className="flex-1 px-4 py-2.5 rounded-xl border border-gray-200 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none dark:bg-gray-950 dark:border-gray-800 dark:text-gray-100 dark:placeholder:text-gray-500"
-                  placeholder="请输入重置验证码"
-                />
-                <button
-                  type="button"
-                  onClick={() => {
-                    void handleSendRecoveryCode();
-                  }}
-                  disabled={loading || forgotCodeCooldown > 0}
-                  className="shrink-0 px-3.5 py-2.5 rounded-lg border border-blue-200 text-blue-700 bg-blue-50 hover:bg-blue-100 text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed dark:border-blue-900 dark:bg-blue-950/30 dark:text-blue-200 dark:hover:bg-blue-950/40"
-                >
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <label htmlFor="workspace-recovery-code" className="text-sm font-medium text-gray-700 dark:text-gray-200">邮箱验证码</label>
+                <button type="button" onClick={() => void handleSendRecoveryCode()} disabled={loading || forgotCodeCooldown > 0} className="shrink-0 rounded-lg px-2 py-1 text-xs font-medium text-blue-600 hover:bg-blue-50 disabled:opacity-50 dark:text-blue-300 dark:hover:bg-blue-950">
                   {forgotCodeCooldown > 0 ? `${forgotCodeCooldown}s` : "发送验证码"}
                 </button>
               </div>
+              <VerificationCodeInput id="workspace-recovery-code" value={forgotCode} onChange={value => { setForgotCode(value); setForgotNotice(""); }} maxLength={EMAIL_CODE_MAX_LENGTH} disabled={loading} />
             </div>
             {forgotNotice ? (
               <div className="text-sm text-red-600 dark:text-red-300">{forgotNotice}</div>
@@ -16604,6 +16677,15 @@ export default function R2Admin() {
 
       <AccountCenterDialog
         page={accountPage}
+        security={accountPage === "security" && auth ? <AccountSecurityPanel
+          accessToken={auth.accessToken}
+          request={fetchWithAuth}
+          onSession={acceptElevatedSession}
+          canManage={hasPermission("account.self.manage")}
+          canDelete={hasPermission("account.self.delete")}
+          onPassword={() => setChangePasswordOpen(true)}
+          onDelete={() => setDeleteAccountOpen(true)}
+        /> : null}
         onPageChange={setAccountPage}
         saving={savingDefaultBucket}
         onClose={() => setAccountPage(null)}
@@ -16616,8 +16698,6 @@ export default function R2Admin() {
           setProfileNameDraft(meInfo?.profile.displayName || profileNameDraft);
           setProfileEditOpen(true);
         } : undefined}
-        onPassword={() => setChangePasswordOpen(true)}
-        onDelete={() => setDeleteAccountOpen(true)}
         onLogout={() => setLogoutOpen(true)}
         entries={[
           showTeamManagement && {
@@ -17196,6 +17276,7 @@ export default function R2Admin() {
 
       <Modal
         open={profileEditOpen}
+        accountCenterStyle
         title={tx("修改用户名")}
         description={tx("用于团队内成员识别显示")}
         zIndex={340}
@@ -17210,7 +17291,7 @@ export default function R2Admin() {
                 setProfileEditOpen(false);
                 setProfileNameDraft(meInfo?.profile.displayName || "");
               }}
-              className={MODAL_CANCEL_BUTTON_CLASS}
+              className={ACCOUNT_CENTER_CANCEL_BUTTON_CLASS}
             >
               {tx("取消")}
             </button>
@@ -17219,7 +17300,7 @@ export default function R2Admin() {
                 void saveDisplayName();
               }}
               disabled={profileSaving || !hasPermission("account.self.manage")}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+              className="r2-account-action r2-account-action-primary inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <CheckCircle2 className="w-4 h-4" />
               {tx("保存")}
@@ -17243,6 +17324,7 @@ export default function R2Admin() {
 
       <Modal
         open={changePasswordOpen}
+        accountCenterStyle
         title={tx("修改密码")}
         zIndex={340}
         onClose={() => {
@@ -17262,7 +17344,7 @@ export default function R2Admin() {
                 setShowChangePassword(false);
                 setShowChangePasswordConfirm(false);
               }}
-              className={MODAL_CANCEL_BUTTON_CLASS}
+              className={ACCOUNT_CENTER_CANCEL_BUTTON_CLASS}
             >
               {tx("取消")}
             </button>
@@ -17271,7 +17353,7 @@ export default function R2Admin() {
                 void handleChangePassword();
               }}
               disabled={loading}
-              className="px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+              className="r2-account-action r2-account-action-primary px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {tx("保存新密码")}
             </button>
@@ -17292,7 +17374,7 @@ export default function R2Admin() {
               <button
                 type="button"
                 onClick={() => setShowChangePassword((v) => !v)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300"
+                className="r2-account-action absolute right-2 top-1/2 -translate-y-1/2 flex size-8 items-center justify-center rounded-md text-gray-400 dark:text-gray-500"
                 aria-label={showChangePassword ? tx("隐藏密码") : tx("显示密码")}
               >
                 {showChangePassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
@@ -17312,7 +17394,7 @@ export default function R2Admin() {
               <button
                 type="button"
                 onClick={() => setShowChangePasswordConfirm((v) => !v)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300"
+                className="r2-account-action absolute right-2 top-1/2 -translate-y-1/2 flex size-8 items-center justify-center rounded-md text-gray-400 dark:text-gray-500"
                 aria-label={showChangePasswordConfirm ? tx("隐藏密码") : tx("显示密码")}
               >
                 {showChangePasswordConfirm ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
@@ -17324,6 +17406,7 @@ export default function R2Admin() {
 
       <Modal
         open={deleteAccountOpen}
+        accountCenterStyle
         title={tx("注销账号")}
         description={tx("该操作不可恢复，将永久删除当前账号及其桶配置。")}
         zIndex={340}
@@ -17338,7 +17421,7 @@ export default function R2Admin() {
                 setDeleteAccountOpen(false);
                 setDeleteAccountConfirmText("");
               }}
-              className={MODAL_CANCEL_BUTTON_CLASS}
+              className={ACCOUNT_CENTER_CANCEL_BUTTON_CLASS}
             >
               {tx("取消")}
             </button>
@@ -17347,7 +17430,7 @@ export default function R2Admin() {
                 void handleDeleteAccount();
               }}
               disabled={loading}
-              className="px-4 py-2 rounded-lg bg-red-600 text-white hover:bg-red-700 text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+              className="r2-account-action r2-account-action-danger-solid px-4 py-2 rounded-lg bg-red-600 text-white text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {tx("确认注销")}
             </button>
@@ -17372,6 +17455,7 @@ export default function R2Admin() {
 
       <Modal
         open={addBucketOpen}
+        accountCenterStyle
         title={editingBucketId ? tx("编辑存储连接") : tx("配置 {provider}", { provider: tx(getStorageProviderLabel(bucketForm.provider)) })}
         zIndex={340}
         panelClassName="md:max-h-[90vh]"
@@ -17379,7 +17463,7 @@ export default function R2Admin() {
         onClose={closeAddBucket}
         footer={
           <div className="flex justify-end gap-2">
-            <button onClick={closeAddBucket} className={MODAL_CANCEL_BUTTON_CLASS}>
+            <button onClick={closeAddBucket} className={ACCOUNT_CENTER_CANCEL_BUTTON_CLASS}>
               {tx("取消")}
             </button>
             <button
@@ -17387,7 +17471,7 @@ export default function R2Admin() {
                 void handleSaveBucket();
               }}
               disabled={loading}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+              className="r2-account-action r2-account-action-primary inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Save className="h-4 w-4" />
               {editingBucketId ? tx("保存修改") : tx("保存")}
@@ -17483,7 +17567,7 @@ export default function R2Admin() {
                 <button
                   type="button"
                   onClick={() => setShowBucketAccessKeyId((v) => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300"
+                  className="r2-account-action absolute right-2 top-1/2 -translate-y-1/2 flex size-8 items-center justify-center rounded-md text-gray-400 dark:text-gray-500"
                   aria-label={showBucketAccessKeyId ? tx("隐藏密码") : tx("显示密码")}
                 >
                   {showBucketAccessKeyId ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
@@ -17516,7 +17600,7 @@ export default function R2Admin() {
                 <button
                   type="button"
                   onClick={() => setShowBucketSecretAccessKey((v) => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300"
+                  className="r2-account-action absolute right-2 top-1/2 -translate-y-1/2 flex size-8 items-center justify-center rounded-md text-gray-400 dark:text-gray-500"
                   aria-label={showBucketSecretAccessKey ? tx("隐藏密码") : tx("显示密码")}
                 >
                   {showBucketSecretAccessKey ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
@@ -17575,7 +17659,7 @@ export default function R2Admin() {
                   role="switch"
                   aria-checked={bucketForm.pathStyle}
                   onClick={() => setBucketForm((prev) => ({ ...prev, pathStyle: !prev.pathStyle }))}
-                  className="flex items-center justify-between rounded-xl border border-gray-200 bg-white px-4 py-3 text-left dark:border-gray-800 dark:bg-gray-900 md:col-span-2"
+                  className="r2-account-action flex items-center justify-between rounded-xl border border-gray-200 bg-white px-4 py-3 text-left dark:border-gray-800 dark:bg-gray-900 md:col-span-2"
                 >
                   <span className="text-sm font-medium text-gray-700 dark:text-gray-200">路径式访问</span>
                   <span className={`relative h-6 w-11 rounded-full transition-colors ${bucketForm.pathStyle ? "bg-blue-600" : "bg-gray-300 dark:bg-gray-700"}`}>
@@ -17646,7 +17730,7 @@ export default function R2Admin() {
                   type="button"
                   onClick={() => void handleStorageOAuthLogin()}
                   disabled={bucketOAuthLoading}
-                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="r2-account-action r2-account-action-primary inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {bucketOAuthLoading ? <FadeArc className="h-4 w-4" /> : <KeyRound className="h-4 w-4" />}
                   {bucketOAuthLoading
@@ -17755,6 +17839,7 @@ export default function R2Admin() {
 
       <Modal
         open={bucketDeleteOpen}
+        accountCenterStyle
         title={tx("确认删除存储连接？")}
         zIndex={340}
         onClose={() => {
@@ -17768,7 +17853,7 @@ export default function R2Admin() {
                 setBucketDeleteOpen(false);
                 setBucketDeleteTargetId(null);
               }}
-              className={MODAL_CANCEL_BUTTON_CLASS}
+              className={ACCOUNT_CENTER_CANCEL_BUTTON_CLASS}
             >
               {tx("取消")}
             </button>
@@ -17778,7 +17863,7 @@ export default function R2Admin() {
                 void handleDeleteBucket(bucketDeleteTargetId);
               }}
               disabled={!bucketDeleteTargetId}
-              className="px-4 py-2 rounded-lg bg-red-600 text-white hover:bg-red-700 text-sm font-medium"
+              className="r2-account-action r2-account-action-danger-solid px-4 py-2 rounded-lg bg-red-600 text-white text-sm font-medium"
             >
               {tx("删除连接")}
             </button>
@@ -17794,6 +17879,7 @@ export default function R2Admin() {
 
       <Modal
         open={logoutOpen}
+        accountCenterStyle
         title={tx("确认退出登录？")}
         zIndex={340}
         onClose={() => setLogoutOpen(false)}
@@ -17801,7 +17887,7 @@ export default function R2Admin() {
           <div className="flex justify-end gap-2">
             <button
               onClick={() => setLogoutOpen(false)}
-              className={MODAL_CANCEL_BUTTON_CLASS}
+              className={ACCOUNT_CENTER_CANCEL_BUTTON_CLASS}
             >
               {tx("取消")}
             </button>
@@ -17810,7 +17896,7 @@ export default function R2Admin() {
                 setLogoutOpen(false);
                 handleLogout();
               }}
-              className="px-4 py-2 rounded-lg bg-red-600 text-white hover:bg-red-700 text-sm font-medium"
+              className="r2-account-action r2-account-action-danger-solid px-4 py-2 rounded-lg bg-red-600 text-white text-sm font-medium"
             >
               {tx("退出登录")}
             </button>
@@ -17822,6 +17908,7 @@ export default function R2Admin() {
 
       <Modal
         open={resetPasswordResultOpen}
+        accountCenterStyle
         title="密码已重置"
         description={resetPasswordResult ? `成员：${resetPasswordResult.memberLabel}` : undefined}
         zIndex={360}
@@ -17836,7 +17923,7 @@ export default function R2Admin() {
                 setResetPasswordResultOpen(false);
                 setResetPasswordResult(null);
               }}
-              className="px-4 py-2 rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-50 text-sm font-medium dark:border-gray-800 dark:text-gray-200 dark:hover:bg-gray-800"
+              className="r2-account-action px-4 py-2 rounded-lg border border-gray-200 text-gray-700 text-sm font-medium dark:border-gray-800 dark:text-gray-200"
             >
               关闭
             </button>
@@ -17846,7 +17933,7 @@ export default function R2Admin() {
                 void copyToClipboard(resetPasswordResult.password);
               }}
               disabled={!resetPasswordResult?.password || resetPasswordResult.password === "（服务端未返回）"}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+              className="r2-account-action r2-account-action-primary inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Copy className="w-4 h-4" />
               复制密码

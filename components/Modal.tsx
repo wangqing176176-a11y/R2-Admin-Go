@@ -8,6 +8,8 @@ import DashRing from "@/components/loading-ui/DashRing";
 import { useLoadingTestMode } from "@/lib/loading-test";
 import { useI18n } from "./I18nProvider";
 
+export const ACCOUNT_CENTER_CANCEL_BUTTON_CLASS = "r2-account-action h-9 rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-gray-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200";
+
 export const MODAL_CANCEL_BUTTON_CLASS = "h-9 rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-gray-700 transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:border-blue-700 dark:hover:bg-blue-950/30 dark:hover:text-blue-300";
 
 type ModalProps = {
@@ -23,10 +25,12 @@ type ModalProps = {
   contentClassName?: string;
   headerRight?: React.ReactNode;
   showHeaderClose?: boolean;
+  accountCenterStyle?: boolean;
   closeOnBackdropClick?: boolean;
   loading?: boolean;
   loadingLabel?: string;
   busy?: boolean;
+  busyPresentation?: "overlay" | "inline";
   busyLabel?: string;
   busyIndicator?: React.ReactNode;
   zIndex?: number;
@@ -36,10 +40,11 @@ type ModalChromeProps = Pick<ModalProps, "title" | "children" | "onClose" | "foo
   open: boolean;
   showHeaderClose: boolean;
   busy: boolean;
+  accountCenterStyle?: boolean;
 };
 
 // Closing parents often clear their form state immediately; keep the last open frame until the exit finishes.
-const ModalChrome = React.memo(function ModalChrome({ title, children, onClose, footer, contentClassName, headerRight, showHeaderClose, busy, loading = false, loadingLabel }: ModalChromeProps) {
+const ModalChrome = React.memo(function ModalChrome({ title, children, onClose, footer, contentClassName, headerRight, showHeaderClose, busy, accountCenterStyle = false, loading = false, loadingLabel }: ModalChromeProps) {
   const { t } = useI18n();
   return <>
     <div className="r2-modal-header relative border-b border-gray-100 bg-white px-5 py-4 dark:border-gray-800 dark:bg-gray-900">
@@ -50,7 +55,7 @@ const ModalChrome = React.memo(function ModalChrome({ title, children, onClose, 
       ) : null}
       {showHeaderClose ? (
         <button type="button" onClick={onClose} aria-label={t("common.close")} disabled={busy}
-          className="absolute right-3 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-blue-100/80 hover:text-blue-700 disabled:cursor-wait disabled:opacity-45 dark:text-slate-300 dark:hover:bg-blue-950/60 dark:hover:text-blue-200">
+          className={`absolute right-3 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-slate-500 disabled:cursor-wait disabled:opacity-45 dark:text-slate-300 ${accountCenterStyle ? "r2-account-action" : "transition-colors hover:bg-blue-100/80 hover:text-blue-700 dark:hover:bg-blue-950/60 dark:hover:text-blue-200"}`}>
           <X className="h-4 w-4" strokeWidth={2} />
         </button>
       ) : null}
@@ -95,10 +100,12 @@ export default function Modal({
   contentClassName,
   headerRight,
   showHeaderClose = false,
+  accountCenterStyle = false,
   closeOnBackdropClick = true,
   loading = false,
   loadingLabel = "正在加载…",
   busy = false,
+  busyPresentation = "overlay",
   busyLabel = "正在处理中…",
   busyIndicator,
   zIndex = 300,
@@ -106,8 +113,10 @@ export default function Modal({
   const loadingTestMode = useLoadingTestMode();
   const effectiveLoading = loading || loadingTestMode === "modal-loading";
   const effectiveBusy = busy || loadingTestMode === "modal-busy";
+  // Inline actions still lock the modal, but render their own progress indicator.
+  const overlayBusy = effectiveBusy && busyPresentation === "overlay";
   const [rendered, setRendered] = useState(open);
-  const [busyRendered, setBusyRendered] = useState(effectiveBusy);
+  const [busyRendered, setBusyRendered] = useState(overlayBusy);
   const panelRef = useRef<HTMLDivElement>(null);
   const onExitedRef = useRef(onExited);
 
@@ -142,14 +151,14 @@ export default function Modal({
   }, [open, rendered]);
 
   useEffect(() => {
-    if (effectiveBusy) {
+    if (overlayBusy) {
       const frame = window.requestAnimationFrame(() => setBusyRendered(true));
       return () => window.cancelAnimationFrame(frame);
     }
 
     const timer = window.setTimeout(() => setBusyRendered(false), 180);
     return () => window.clearTimeout(timer);
-  }, [effectiveBusy]);
+  }, [overlayBusy]);
 
   if (!rendered) return null;
 
@@ -185,11 +194,11 @@ export default function Modal({
           .join(" ")}
       >
         <ModalChrome open={open} title={title} onClose={onClose} footer={footer}
-          contentClassName={contentClassName} headerRight={headerRight} showHeaderClose={showHeaderClose} busy={effectiveBusy}
+          contentClassName={contentClassName} headerRight={headerRight} showHeaderClose={showHeaderClose} accountCenterStyle={accountCenterStyle} busy={effectiveBusy}
           loading={effectiveLoading} loadingLabel={loadingLabel}>
           {children}
         </ModalChrome>
-        {busyRendered ? (
+        {busyPresentation === "overlay" && busyRendered ? (
           <div className={`absolute inset-0 z-30 flex items-center justify-center bg-white/75 p-5 backdrop-blur-[1px] dark:bg-gray-950/75 ${effectiveBusy ? "r2-modal-busy-enter" : "pointer-events-none r2-modal-busy-exit"}`} role="status" aria-live="polite">
             <div className={`flex items-center gap-2.5 rounded-lg border border-blue-100 bg-white px-4 py-3 text-sm font-medium text-blue-700 shadow-lg dark:border-blue-900/70 dark:bg-gray-900 dark:text-blue-200 ${effectiveBusy ? "r2-modal-busy-card-enter" : "r2-modal-busy-card-exit"}`}>
               {busyIndicator ?? <DashRing role="presentation" aria-hidden="true" className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-300 [&_circle]:stroke-[2.2]" />}

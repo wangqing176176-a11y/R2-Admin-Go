@@ -19,8 +19,8 @@ type Share = {
   createdAt: string;
 };
 
-const actionClass = "inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors enabled:hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:cursor-not-allowed disabled:text-slate-400 dark:enabled:hover:bg-gray-800 dark:disabled:text-slate-500";
-const headerActionClass = "inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg px-2 text-[13px] font-medium text-blue-600 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-50 dark:text-blue-300 dark:hover:bg-blue-950";
+const actionClass = "r2-account-action inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-blue-500 disabled:cursor-not-allowed disabled:text-slate-400 dark:disabled:text-slate-500";
+const headerActionClass = "r2-account-action inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg px-2 text-[13px] font-medium text-blue-600 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-50 dark:text-blue-300";
 const mutedClass = "text-xs text-slate-500 dark:text-slate-400";
 const statusPriority = { active: 0, expired: 1, stopped: 2 } as const;
 const dateValue = (date: string) => Date.parse(date) || 0;
@@ -92,7 +92,7 @@ export function ShareManagementPanel<T extends Share>({ shares, state, loading, 
                         <p className={`mt-0.5 truncate ${mutedClass}`}>{kind} · {validity}</p>
                       </div>
                       <span className={`shrink-0 text-xs ${active ? "text-emerald-600 dark:text-emerald-400" : share.status === "expired" ? "text-amber-600 dark:text-amber-400" : "text-slate-500 dark:text-slate-400"}`}>{t(active ? "sharePage.active" : share.status === "expired" ? "sharePage.expired" : "sharePage.stopped")}</span>
-                      <button type="button" aria-label={`${tx("操作")}：${share.itemName}`} aria-expanded={expanded} disabled={stoppingId === share.id} onClick={() => { setExpandedId(expanded ? null : share.id); setConfirmId(null); }} className="flex size-8 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-50 dark:text-slate-400 dark:hover:bg-gray-800">
+                      <button type="button" aria-label={`${tx("操作")}：${share.itemName}`} aria-expanded={expanded} disabled={stoppingId === share.id} onClick={() => { setExpandedId(expanded ? null : share.id); setConfirmId(null); }} className="r2-account-action flex size-8 shrink-0 items-center justify-center rounded-md text-slate-500 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-50 dark:text-slate-400">
                         {stoppingId === share.id ? <FadeArc aria-hidden className="size-4" /> : <MoreHorizontal aria-hidden className="size-4" />}
                       </button>
                     </div>
@@ -100,12 +100,12 @@ export function ShareManagementPanel<T extends Share>({ shares, state, loading, 
                       {confirming && active ? <>
                         <span className="min-w-0 flex-1 px-1 text-xs text-slate-600 dark:text-slate-300">{tx("确认停止此分享？")}</span>
                         <button type="button" className={actionClass} onClick={() => setConfirmId(null)}>{t("common.cancel")}</button>
-                        <button type="button" disabled={Boolean(stoppingId)} className={`${actionClass} enabled:text-red-600 dark:enabled:text-red-400`} onClick={() => { closeActions(); onStop(share); }}>{tx("停止分享")}</button>
+                        <button type="button" disabled={Boolean(stoppingId)} className={`${actionClass} r2-account-action-danger enabled:text-red-600 dark:enabled:text-red-400`} onClick={() => { closeActions(); onStop(share); }}>{tx("停止分享")}</button>
                       </> : <>
                         <button type="button" className={actionClass} onClick={() => { closeActions(); onEdit(share); }}><Settings2 aria-hidden className="size-3.5" />{tx("管理分享")}</button>
                         <button type="button" disabled={!active} className={actionClass} onClick={() => { closeActions(); onCopy(share); }}><Copy aria-hidden className="size-3.5" />{tx("复制链接")}</button>
                         <button type="button" disabled={!active} className={actionClass} onClick={() => { closeActions(); onOpen(share); }}><ExternalLink aria-hidden className="size-3.5" />{tx("打开链接")}</button>
-                        <button type="button" className={`${actionClass} enabled:text-red-600 dark:enabled:text-red-400`} onClick={() => setConfirmId(share.id)} disabled={!active || Boolean(stoppingId)}><XCircle aria-hidden className="size-3.5" />{tx("停止分享")}</button>
+                        <button type="button" className={`${actionClass} r2-account-action-danger enabled:text-red-600 dark:enabled:text-red-400`} onClick={() => setConfirmId(share.id)} disabled={!active || Boolean(stoppingId)}><XCircle aria-hidden className="size-3.5" />{tx("停止分享")}</button>
                       </>}
                     </div>}
                   </li>
