@@ -62,6 +62,9 @@ function loadSecurityPanel() {
     "@/lib/account-mfa": {},
     "./I18nProvider": { useI18n: () => ({ tx: (text, params) => params ? text.replace("{count}", params.count) : text, locale: "zh-CN", timeZone: "Asia/Shanghai" }) },
     "./LoadingState": { default: () => null },
+    "@/lib/loading-test": { useLoadingTestMode: () => "off" },
+    "./ActionButtonContent": load("components/ActionButtonContent.tsx", { "./loading-ui/FadeArc": { default: () => null }, "./ActionButtonContent.module.css": { default: { root: "action-button-content", busy: "action-button-busy" } } }),
+    "./InlineErrorNotice": load("components/InlineErrorNotice.tsx", { "./I18nProvider": { useI18n: () => ({ t: key => key }) } }),
     "./MicrosoftAuthenticatorIcon": load("components/MicrosoftAuthenticatorIcon.tsx"),
     "./VerificationCodeInput": loadVerificationCodeInput(),
     "./loading-ui/FadeArc": { default: () => null },
@@ -97,9 +100,10 @@ test("MFA login uses the local official Microsoft Authenticator icon and account
   const icon = load("components/MicrosoftAuthenticatorIcon.tsx");
   const dialog = load("components/MfaLoginDialog.tsx", {
     "./I18nProvider": { useI18n: () => ({ tx: (text, params) => params ? text.replace("{count}", params.count) : text }) },
+    "./InlineErrorNotice": load("components/InlineErrorNotice.tsx", { "./I18nProvider": { useI18n: () => ({ t: key => key }) } }),
     "./MicrosoftAuthenticatorIcon": icon,
     "./VerificationCodeInput": loadVerificationCodeInput(),
-    "./loading-ui/FadeArc": { default: () => React.createElement("svg", { "data-spinner": "" }) },
+    "./ActionButtonContent": load("components/ActionButtonContent.tsx", { "./loading-ui/FadeArc": { default: () => React.createElement("svg", { "data-spinner": "" }) }, "./ActionButtonContent.module.css": { default: { root: "action-button-content", busy: "action-button-busy" } } }),
     "./Modal": { default: ({ children, footer, title, busyPresentation }) => React.createElement("div", { role: "dialog", "data-busy-presentation": busyPresentation }, title, children, footer), MODAL_CANCEL_BUTTON_CLASS: "rounded-lg" },
   }).default;
   const factor = { id: target, factor_type: "totp", status: "verified" };
@@ -120,10 +124,10 @@ test("MFA login uses the local official Microsoft Authenticator icon and account
   assert.ok(markup.includes(`type="submit" form="${formId}" disabled=""`));
   assert.match(markup, /data-busy-presentation="inline"/);
   const verifying = render([factor], "", true);
-  assert.match(verifying, /type="submit"[^>]*disabled=""[^>]*aria-busy="true"[^>]*>[\s\S]*?data-spinner=""[\s\S]*?正在验证…<\/span>/);
+  assert.match(verifying, /type="submit"[^>]*disabled=""[^>]*aria-busy="true"[^>]*>[\s\S]*?data-spinner=""[\s\S]*?正在验证<\/span>/);
   assert.match(verifying, /<input[^>]*disabled=""/);
-  assert.match(verifying, /role="status" aria-live="polite">正在验证…/);
-  assert.match(render([factor], "验证码无效"), /role="alert"[^>]*>验证码无效/);
+  assert.match(verifying, /role="status" aria-live="polite">正在验证/);
+  assert.match(render([factor], "验证码无效"), /role="alert"[^>]*><span[^>]*>验证码无效/);
   assert.match(render([factor, { ...factor, id: current }]), /选择已绑定的验证项.*验证项 1.*验证项 2/s);
   const asset = fs.readFileSync(path.resolve(__dirname, "../public/assets/microsoft-authenticator.png"));
   assert.equal(asset.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
@@ -145,7 +149,8 @@ test("inline modal busy mode keeps controls locked without rendering a busy card
   assert.match(inline, /aria-busy="true"[^>]*inert=""/);
   assert.match(inline, /aria-label="common.close" disabled=""/);
   assert.doesNotMatch(inline, /r2-modal-busy-card-enter|r2-modal-busy-enter/);
-  assert.match(render("overlay"), /r2-modal-busy-card-enter/);
+  assert.doesNotMatch(render(undefined), /r2-modal-busy-card-enter|backdrop-blur/);
+  assert.match(inline, /role="status" aria-live="polite">正在处理中…/);
   const page = fs.readFileSync(path.resolve(__dirname, "../app/page.tsx"), "utf8");
   const iframe = fs.readFileSync(path.resolve(__dirname, "../components/AuthLandingPageIframe.tsx"), "utf8");
   assert.match(page, /showLoadingOverlay=\{!pendingMfaLogin && !pendingMfaRecovery\}/);
@@ -163,13 +168,16 @@ test("device management keeps controls outside the scrollable list, with a separ
   const markup = render(null);
   assert.match(markup, /r2-security-view-forward/);
   assert.match(markup, /data-security-device-list="" class="[^"]*flex-1 overflow-y-auto/);
-  assert.match(markup, /data-security-device-footer="" class="[^"]*shrink-0/);
+  assert.doesNotMatch(markup, /data-security-device-footer|台其他设备/);
+  const header = markup.slice(markup.indexOf("<header"), markup.indexOf("</header>"));
+  assert.match(header, /同一设备上的不同浏览器可能分别显示。<\/p><button[^>]*data-security-device-bulk-action=""[^>]*class="[^"]*ml-auto[^"]*text-blue-600[^"]*"[^>]*>退出所有其他设备<\/button>/);
   assert.ok(markup.indexOf("当前设备") < markup.indexOf("Windows · Chrome"));
-  assert.ok(markup.indexOf("退出所有其他设备") > markup.indexOf("</ul>"));
+  assert.match(markup, /IP: <span[^>]*>2001:db8::1<\/span><\/p><\/div><span class="[^"]*self-center[^"]*text-blue-700[^"]*">当前设备<\/span>/);
+  assert.ok(markup.indexOf("退出所有其他设备") < markup.indexOf("data-security-device-list"));
   assert.equal((markup.match(/>退出设备<\/button>/g) || []).length, 1);
   assert.doesNotMatch(markup, /\/(?:32|128)</);
   assert.doesNotMatch(markup, /role="dialog"/);
-  assert.doesNotMatch(render(null, [active]), /data-security-device-footer/);
+  assert.doesNotMatch(render(null, [active]), /data-security-device-bulk-action|退出所有其他设备/);
   const single = render(device, [active, device], "操作失败");
   assert.match(single, /role="dialog" data-z-index="350"/);
   assert.match(single.slice(single.indexOf('role="dialog"')), /退出此设备？.*Windows · Chrome.*操作失败.*确认退出/s);
@@ -182,6 +190,10 @@ test("verification fields render centered numeric cells and keep native one-time
   const Input = loadVerificationCodeInput().default;
   const render = (value, maxLength = 6) => renderToStaticMarkup(React.createElement(Input, { id: "code", value, maxLength, onChange() {} }));
   const markup = render("012345");
+  const emailMarkup = renderToStaticMarkup(React.createElement(Input, { id: "email-code", value: "", length: verificationHelpers.EMAIL_CODE_LENGTH, maxLength: verificationHelpers.EMAIL_CODE_MAX_LENGTH, onChange() {} }));
+  assert.equal((emailMarkup.match(/class="r2-code-slot"/g) || []).length, 8);
+  assert.match(emailMarkup, /maxLength="8"/);
+
   assert.equal((markup.match(/class="r2-code-slot"/g) || []).length, 6);
   for (const digit of "012345") assert.match(markup, new RegExp(`class="r2-code-slot"[^>]*>${digit}<\/span>`));
   assert.match(markup, /<input[^>]*inputMode="numeric"[^>]*autoComplete="one-time-code"/i);
@@ -192,7 +204,7 @@ test("verification fields render centered numeric cells and keep native one-time
   assert.match(css, /margin-inline: auto/);
   assert.match(css, /\.r2-code-slot[\s\S]*?border-radius: 9px/);
   const html = fs.readFileSync(path.resolve(__dirname, "../public/landing-page/index.html"), "utf8");
-  assert.equal((html.match(/class="r2-code-slot"/g) || []).length, 6);
+  assert.equal((html.match(/class="r2-code-slot"/g) || []).length, 8);
   assert.match(html, /name="emailCode" inputmode="numeric" autocomplete="one-time-code"/);
   assert.match(html, /verification-code\.js/);
 });
@@ -201,7 +213,7 @@ test("verification input preserves leading zeroes, accepts paste, and allows sel
   const { normalizeVerificationCode, pasteVerificationCode, verificationSlotSelection, verificationSlotAt, EMAIL_CODE_MAX_LENGTH } = verificationHelpers;
   assert.equal(normalizeVerificationCode("０1－２ 3 4 5", 6), "012345");
   assert.equal(normalizeVerificationCode("0123456789", 6), "012345");
-  assert.equal(EMAIL_CODE_MAX_LENGTH, 10);
+  assert.equal(EMAIL_CODE_MAX_LENGTH, 8);
   assert.deepEqual(pasteVerificationCode("123", "０１２ ３４５", 1, 2, 6, 6), { value: "012345", cursor: 6 });
   assert.deepEqual(pasteVerificationCode("12", "345", 2, 2, 6, 6), { value: "12345", cursor: 5 });
   assert.deepEqual(pasteVerificationCode("12", "1234 5678", 2, 2, 6, 10), { value: "12345678", cursor: 8 });
@@ -256,6 +268,43 @@ test("TOTP only verifies after explicit valid-length input, with Supabase native
     if (url === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL; else process.env.NEXT_PUBLIC_SUPABASE_URL = url;
     if (key === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY; else process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = key;
   }
+});
+
+test("MFA errors use safe translatable messages for codes and legacy responses", async () => {
+  const { getMfaErrorMessage, MFA_ERROR_MESSAGES, enrollTotp } = load("lib/account-mfa.ts");
+  const translations = load("lib/workspace-interaction-i18n.ts").WORKSPACE_INTERACTION_TEXT;
+  const notices = load("lib/workspace-notice-i18n.ts").WORKSPACE_NOTICE_TEXT;
+  for (const [code, source] of Object.entries(MFA_ERROR_MESSAGES)) {
+    assert.equal(getMfaErrorMessage({ error_code: code, msg: "raw server detail" }), source);
+    for (const locale of ["en", "zh-TW", "ja", "de", "ru"]) assert.ok(translations[locale][source] || notices[locale][source], `${locale}: ${code}`);
+  }
+  assert.equal(getMfaErrorMessage({ msg: 'A factor with the friendly name "" for this user already exists' }), MFA_ERROR_MESSAGES.mfa_factor_name_conflict);
+  assert.equal(getMfaErrorMessage({ message: "Invalid TOTP code entered" }), MFA_ERROR_MESSAGES.mfa_verification_failed);
+  assert.equal(getMfaErrorMessage({ msg: "unrecognized internal detail" }, 429), MFA_ERROR_MESSAGES.over_request_rate_limit);
+  assert.equal(getMfaErrorMessage(new TypeError("Failed to fetch")), "网络请求失败，请检查网络后重试。");
+  assert.equal(getMfaErrorMessage({ msg: "unrecognized internal detail" }), "身份验证失败，请重试。");
+  const original = global.fetch;
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  process.env.NEXT_PUBLIC_SUPABASE_URL = "https://auth.example.com";
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "mock";
+  global.fetch = async () => Response.json({ error_code: "mfa_factor_name_conflict", msg: "raw server detail" }, { status: 422 });
+  try { await assert.rejects(() => enrollTotp("access"), error => error.message === MFA_ERROR_MESSAGES.mfa_factor_name_conflict); }
+  finally {
+    global.fetch = original;
+    if (url === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL; else process.env.NEXT_PUBLIC_SUPABASE_URL = url;
+    if (key === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY; else process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = key;
+  }
+});
+
+test("inline error notices provide a non-submit dismiss action", () => {
+  const Notice = load("components/InlineErrorNotice.tsx", { "./I18nProvider": { useI18n: () => ({ t: key => key === "common.close" ? "Close" : key }) } }).default;
+  let dismissed = 0;
+  const node = Notice({ message: "Verification failed", onClose: () => dismissed++ });
+  const button = React.Children.toArray(node.props.children).find(child => child?.type === "button");
+  assert.equal(button.props.type, "button");
+  assert.equal(button.props["aria-label"], "Close");
+  button.props.onClick();
+  assert.equal(dismissed, 1);
 });
 
 test("SQL requires verified MFA only when present, and optional cleanup disables the retired email feature", () => {

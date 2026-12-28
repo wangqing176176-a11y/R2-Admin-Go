@@ -7,8 +7,8 @@
     <link rel="icon" href="/logo/tab-icon.png?v=20261127d" type="image/png" />
     <link rel="apple-touch-icon" href="/logo/tab-icon.png?v=20261127d" />
     <script src="./theme.js?v=20261216c"></script>
-    <link rel="stylesheet" href="./styles.css?v=20261227-otp" />
-    <link rel="stylesheet" href="/assets/verification-code.css?v=20261227-otp" />
+    <link rel="stylesheet" href="./styles.css?v=20261228-otp8-radius" />
+    <link rel="stylesheet" href="/assets/verification-code.css?v=20261228-otp8-radius" />
   </head>
   <body>
     <main class="page-shell">
@@ -149,12 +149,13 @@
               <label for="registerEmailCode" data-i18n="verificationCode">邮箱验证码</label>
               <button class="code-button" type="button" id="sendCode" data-i18n="sendCode">发送验证码</button>
             </div>
-            <div class="r2-code-input" data-slots="6" data-email-code>
+            <div class="r2-code-input r2-code-input-spread" data-slots="8" data-email-code>
               <div class="r2-code-slots" aria-hidden="true">
                 <span class="r2-code-slot"></span><span class="r2-code-slot"></span><span class="r2-code-slot"></span>
                 <span class="r2-code-slot"></span><span class="r2-code-slot"></span><span class="r2-code-slot"></span>
+                <span class="r2-code-slot"></span><span class="r2-code-slot"></span>
               </div>
-              <input id="registerEmailCode" class="r2-code-native" type="text" name="emailCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10" spellcheck="false" />
+              <input id="registerEmailCode" class="r2-code-native" type="text" name="emailCode" inputmode="numeric" autocomplete="one-time-code" maxlength="8" spellcheck="false" />
             </div>
           </div>
 
@@ -204,6 +205,6 @@
 
     <script src="./i18n.js?v=20261216c"></script>
     <script src="./script.js?v=20261216e"></script>
-    <script type="module" src="./verification-code.js?v=20261227-otp"></script>
+    <script type="module" src="./verification-code.js?v=20261228-otp8-radius"></script>
   </body>
 </html>

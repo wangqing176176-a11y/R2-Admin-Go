@@ -3,7 +3,7 @@
 import { useState, type ClipboardEvent, type MouseEvent } from "react";
 import { normalizeVerificationCode, pasteVerificationCode, verificationSlotAt, verificationSlotSelection } from "@/public/assets/verification-code.mjs";
 
-export { EMAIL_CODE_MAX_LENGTH } from "@/public/assets/verification-code.mjs";
+export { EMAIL_CODE_LENGTH, EMAIL_CODE_MAX_LENGTH } from "@/public/assets/verification-code.mjs";
 
 type Props = {
   id: string;

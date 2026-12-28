@@ -6,11 +6,13 @@ import ToastStack, { type ToastEntry } from "@/components/ToastStack";
 import workspaceStyles from "./workspace-surfaces.module.css";
 import JSZip from "jszip";
 import AuthLandingPageIframe from "@/components/AuthLandingPageIframe";
-import VerificationCodeInput, { EMAIL_CODE_MAX_LENGTH } from "@/components/VerificationCodeInput";
+import VerificationCodeInput, { EMAIL_CODE_LENGTH, EMAIL_CODE_MAX_LENGTH } from "@/components/VerificationCodeInput";
 import Modal, { ACCOUNT_CENTER_CANCEL_BUTTON_CLASS, MODAL_CANCEL_BUTTON_CLASS } from "@/components/Modal";
 import LoadingState from "@/components/LoadingState";
 import DashRing from "@/components/loading-ui/DashRing";
 import FadeArc from "@/components/loading-ui/FadeArc";
+import ActionButtonContent from "@/components/ActionButtonContent";
+import ActionLoadingPreview from "@/components/ActionLoadingPreview";
 import FileSelectionCheckbox from "@/components/FileSelectionCheckbox";
 import FileListLoadMore from "@/components/FileListLoadMore";
 import BrandLogo from "@/components/BrandLogo";
@@ -2503,6 +2505,7 @@ export default function R2Admin() {
   const [accountPage, setAccountPage] = useState<AccountPage | null>(null);
   const accountCenterOpen = accountPage !== null;
   const [savingDefaultBucket, setSavingDefaultBucket] = useState(false);
+  const [savingDefaultBucketId, setSavingDefaultBucketId] = useState<string | null>(null);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [profileEditOpen, setProfileEditOpen] = useState(false);
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
@@ -4711,6 +4714,7 @@ export default function R2Admin() {
   const handleSetDefaultBucket = async (id: string) => {
     const userId = authRef.current?.userId;
     if (!canEditBucket || !userId || savingDefaultBucket) return;
+    setSavingDefaultBucketId(id);
     setSavingDefaultBucket(true);
     try {
       const res = await fetchWithAuth("/api/buckets", {
@@ -4726,6 +4730,7 @@ export default function R2Admin() {
       setToast(toChineseErrorMessage(error, "设置默认存储失败"));
     } finally {
       setSavingDefaultBucket(false);
+      setSavingDefaultBucketId(null);
     }
   };
 
@@ -10059,8 +10064,8 @@ export default function R2Admin() {
   const teamMembersLoadingVisual = teamMembersLoading || pageLoadingVisual;
   const requestLoadingVisual = requestLoading || pageLoadingVisual;
   const platformLoadingVisual = platformLoading || pageLoadingVisual;
-  const saveLoadingVisual = loadingTestMode === "save" || allLoadingVisual;
-  const actionLoadingVisual = loadingTestMode === "action" || allLoadingVisual;
+  const saveLoadingVisual = loadingTestMode === "save" || loadingTestMode === "modal-busy" || allLoadingVisual;
+  const actionLoadingVisual = loadingTestMode === "action" || loadingTestMode === "modal-busy" || allLoadingVisual;
   const shareEditSavingVisual = shareEditSaving || saveLoadingVisual;
   const officeSavingVisual = officeSaving || saveLoadingVisual;
   const shareSubmittingVisual = shareSubmitting || actionLoadingVisual;
@@ -10170,8 +10175,8 @@ export default function R2Admin() {
         submitVerifyRecoveryCode={submitVerifyRecoveryCode}
         submitResetPasswordFromRecovery={submitResetPasswordFromRecovery}
       />
-      {pendingMfaRecovery && <MfaLoginDialog key="recovery" email={forgotEmail || formEmail} factors={pendingMfaRecovery.factors} busy={loading} error={mfaLoginError} onCancel={() => { setPendingMfaRecovery(null); setMfaLoginError(""); }} onVerify={(factor, code) => void completeMfaRecovery(factor, code)} />}
-      {pendingMfaLogin && <MfaLoginDialog key="login" email={pendingMfaLogin.session.email} factors={pendingMfaLogin.factors} busy={loading} error={mfaLoginError} onCancel={cancelMfaLogin} onVerify={(factor, code) => void completeMfaLogin(factor, code)} />}
+      {pendingMfaRecovery && <MfaLoginDialog key="recovery" email={forgotEmail || formEmail} factors={pendingMfaRecovery.factors} busy={loading} error={mfaLoginError} onDismissError={() => setMfaLoginError("")} onCancel={() => { setPendingMfaRecovery(null); setMfaLoginError(""); }} onVerify={(factor, code) => void completeMfaRecovery(factor, code)} />}
+      {pendingMfaLogin && <MfaLoginDialog key="login" email={pendingMfaLogin.session.email} factors={pendingMfaLogin.factors} busy={loading} error={mfaLoginError} onDismissError={() => setMfaLoginError("")} onCancel={cancelMfaLogin} onVerify={(factor, code) => void completeMfaLogin(factor, code)} />}
       </>
     );
   }
@@ -10394,7 +10399,7 @@ export default function R2Admin() {
                                   </button>
                                 </div>
                                 <div>
-                                  <VerificationCodeInput id="workspace-register-code" value={registerCode} onChange={value => { setRegisterCode(value); setRegisterNotice(""); }} maxLength={EMAIL_CODE_MAX_LENGTH} disabled={loading} />
+                                  <VerificationCodeInput id="workspace-register-code" value={registerCode} onChange={value => { setRegisterCode(value); setRegisterNotice(""); }} className="r2-code-input-spread [&_.r2-code-slot]:rounded-lg!" length={EMAIL_CODE_LENGTH} maxLength={EMAIL_CODE_MAX_LENGTH} disabled={loading} />
                                 </div>
                               </div>
                             </div>
@@ -10656,7 +10661,7 @@ export default function R2Admin() {
                   {forgotCodeCooldown > 0 ? `${forgotCodeCooldown}s` : "发送验证码"}
                 </button>
               </div>
-              <VerificationCodeInput id="workspace-recovery-code" value={forgotCode} onChange={value => { setForgotCode(value); setForgotNotice(""); }} maxLength={EMAIL_CODE_MAX_LENGTH} disabled={loading} />
+              <VerificationCodeInput id="workspace-recovery-code" value={forgotCode} onChange={value => { setForgotCode(value); setForgotNotice(""); }} className="r2-code-input-spread [&_.r2-code-slot]:rounded-xl!" length={EMAIL_CODE_LENGTH} maxLength={EMAIL_CODE_MAX_LENGTH} disabled={loading} />
             </div>
             {forgotNotice ? (
               <div className="text-sm text-red-600 dark:text-red-300">{forgotNotice}</div>
@@ -16186,7 +16191,7 @@ export default function R2Admin() {
 
       <Modal
         open={shareCreateOpen}
-        busy={shareSubmitting}
+        busy={shareSubmittingVisual} busyLabel={t("share.creating")}
         title={shareResult ? tx("分享已创建") : t("share.title")}
         panelClassName={shareResult ? "max-w-[94vw] sm:max-w-[680px]" : "max-w-[94vw] sm:max-w-[540px]"}
         contentClassName="px-5 py-5 sm:px-6"
@@ -16242,8 +16247,7 @@ export default function R2Admin() {
                 disabled={shareSubmittingVisual || !shareTarget || Boolean(selectionActionLoading) || (previewUnavailable && shareSettings.access === "preview")}
                 className="inline-flex h-9 items-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-medium text-white shadow-sm transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {shareSubmittingVisual ? <FadeArc aria-hidden="true" className="h-4 w-4" /> : <Share2 className="h-4 w-4" />}
-                {shareSubmittingVisual ? t("share.creating") : t("share.create")}
+                <ActionButtonContent busy={shareSubmittingVisual} label={t("share.create")} busyLabel={t("share.creating")} icon={<Share2 aria-hidden="true" className="h-4 w-4" />} />
               </button>
             )}
           </div>
@@ -16344,7 +16348,7 @@ export default function R2Admin() {
 
       <Modal
         open={Boolean(shareEditTarget)}
-        busy={shareEditSaving}
+        busy={shareEditSavingVisual} busyLabel={tx("正在保存…")}
         title={tx("管理分享")}
         panelClassName="max-w-[94vw] sm:max-w-[680px]"
         contentClassName="sm:px-6 sm:py-5"
@@ -16358,8 +16362,7 @@ export default function R2Admin() {
           <div className="flex flex-wrap items-center justify-end gap-2 [&>button]:whitespace-nowrap">
             <button type="button" onClick={() => setShareEditTarget(null)} disabled={shareEditSavingVisual} className={MODAL_CANCEL_BUTTON_CLASS}>{tx("取消")}</button>
             <button type="button" onClick={() => void saveShareEdits()} disabled={shareEditSavingVisual || !canSaveShare} className="inline-flex h-9 items-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-medium text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-45">
-              {shareEditSavingVisual ? <FadeArc aria-hidden="true" className="h-4 w-4" /> : <Check className="h-4 w-4" />}
-              {tx(shareEditSavingVisual ? "保存中" : "保存修改")}
+              <ActionButtonContent busy={shareEditSavingVisual} label={tx("保存修改")} busyLabel={tx("正在保存…")} icon={<Check aria-hidden="true" className="h-4 w-4" />} />
             </button>
           </div>
         }
@@ -16623,7 +16626,7 @@ export default function R2Admin() {
       <Modal
         open={mkdirOpen}
         zIndex={moveOpen ? 340 : 300}
-        busy={mkdirSubmitting}
+        busy={mkdirSubmittingVisual}
         busyLabel={t("common.creating")}
         title={t("mkdir.title")}
         onClose={() => { setMkdirOpen(false); setMkdirName(""); }}
@@ -16640,8 +16643,7 @@ export default function R2Admin() {
               disabled={mkdirSubmittingVisual}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-70"
             >
-              {mkdirSubmittingVisual ? <FadeArc aria-hidden="true" className="h-4 w-4" /> : <FolderPlus className="h-4 w-4" />}
-              {mkdirSubmittingVisual ? t("common.creating") : t("common.create")}
+              <ActionButtonContent busy={mkdirSubmittingVisual} label={t("common.create")} busyLabel={t("common.creating")} icon={<FolderPlus aria-hidden="true" className="h-4 w-4" />} />
             </button>
           </div>
         }
@@ -16687,7 +16689,7 @@ export default function R2Admin() {
           onDelete={() => setDeleteAccountOpen(true)}
         /> : null}
         onPageChange={setAccountPage}
-        saving={savingDefaultBucket}
+        saving={savingDefaultBucket || (accountPage === "storage" && saveLoadingVisual)}
         onClose={() => setAccountPage(null)}
         loading={meLoading}
         name={displayName}
@@ -16790,6 +16792,7 @@ export default function R2Admin() {
         ]}
         storage={
           <StorageSettingsPanel
+            savingId={savingDefaultBucketId ?? (saveLoadingVisual ? buckets.find(bucket => !bucket.isDefault)?.id ?? buckets[0]?.id : null)}
             currentId={selectedBucket}
             onSwitch={(id) => {
               selectBucket(id);
@@ -18384,10 +18387,11 @@ export default function R2Admin() {
                 <option value="save">保存按钮加载</option>
                 <option value="action">创建 / 移动 / 分享</option>
                 <option value="modal-loading">弹窗内容读取</option>
-                <option value="modal-busy">弹窗处理中遮罩</option>
+                <option value="modal-busy">弹窗按钮处理中（无蒙层）</option>
               </select>
             </div>
             <div className="mt-1.5 text-[10px] leading-4 text-gray-400 dark:text-gray-500">先进入目标页面或打开弹窗，再选择状态；不会执行真实操作。</div>
+            <div className="mt-2"><ActionLoadingPreview /></div>
             <div className="my-2 h-px bg-gray-100 dark:bg-gray-800" />
             <div className="flex items-center gap-1.5">
               <span className="mr-1 text-[11px] font-medium text-gray-500 dark:text-gray-400">最新消息按钮</span>

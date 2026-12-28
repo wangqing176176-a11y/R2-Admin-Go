@@ -3,7 +3,7 @@
 import React, { Dispatch, SetStateAction, useEffect, useState } from "react";
 import { BadgeInfo, BookOpen, Eye, EyeOff, LockKeyhole, Mail, Menu, ShieldCheck, X } from "lucide-react";
 import BrandLogo from "@/components/BrandLogo";
-import VerificationCodeInput, { EMAIL_CODE_MAX_LENGTH } from "@/components/VerificationCodeInput";
+import VerificationCodeInput, { EMAIL_CODE_LENGTH, EMAIL_CODE_MAX_LENGTH } from "@/components/VerificationCodeInput";
 import Modal, { MODAL_CANCEL_BUTTON_CLASS } from "@/components/Modal";
 import { LEGAL_DOCS, LEGAL_TAB_LABELS, LEGAL_TAB_ORDER, type LegalTabKey } from "@/lib/legal-docs";
 import landingBg from "../landing page/login-screen.png";
@@ -381,7 +381,7 @@ export default function AuthLandingPage({
                       {registerCodeCooldown > 0 ? `${registerCodeCooldown}s 后重发` : "发送验证码"}
                     </button>
                   </div>
-                  <VerificationCodeInput id="landing-register-code" value={registerCode} onChange={setRegisterCode} maxLength={EMAIL_CODE_MAX_LENGTH} disabled={loading} />
+                  <VerificationCodeInput id="landing-register-code" value={registerCode} onChange={setRegisterCode} className="r2-code-input-spread" length={EMAIL_CODE_LENGTH} maxLength={EMAIL_CODE_MAX_LENGTH} disabled={loading} />
                 </div>
 
                 <label className="inline-flex items-start gap-2 text-sm leading-5 text-[#17191d]">
@@ -544,7 +544,7 @@ export default function AuthLandingPage({
                 {forgotCodeCooldown > 0 ? `${forgotCodeCooldown}s` : "发送验证码"}
               </button>
             </div>
-            <VerificationCodeInput id="landing-recovery-code" value={forgotCode} onChange={setForgotCode} maxLength={EMAIL_CODE_MAX_LENGTH} disabled={loading} />
+            <VerificationCodeInput id="landing-recovery-code" value={forgotCode} onChange={setForgotCode} className="r2-code-input-spread [&_.r2-code-slot]:rounded-xl!" length={EMAIL_CODE_LENGTH} maxLength={EMAIL_CODE_MAX_LENGTH} disabled={loading} />
           </div>
           {forgotNotice ? <div className="text-sm text-red-600 dark:text-red-300">{forgotNotice}</div> : null}
         </div>

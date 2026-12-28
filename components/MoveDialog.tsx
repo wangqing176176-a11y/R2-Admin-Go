@@ -5,6 +5,8 @@ import { Check, ChevronDown, ChevronRight, LockKeyhole, Plus, Search, X } from "
 import { getFileIconSrc } from "@/lib/file-icons";
 import type { FolderAccessDecision, FolderAccessMode } from "@/lib/folder-access-policy";
 import Modal from "./Modal";
+import ActionButtonContent from "./ActionButtonContent";
+import { useLoadingTestMode } from "@/lib/loading-test";
 import { useI18n } from "./I18nProvider";
 import DashRing from "./loading-ui/DashRing";
 
@@ -135,6 +137,8 @@ export default function MoveDialog({
   onSelect, onToggle, onLoad, onUnlockRequest, onNewFolder, onClose, onSubmit,
 }: Props) {
   const { t, tx } = useI18n();
+  const loadingTestMode = useLoadingTestMode();
+  const processing = submitting || loadingTestMode === "modal-busy" || loadingTestMode === "action" || loadingTestMode === "all";
   const [toolbar, setToolbar] = useState<"summary" | "details" | "search">("summary");
   const [query, setQuery] = useState("");
   const searchButton = useRef<HTMLButtonElement>(null);
@@ -251,7 +255,7 @@ export default function MoveDialog({
 
   return (
     <Modal open={open} title={t("move.title", { action })} showHeaderClose onClose={onClose} onExited={resetToolbar}
-      busy={submitting} busyLabel={t("move.progress", { action })}
+      busy={processing} busyLabel={t("move.progress", { action })}
       panelClassName="max-w-[94vw] sm:max-w-[600px] h-[min(660px,calc(100dvh-1.5rem))]"
       contentClassName="p-0! overscroll-contain [&>div:first-child]:h-full"
       footer={
@@ -269,14 +273,14 @@ export default function MoveDialog({
             </div>
           </div>
           <div className="flex shrink-0 justify-end gap-2">
-            <button type="button" onClick={onClose} disabled={submitting}
+            <button type="button" onClick={onClose} disabled={processing}
               className="min-h-10 rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium shadow-sm sm:min-h-9 dark:border-gray-700 dark:bg-gray-800">
               {t("common.cancel")}
             </button>
-            <button type="button" onClick={onSubmit} disabled={submitting || unavailable || sameLocation || !!term}
+            <button type="button" onClick={onSubmit} disabled={processing || unavailable || sameLocation || !!term}
               title={sameLocation ? tx("请选择其他目标位置") : undefined}
               className="min-h-10 rounded-lg bg-blue-600 px-4 text-sm font-medium text-white shadow-sm hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-9">
-              {t("move.here", { action })}
+              <ActionButtonContent busy={processing} label={t("move.here", { action })} busyLabel={t("move.progress", { action })} />
             </button>
           </div>
         </div>

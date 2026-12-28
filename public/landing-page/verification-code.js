@@ -1,17 +1,18 @@
 import {
+  EMAIL_CODE_LENGTH,
   EMAIL_CODE_MAX_LENGTH,
   normalizeVerificationCode,
   pasteVerificationCode,
   verificationSlotAt,
   verificationSlotSelection,
-} from "/assets/verification-code.mjs";
+} from "/assets/verification-code.mjs?v=20261228-otp8";
 
 const group = document.querySelector("[data-email-code]");
 const input = group?.querySelector("input[name=emailCode]");
 const grid = group?.querySelector(".r2-code-slots");
 
 if (group && input && grid) {
-  const minSlots = 6;
+  const minSlots = EMAIL_CODE_LENGTH;
   input.maxLength = EMAIL_CODE_MAX_LENGTH;
 
   const render = () => {

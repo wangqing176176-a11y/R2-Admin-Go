@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import Image from "next/image";
 import { Check, Eye, EyeOff, LockKeyhole, ShieldCheck, UnlockKeyhole, UsersRound, UserRoundCheck, ContactRound } from "lucide-react";
 import Modal, { MODAL_CANCEL_BUTTON_CLASS } from "@/components/Modal";
-import FadeArc from "@/components/loading-ui/FadeArc";
+import ActionButtonContent from "./ActionButtonContent";
 import FolderMemberPicker from "@/components/FolderMemberPicker";
 import AnnouncementSelect from "./announcements/AnnouncementSelect";
 import { ACCESS_ICON_BUTTON_CLASS, ACCESS_INPUT_CLASS, ACCESS_LABEL_CLASS, AccessToggle } from "./AccessFormControls";
@@ -45,7 +45,8 @@ export default function FolderAccessDialog({ open, target, currentUserId, reques
   const [loading, setLoading] = useState(true);
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
-  const busyVisual = busy || loadingTestMode === "save" || loadingTestMode === "all";
+  const [operation, setOperation] = useState<"save" | "remove">("save");
+  const busyVisual = busy || loadingTestMode === "modal-busy" || loadingTestMode === "save" || loadingTestMode === "all";
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
   const requestRef = useRef(request);
@@ -131,6 +132,7 @@ export default function FolderAccessDialog({ open, target, currentUserId, reques
       return;
     }
     mutationRef.current = true;
+    setOperation("save");
     setBusy(true);
     setError("");
     try {
@@ -158,6 +160,7 @@ export default function FolderAccessDialog({ open, target, currentUserId, reques
     mutationRef.current = true;
     try {
       if (!(await confirmRemove())) return;
+      setOperation("remove");
       setBusy(true);
       setError("");
       const res = await request("/api/folder-locks", {
@@ -177,7 +180,8 @@ export default function FolderAccessDialog({ open, target, currentUserId, reques
     <Modal open={open} title={t("access.title")} showHeaderClose
       panelClassName="max-w-[94vw] sm:max-w-[540px]"
       contentClassName="px-5 py-5 sm:px-6"
-      busy={busy}
+      busy={busyVisual}
+      busyLabel={tx(operation === "remove" ? "正在解除…" : "正在保存…")}
       loading={loading}
       loadingLabel={t("access.loading")}
       onClose={close} onExited={onExited} closeOnBackdropClick={!busyVisual}
@@ -186,7 +190,7 @@ export default function FolderAccessDialog({ open, target, currentUserId, reques
           {isProtected && loaded && (
             <button type="button" disabled={busyVisual} onClick={() => void remove()}
               className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 text-sm font-medium text-red-600 transition-colors hover:text-red-700 disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-red-400">
-              <UnlockKeyhole className="h-4 w-4 shrink-0" aria-hidden="true" />{t("access.remove")}
+              <ActionButtonContent busy={busyVisual && operation === "remove"} label={t("access.remove")} busyLabel={tx("正在解除…")} icon={<UnlockKeyhole className="h-4 w-4 shrink-0" aria-hidden="true" />} />
             </button>
           )}
           {dirty && isProtected && (
@@ -198,8 +202,7 @@ export default function FolderAccessDialog({ open, target, currentUserId, reques
             <button type="button" disabled={busyVisual} onClick={close} className={MODAL_CANCEL_BUTTON_CLASS}>{t("common.cancel")}</button>
             <button type="submit" form={id + "-form"} disabled={busyVisual || !dirty}
               className="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-medium text-white shadow-sm transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">
-              {busyVisual ? <FadeArc aria-hidden="true" className="h-4 w-4" /> : <Check aria-hidden="true" className="h-4 w-4 shrink-0" />}
-              {t("access.save")}
+              <ActionButtonContent busy={busyVisual && operation === "save"} label={t("access.save")} busyLabel={tx("正在保存…")} icon={<Check aria-hidden="true" className="h-4 w-4 shrink-0" />} />
             </button>
           </div>
         </div>

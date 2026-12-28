@@ -4,6 +4,7 @@ import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, Ellipsis, HardDrive, Pencil, Plus, Star, Trash2 } from "lucide-react";
 import { useI18n } from "./I18nProvider";
+import FadeArc from "./loading-ui/FadeArc";
 
 type Choice = { label: string; icon: ReactNode; action: () => void; danger?: boolean };
 type Connection = {
@@ -18,11 +19,12 @@ type Props = {
   providers: Choice[];
   connections: Connection[];
   currentId: string | null;
+  savingId?: string | null;
   onSwitch: (id: string) => void;
   manage?: { edit: (id: string) => void; remove: (id: string) => void; makeDefault: (id: string) => Promise<void> };
 };
 
-function StorageMenu({ label, choices, add = false }: { label: string; choices: Choice[]; add?: boolean }) {
+function StorageMenu({ label, choices, add = false, busy = false }: { label: string; choices: Choice[]; add?: boolean; busy?: boolean }) {
   const [expanded, setExpanded] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -62,12 +64,12 @@ function StorageMenu({ label, choices, add = false }: { label: string; choices: 
   }, [expanded]);
 
   return <>
-    <button ref={anchor} type="button" aria-label={label} title={label} aria-haspopup="menu"
+    <button ref={anchor} type="button" aria-label={label} title={label} disabled={busy} aria-busy={busy} aria-haspopup="menu"
       aria-controls={expanded ? id : undefined} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}
       className={add
         ? "r2-account-action r2-account-action-primary inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-blue-600 px-2.5 py-1.5 text-[13px] font-medium whitespace-nowrap text-white transition-colors sm:min-h-8 sm:text-sm"
         : "r2-account-action inline-flex size-9 items-center justify-center rounded-lg text-slate-500 dark:text-slate-400"}>
-      {add ? <><Plus className="size-4 shrink-0" />{label}<ChevronDown className={`size-4 shrink-0 ${expanded ? "rotate-180" : ""}`} /></> : <Ellipsis className="size-5" />}
+      {busy ? <FadeArc aria-hidden="true" className="size-4" /> : add ? <><Plus className="size-4 shrink-0" />{label}<ChevronDown className={`size-4 shrink-0 ${expanded ? "rotate-180" : ""}`} /></> : <Ellipsis className="size-5" />}
     </button>
     {expanded && createPortal(
       <div ref={menu} id={id} role="menu" aria-label={label}
@@ -102,15 +104,15 @@ function StorageMenu({ label, choices, add = false }: { label: string; choices: 
   </>;
 }
 
-export default function StorageSettingsPanel({ connections, currentId, providers, onSwitch, manage }: Props) {
+export default function StorageSettingsPanel({ connections, currentId, providers, onSwitch, manage, savingId }: Props) {
   const { t, tx } = useI18n();
   return (
     <>
-      <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 bg-white px-1 pt-4 pb-3 sm:pt-5 dark:bg-gray-900">
+      <div className="sticky top-0 z-10 flex shrink-0 flex-wrap items-center justify-between gap-2 bg-white px-1 pt-4 pb-3 sm:pt-5 dark:bg-gray-900">
         <h2 className="min-w-0 text-base font-semibold [overflow-wrap:anywhere] sm:text-lg">{t("account.storage")} <span className="ml-1 text-[13px] font-normal text-slate-500">{connections.length}</span></h2>
         {providers.length > 0 && <StorageMenu add label={tx("添加存储")} choices={providers} />}
       </div>
-      <ul className="-mx-1 pb-3 sm:-mx-2">
+      {connections.length > 0 && <ul className="-mx-1 pb-3 sm:-mx-2">
         {connections.map((item, index) => {
           const current = item.id === currentId;
           const choices: Choice[] = [];
@@ -132,15 +134,15 @@ export default function StorageSettingsPanel({ connections, currentId, providers
               <div className="flex shrink-0 items-center gap-1 text-[13px] font-medium text-blue-600 sm:gap-3 dark:text-blue-400">
                 {current ? <span className="inline-flex items-center gap-1"><Check aria-hidden className="size-4" />{tx("使用中")}</span>
                   : <button type="button" className="r2-account-action inline-flex min-h-9 items-center justify-center rounded-lg px-2" onClick={() => onSwitch(item.id)}>{tx("切换")}</button>}
-                {manage && <StorageMenu label={tx("管理存储连接：{name}", { name: item.name })} choices={choices} />}
+                {manage && <StorageMenu busy={savingId === item.id} label={savingId === item.id ? tx("正在保存…") : tx("管理存储连接：{name}", { name: item.name })} choices={choices} />}
               </div>
             </li>
           );
         })}
-      </ul>
-      {!connections.length && <div className="flex min-h-40 flex-col items-center justify-center gap-3 pb-6 text-center text-sm text-slate-500">
-        <HardDrive className="size-8 text-slate-400" />
-        {tx(providers.length ? "当前账号还未添加存储连接，请点击右上角「添加存储」。" : "暂无可用的存储连接")}
+      </ul>}
+      {!connections.length && <div className="flex min-h-40 flex-1 flex-col items-center justify-center gap-3 px-4 py-6 text-center text-sm text-slate-500 dark:text-slate-400">
+        <HardDrive aria-hidden="true" className="size-8 shrink-0 text-slate-400" />
+        <p className="max-w-full leading-relaxed">{tx(providers.length ? "当前账号还未添加存储连接，请点击右上角「添加存储」。" : "暂无可用的存储连接")}</p>
       </div>}
     </>
   );

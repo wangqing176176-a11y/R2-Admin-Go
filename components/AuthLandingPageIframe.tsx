@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import LoadingState from "@/components/LoadingState";
-import VerificationCodeInput, { EMAIL_CODE_MAX_LENGTH } from "@/components/VerificationCodeInput";
+import VerificationCodeInput, { EMAIL_CODE_LENGTH, EMAIL_CODE_MAX_LENGTH } from "@/components/VerificationCodeInput";
 import Modal, { MODAL_CANCEL_BUTTON_CLASS } from "@/components/Modal";
 import { useI18n, type AppLocale } from "@/components/I18nProvider";
 
@@ -129,7 +129,7 @@ export default function AuthLandingPageIframe({
   const [iframeLoaded, setIframeLoaded] = useState(false);
   const bridgeCleanupRef = useRef<(() => void) | null>(null);
 
-  const iframeSrc = useMemo(() => "/landing-page/index.html?v=20261227-otp", []);
+  const iframeSrc = useMemo(() => "/landing-page/index.html?v=20261228-otp8-radius", []);
 
   useEffect(() => {
     const iframe = iframeRef.current;
@@ -334,7 +334,7 @@ export default function AuthLandingPageIframe({
                 {forgotCodeCooldown > 0 ? `${forgotCodeCooldown}s` : copy.sendCode}
               </button>
             </div>
-            <VerificationCodeInput id="iframe-recovery-code" value={forgotCode} onChange={setForgotCode} maxLength={EMAIL_CODE_MAX_LENGTH} disabled={loading} />
+            <VerificationCodeInput id="iframe-recovery-code" value={forgotCode} onChange={setForgotCode} className="r2-code-input-spread [&_.r2-code-slot]:rounded-xl!" length={EMAIL_CODE_LENGTH} maxLength={EMAIL_CODE_MAX_LENGTH} disabled={loading} />
           </div>
           {forgotNotice ? <div className="text-sm text-red-600 dark:text-red-300">{forgotNotice}</div> : null}
         </div>

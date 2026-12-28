@@ -1,4 +1,4 @@
-/* Six distinct visual cells with one native, autofill-compatible text field. */
+/* Separate visual cells with one native, autofill-compatible text field. */
 .r2-code-input {
   position: relative;
   width: 100%;
@@ -19,10 +19,26 @@
   pointer-events: none;
   user-select: none;
 }
+.r2-code-input.r2-code-input-spread {
+  max-width: none;
+}
+.r2-code-input-spread[data-slots="6"] .r2-code-slots {
+  grid-template-columns: repeat(6, minmax(0, 52px));
+  justify-content: space-between;
+}
 .r2-code-input[data-slots="7"] .r2-code-slots { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
 .r2-code-input[data-slots="8"] .r2-code-slots { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 5px; }
 .r2-code-input[data-slots="9"] .r2-code-slots { grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; }
 .r2-code-input[data-slots="10"] .r2-code-slots { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; }
+.r2-code-input-spread[data-slots="8"] .r2-code-slots {
+  grid-template-columns: repeat(8, minmax(0, 48px));
+  gap: 2px;
+  justify-content: space-between;
+}
+.r2-code-input[data-slots="8"] .r2-code-slot {
+  height: 48px;
+  border-radius: 10px;
+}
 .r2-code-slot {
   display: flex;
   align-items: center;

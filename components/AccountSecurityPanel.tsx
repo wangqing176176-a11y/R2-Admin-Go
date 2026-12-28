@@ -1,10 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { ArrowLeft, ChevronRight, KeyRound, Laptop, LogOut, Monitor, RefreshCw, ShieldCheck, Smartphone, Trash2 } from "lucide-react";
+import { ArrowLeft, ChevronRight, KeyRound, Laptop, Monitor, RefreshCw, ShieldCheck, Smartphone, Trash2 } from "lucide-react";
 import { enrollTotp, listAuthFactors, removeAuthFactor, verifyTotp, type AuthFactor, type MfaSession, type TotpEnrollment } from "@/lib/account-mfa";
 import { useI18n } from "./I18nProvider";
 import LoadingState from "./LoadingState";
+import ActionButtonContent from "./ActionButtonContent";
+import InlineErrorNotice from "./InlineErrorNotice";
+import { useLoadingTestMode } from "@/lib/loading-test";
 import FadeArc from "./loading-ui/FadeArc";
 import MicrosoftAuthenticatorIcon from "./MicrosoftAuthenticatorIcon";
 import VerificationCodeInput from "./VerificationCodeInput";
@@ -43,7 +46,7 @@ function deviceAddress(ip: string | null) {
   return ip?.replace(/\/(?:32|128)$/, "") || "—";
 }
 
-export function LoginDevicesPanel({ devices, loading, busy, confirm, error, notice, onBack, onRefresh, onConfirm, onCancel, onRevoke }: {
+export function LoginDevicesPanel({ devices, loading, busy, confirm, error, notice, onBack, onRefresh, onConfirm, onCancel, onRevoke, onDismissError }: {
   devices: Device[] | undefined;
   loading: boolean;
   busy: boolean;
@@ -55,8 +58,11 @@ export function LoginDevicesPanel({ devices, loading, busy, confirm, error, noti
   onConfirm: (device: Device | "all") => void;
   onCancel: () => void;
   onRevoke: () => void;
+  onDismissError?: () => void;
 }) {
   const { tx, locale, timeZone } = useI18n();
+  const loadingTestMode = useLoadingTestMode();
+  const revoking = confirm !== null && (busy || loadingTestMode === "modal-busy");
   const otherCount = devices?.filter(device => !device.current).length ?? 0;
   const date = (value: string) => {
     const time = new Date(value);
@@ -65,7 +71,7 @@ export function LoginDevicesPanel({ devices, loading, busy, confirm, error, noti
       return time.toLocaleString(locale, { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", timeZone });
     } catch { return "—"; }
   };
-  const errorMessage = error && <div role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-xs leading-relaxed text-red-700 dark:bg-red-950/40 dark:text-red-300">{tx(error)}</div>;
+  const errorMessage = error && <InlineErrorNotice message={tx(error)} onClose={onDismissError} />;
   return <div className="r2-security-view-forward flex min-h-0 flex-1 flex-col overflow-hidden px-4 pt-4 sm:px-7 sm:pt-5">
     <header className="shrink-0 pb-3">
       <div className="flex items-center gap-2">
@@ -74,7 +80,10 @@ export function LoginDevicesPanel({ devices, loading, busy, confirm, error, noti
         {devices && <span className="shrink-0 text-xs tabular-nums text-slate-500 dark:text-slate-400">{tx("{count} 台设备", { count: devices.length })}</span>}
         <button type="button" disabled={busy || loading} aria-label={tx("刷新")} title={tx("刷新")} className="r2-account-action flex size-8 shrink-0 items-center justify-center rounded-lg text-slate-500 disabled:opacity-50 dark:text-slate-400" onClick={onRefresh}><RefreshCw aria-hidden className={"size-4 " + (loading ? "animate-spin" : "")} /></button>
       </div>
-      <p className="mt-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">{tx("同一设备上的不同浏览器可能分别显示。")}</p>
+      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+        <p className="min-w-0 flex-[1_1_12rem] text-xs leading-relaxed text-slate-500 dark:text-slate-400">{tx("同一设备上的不同浏览器可能分别显示。")}</p>
+        {otherCount > 0 && <button data-security-device-bulk-action="" type="button" disabled={busy || loading} className="r2-account-action ml-auto inline-flex min-h-8 max-w-full shrink-0 items-center justify-end rounded-lg px-2 py-1 text-right text-xs font-medium text-blue-600 disabled:opacity-50 dark:text-blue-300" onClick={() => onConfirm("all")}>{tx("退出所有其他设备")}</button>}
+      </div>
       {!confirm && error && <div className="mt-2">{errorMessage}</div>}
       {notice && <div role="status" className="mt-2 rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">{notice}</div>}
     </header>
@@ -87,13 +96,10 @@ export function LoginDevicesPanel({ devices, loading, busy, confirm, error, noti
             <div className="flex items-start gap-3">
               <div className={"flex size-10 shrink-0 items-center justify-center rounded-lg " + (device.current ? "bg-blue-100/80 text-blue-600 dark:bg-blue-950 dark:text-blue-300" : "bg-slate-100 text-slate-500 dark:bg-gray-800 dark:text-slate-400")}><Icon aria-hidden className="size-5" /></div>
               <div className="min-w-0 flex-1 self-center">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="text-sm font-semibold [overflow-wrap:anywhere] text-slate-900 dark:text-slate-100">{info.name || tx("未知设备")}</span>
-                  {device.current && <span className="rounded-md bg-blue-100/80 px-1.5 py-0.5 text-[11px] font-medium leading-4 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300">{tx("当前设备")}</span>}
-                </div>
+                <span className="block text-sm font-semibold [overflow-wrap:anywhere] text-slate-900 dark:text-slate-100">{info.name || tx("未知设备")}</span>
                 <p className="mt-1 text-xs leading-4 text-slate-500 [overflow-wrap:anywhere] dark:text-slate-400">IP: <span className="tabular-nums">{deviceAddress(device.ip)}</span></p>
               </div>
-              {!device.current && <button disabled={busy || loading} type="button" className="r2-account-action r2-account-action-danger inline-flex min-h-8 max-w-[40%] shrink-0 items-center justify-center self-center rounded-lg px-2.5 py-1 text-xs font-medium text-red-600 disabled:opacity-50 dark:text-red-400" onClick={() => onConfirm(device)}>{tx("退出设备")}</button>}
+              {device.current ? <span className="max-w-[40%] shrink-0 self-center rounded-md bg-blue-100/80 px-2.5 py-0.5 text-center text-xs font-medium leading-4 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300">{tx("当前设备")}</span> : <button disabled={busy || loading} type="button" className="r2-account-action r2-account-action-danger inline-flex min-h-8 max-w-[40%] shrink-0 items-center justify-center self-center rounded-lg px-2.5 py-1 text-xs font-medium text-red-600 disabled:opacity-50 dark:text-red-400" onClick={() => onConfirm(device)}>{tx("退出设备")}</button>}
             </div>
             <dl className={"mt-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,124px),1fr))] gap-x-3 gap-y-2 border-t pt-2.5 " + (device.current ? "border-blue-100 dark:border-blue-900/60" : "border-slate-100 dark:border-gray-800")}>
               <div className="min-w-0"><dt className="text-xs leading-4 text-slate-500 dark:text-slate-400">{tx("登录时间")}</dt><dd className="mt-1 text-xs leading-4 tabular-nums text-slate-700 [overflow-wrap:anywhere] dark:text-slate-200">{date(device.created_at)}</dd></div>
@@ -103,12 +109,8 @@ export function LoginDevicesPanel({ devices, loading, busy, confirm, error, noti
         })}
       </ul> : devices && <p className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">{tx("暂无登录设备")}</p>}
     </div>
-    {otherCount > 0 && <footer data-security-device-footer="" className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-slate-100 py-3 dark:border-gray-800">
-      <span className="text-xs text-slate-500 dark:text-slate-400">{tx("{count} 台其他设备", { count: otherCount })}</span>
-      <button type="button" disabled={busy || loading} className="r2-account-action r2-account-action-danger inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 disabled:opacity-50 dark:border-red-900/70 dark:text-red-400" onClick={() => onConfirm("all")}><LogOut aria-hidden className="size-3.5 shrink-0" />{tx("退出所有其他设备")}</button>
-    </footer>}
-    <Modal open={confirm !== null} title={tx(confirm === "all" ? "退出所有其他设备？" : "退出此设备？")} onClose={onCancel} busy={busy && confirm !== null} busyLabel={tx("正在处理…")} zIndex={350} panelClassName="max-w-sm" closeOnBackdropClick={false} accountCenterStyle
-      footer={<div className="flex flex-wrap justify-end gap-2"><button type="button" className={ACCOUNT_CENTER_CANCEL_BUTTON_CLASS} disabled={busy} onClick={onCancel}>{tx("取消")}</button><button type="button" disabled={busy} onClick={onRevoke} className="r2-account-action r2-account-action-danger-solid min-h-9 rounded-lg bg-red-600 px-4 py-1.5 text-sm font-medium text-white disabled:opacity-50">{tx("确认退出")}</button></div>}>
+    <Modal open={confirm !== null} title={tx(confirm === "all" ? "退出所有其他设备？" : "退出此设备？")} onClose={onCancel} busy={revoking} busyLabel={tx("正在退出…")} zIndex={350} panelClassName="max-w-sm" closeOnBackdropClick={false} accountCenterStyle
+      footer={<div className="flex flex-wrap justify-end gap-2"><button type="button" className={ACCOUNT_CENTER_CANCEL_BUTTON_CLASS} disabled={revoking} onClick={onCancel}>{tx("取消")}</button><button type="button" disabled={revoking} aria-busy={revoking} onClick={onRevoke} className="r2-account-action r2-account-action-danger-solid min-h-9 rounded-lg bg-red-600 px-4 py-1.5 text-sm font-medium text-white disabled:opacity-50"><ActionButtonContent busy={revoking} label={tx("确认退出")} busyLabel={tx("正在退出…")} /></button></div>}>
       <div className="space-y-3">
         {confirm === "all" ? <p className="text-sm font-medium text-slate-900 dark:text-slate-100">{tx("{count} 台其他设备", { count: otherCount })}</p> : confirm && <div className="rounded-lg bg-slate-50 px-3 py-2.5 dark:bg-gray-800"><p className="text-sm font-medium">{deviceInfo(confirm.user_agent || "").name || tx("未知设备")}</p><p className="mt-1 text-xs text-slate-500 [overflow-wrap:anywhere] dark:text-slate-400">IP: {deviceAddress(confirm.ip)}</p></div>}
         <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">{tx("所选会话将失效，需要重新登录。当前设备不受影响。")}</p>
@@ -215,13 +217,13 @@ export default function AccountSecurityPanel({ accessToken, request, onSession, 
     </button>
   );
   const backHeader = (title: string, extra?: ReactNode) => <div className="mb-4 flex items-center gap-2"><button type="button" onClick={back} disabled={busy} aria-label={tx("返回")} className="r2-account-action flex size-8 shrink-0 items-center justify-center rounded-lg text-slate-500 dark:text-slate-400"><ArrowLeft className="size-4" /></button><h2 className="min-w-0 flex-1 text-base font-semibold">{title}</h2>{extra}</div>;
-  const feedback = <>{error && <div role="alert" className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-xs leading-relaxed text-red-700 dark:bg-red-950/40 dark:text-red-300">{tx(error)}</div>}{notice && <div role="status" className="mb-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">{notice}</div>}</>;
+  const feedback = <>{error && <InlineErrorNotice className="mb-3" message={tx(error)} onClose={() => setError("")} />}{notice && <div role="status" className="mb-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">{notice}</div>}</>;
 
   if (view === "devices") return <LoginDevicesPanel devices={data?.devices} loading={loading} busy={busy} confirm={confirm} error={error} notice={notice}
     onBack={back} onRefresh={() => void load()}
     onConfirm={device => { setError(""); setNotice(""); setConfirm(device); }}
     onCancel={() => { if (!busy) { setConfirm(null); setError(""); } }}
-    onRevoke={revoke} />;
+    onRevoke={revoke} onDismissError={() => setError("")} />;
 
   return <div key={view} className={`min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:px-7 sm:py-5 ${view === "mfa" ? "r2-security-view-forward" : hasReturned ? "r2-security-view-back" : ""}`}>
     {view === "overview" ? <>
@@ -253,7 +255,7 @@ export default function AccountSecurityPanel({ accessToken, request, onSession, 
           <p className={note}>{tx("开启后，其他登录会话可能会退出。请妥善保管验证器，遗失后可能无法登录。")}</p>
         </> : <p className="text-sm leading-relaxed">{tx("请输入当前验证器的动态验证码，确认移除该身份验证器。")}</p>}
         <div><label htmlFor="security-totp-code" className="mb-2 block text-sm font-medium">{tx("6 位动态验证码")}</label><VerificationCodeInput id="security-totp-code" value={code} onChange={setCode} disabled={busy} invalid={Boolean(error)} /></div>
-        <div className="flex gap-2"><button type="button" className={button + " min-w-0 flex-1 basis-0"} disabled={busy} onClick={() => { setSetup(null); setRemoving(null); setCode(""); setShowSecret(false); }}>{tx("取消")}</button><button type="submit" className={primary + " min-w-0 flex-1 basis-0"} disabled={busy || code.length !== 6}>{tx(busy ? "正在验证…" : setup ? "验证并启用" : "验证并移除")}</button></div>
+        <div className="flex gap-2"><button type="button" className={button + " min-w-0 flex-1 basis-0"} disabled={busy} onClick={() => { setSetup(null); setRemoving(null); setCode(""); setShowSecret(false); }}>{tx("取消")}</button><button type="submit" className={primary + " min-w-0 flex-1 basis-0"} disabled={busy || code.length !== 6} aria-busy={busy}><ActionButtonContent busy={busy} label={tx(setup ? "验证并启用" : "验证并移除")} busyLabel={tx("正在验证")} /></button></div>
       </form> : <>
         <div className="mb-4 flex items-center gap-3 rounded-xl border border-slate-200 p-3.5 dark:border-gray-800">
           <MicrosoftAuthenticatorIcon className="size-11" />

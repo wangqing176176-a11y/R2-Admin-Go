@@ -4,7 +4,6 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import LoadingState from "@/components/LoadingState";
-import DashRing from "@/components/loading-ui/DashRing";
 import { useLoadingTestMode } from "@/lib/loading-test";
 import { useI18n } from "./I18nProvider";
 
@@ -30,9 +29,8 @@ type ModalProps = {
   loading?: boolean;
   loadingLabel?: string;
   busy?: boolean;
-  busyPresentation?: "overlay" | "inline";
+  busyPresentation?: "inline";
   busyLabel?: string;
-  busyIndicator?: React.ReactNode;
   zIndex?: number;
 };
 
@@ -82,7 +80,7 @@ const ModalChrome = React.memo(function ModalChrome({ title, children, onClose, 
     </div>
     {footer ? (
       <div className="r2-modal-footer flex min-h-14 items-center border-t border-gray-100 bg-gray-50/75 px-5 py-2 dark:border-gray-800 dark:bg-gray-900">
-        <div className="w-full">{footer}</div>
+        <fieldset disabled={busy} className="min-w-0 w-full">{footer}</fieldset>
       </div>
     ) : null}
   </>;
@@ -105,18 +103,13 @@ export default function Modal({
   loading = false,
   loadingLabel = "正在加载…",
   busy = false,
-  busyPresentation = "overlay",
   busyLabel = "正在处理中…",
-  busyIndicator,
   zIndex = 300,
 }: ModalProps) {
   const loadingTestMode = useLoadingTestMode();
   const effectiveLoading = loading || loadingTestMode === "modal-loading";
   const effectiveBusy = busy || loadingTestMode === "modal-busy";
-  // Inline actions still lock the modal, but render their own progress indicator.
-  const overlayBusy = effectiveBusy && busyPresentation === "overlay";
   const [rendered, setRendered] = useState(open);
-  const [busyRendered, setBusyRendered] = useState(overlayBusy);
   const panelRef = useRef<HTMLDivElement>(null);
   const onExitedRef = useRef(onExited);
 
@@ -149,16 +142,6 @@ export default function Modal({
     observer.observe(panel);
     return () => observer.disconnect();
   }, [open, rendered]);
-
-  useEffect(() => {
-    if (overlayBusy) {
-      const frame = window.requestAnimationFrame(() => setBusyRendered(true));
-      return () => window.cancelAnimationFrame(frame);
-    }
-
-    const timer = window.setTimeout(() => setBusyRendered(false), 180);
-    return () => window.clearTimeout(timer);
-  }, [overlayBusy]);
 
   if (!rendered) return null;
 
@@ -198,14 +181,7 @@ export default function Modal({
           loading={effectiveLoading} loadingLabel={loadingLabel}>
           {children}
         </ModalChrome>
-        {busyPresentation === "overlay" && busyRendered ? (
-          <div className={`absolute inset-0 z-30 flex items-center justify-center bg-white/75 p-5 backdrop-blur-[1px] dark:bg-gray-950/75 ${effectiveBusy ? "r2-modal-busy-enter" : "pointer-events-none r2-modal-busy-exit"}`} role="status" aria-live="polite">
-            <div className={`flex items-center gap-2.5 rounded-lg border border-blue-100 bg-white px-4 py-3 text-sm font-medium text-blue-700 shadow-lg dark:border-blue-900/70 dark:bg-gray-900 dark:text-blue-200 ${effectiveBusy ? "r2-modal-busy-card-enter" : "r2-modal-busy-card-exit"}`}>
-              {busyIndicator ?? <DashRing role="presentation" aria-hidden="true" className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-300 [&_circle]:stroke-[2.2]" />}
-              <span>{busyLabel}</span>
-            </div>
-          </div>
-        ) : null}
+        <span className="sr-only" role="status" aria-live="polite">{effectiveBusy ? busyLabel : ""}</span>
       </div>
     </div>
   );

@@ -108,7 +108,7 @@ export default function AccountCenterDialog({ page: requestedPage, onPageChange,
         </aside>
         <section key={page} className={`min-h-0 min-w-0 flex-1 overscroll-contain ${page === "security" ? "flex flex-col overflow-hidden" : page === "team" || page === "members" || page === "shares" ? "overflow-hidden" : "overflow-y-auto"}`}>
           {loadingAccount ? <LoadingState variant="compact" label={tx("正在加载账号信息…")} className="h-full" /> : currentPanel ? currentPanel.content : page === "security" ? security : page === "storage" ? (
-            <div className="px-3 pb-2 sm:px-5">{storage}</div>
+            <div className="flex min-h-full flex-col px-3 pb-2 sm:px-5">{storage}</div>
           ) : (
             <div className="p-5 sm:p-7">
               <h2 className="hidden text-lg font-semibold sm:block">{pages[page ?? "profile"]}</h2>

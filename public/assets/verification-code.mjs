@@ -1,5 +1,6 @@
 // Shared by the React verification component and the standalone registration page.
-export const EMAIL_CODE_MAX_LENGTH = 10;
+export const EMAIL_CODE_LENGTH = 8;
+export const EMAIL_CODE_MAX_LENGTH = EMAIL_CODE_LENGTH;
 
 export function normalizeVerificationCode(value, limit) {
   return String(value ?? "").replace(/[０-９]/g, digit => String(digit.charCodeAt(0) - 0xff10)).replace(/[^0-9]/g, "").slice(0, limit);
