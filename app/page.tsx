@@ -11790,7 +11790,7 @@ export default function R2Admin() {
               role="menuitem"
               onClick={() => {
                 setAccountMenuOpen(false);
-                setAccountPage("profile");
+                setAccountPage("overview");
               }}
               className="mt-1 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
             >
@@ -11836,20 +11836,6 @@ export default function R2Admin() {
               >
                 <HardDrive className="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500" />
                 <HoverMarqueeText className="flex-1">{t("account.storage")}</HoverMarqueeText>
-              </button>
-            ) : null}
-            {canViewPlatformConsole ? (
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setAccountMenuOpen(false);
-                  setPlatformConsoleOpen(true);
-                }}
-                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
-              >
-                <Crown className="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500" />
-                <HoverMarqueeText className="flex-1">{tx("平台管理")}</HoverMarqueeText>
               </button>
             ) : null}
             {canReviewPermissionRequest ? (
@@ -13934,7 +13920,7 @@ export default function R2Admin() {
                   role="menuitem"
                   onClick={() => {
                     setMobileAccountDrawerOpen(false);
-                    setAccountPage("profile");
+                    setAccountPage("overview");
                   }}
                   className="mt-1 flex w-full items-center gap-2 rounded-lg px-3 py-3 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
                 >
@@ -13980,20 +13966,6 @@ export default function R2Admin() {
                   >
                     <HardDrive className="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500" />
                     {t("account.storage")}
-                  </button>
-                ) : null}
-                {canViewPlatformConsole ? (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setMobileAccountDrawerOpen(false);
-                      setPlatformConsoleOpen(true);
-                    }}
-                    className="flex w-full items-center gap-2 rounded-lg px-3 py-3 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
-                  >
-                    <Crown className="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500" />
-                    {tx("平台管理")}
                   </button>
                 ) : null}
                 {canReviewPermissionRequest ? (
@@ -15257,7 +15229,7 @@ export default function R2Admin() {
                 role="menuitem"
                 onClick={() => {
                   setAccountMenuOpen(false);
-                  setAccountPage("profile");
+                  setAccountPage("overview");
                 }}
                 className="mt-1 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
               >
@@ -15303,20 +15275,6 @@ export default function R2Admin() {
                 >
                   <HardDrive className="h-[1.125rem] w-[1.125rem] shrink-0 text-slate-500 dark:text-slate-400" strokeWidth={1.8} />
                   <HoverMarqueeText className="flex-1">{t("account.storage")}</HoverMarqueeText>
-                </button>
-              ) : null}
-              {canViewPlatformConsole ? (
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setAccountMenuOpen(false);
-                    setPlatformConsoleOpen(true);
-                  }}
-                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800"
-                >
-                  <Crown className="h-[1.125rem] w-[1.125rem] shrink-0 text-slate-500 dark:text-slate-400" strokeWidth={1.8} />
-                  <HoverMarqueeText className="flex-1">{tx("平台管理")}</HoverMarqueeText>
                 </button>
               ) : null}
               {canReviewPermissionRequest ? (

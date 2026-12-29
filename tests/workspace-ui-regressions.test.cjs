@@ -223,7 +223,7 @@ test("account action labels preserve Chinese and use short foreign text with ful
   }
 });
 
-test("account profile rows use a shared aligned layout with or without the rename action", () => {
+test("account profile fields preserve their labels, full values, and optional rename action", () => {
   const AccountCenterDialog = loader({
     "./Modal": { default: () => null, __esModule: true },
     "./I18nProvider": { useI18n: () => ({ tx: source => source, t: key => key }) },
@@ -236,14 +236,45 @@ test("account profile rows use a shared aligned layout with or without the renam
     assert.equal(rows.length, 4);
     for (const row of rows) {
       assert.equal(row.props.className, rows[0].props.className);
-      assert.match(row.props.className, /grid min-h-12 grid-cols-\[26%_minmax\(0,1fr\)\] items-center/);
       const value = find(row, node => node.type === "dd");
-      assert.match(value.props.className, /flex min-w-0 items-center/);
+      assert.ok(value);
     }
+    assert.deepEqual(rows.map(row => textOf(find(row, node => node.type === "dt"))), ["用户名", "登录邮箱", "账号身份", "账号状态"]);
+    assert.deepEqual(rows.map(row => textOf(find(row, node => node.type === "dd"))).map(value => value.trim()), ["Member A", "a@example.com", "管理员", "正常"]);
     const button = find(rows[0], node => node.type === "button");
     assert.equal(Boolean(button), Boolean(onRename));
     if (button) assert.match(button.props.className, /h-8 min-h-0 shrink-0 items-center/);
   }
+});
+
+test("account overview opens authorized detail pages and detail navigation returns to overview", () => {
+  const AccountCenterDialog = loader({
+    "./Modal": { default: () => null, __esModule: true },
+    "./I18nProvider": { useI18n: () => ({ tx: source => source, t: key => key }) },
+  })("components/AccountCenterDialog.tsx").default;
+  let page = "overview";
+  let logouts = 0;
+  const props = { name: "Member", email: "member@example.com", role: "成员", loading: false, saving: false,
+    entries: [false, { page: "members", content: "Team panel" }, { page: "reviews", count: 3, content: "Review panel" }],
+    onPageChange: next => { page = next; }, onLogout: () => { logouts++; }, onClose() {}, storage: "Storage panel", security: "Security panel" };
+  const overview = AccountCenterDialog({ ...props, page });
+  const home = find(overview, node => node.type === "section" && node.props["aria-label"] === "account.center");
+  assert.ok(home);
+  assert.equal(find(home, node => node.type === "button" && node.props["aria-label"] === "团队管理"), null);
+  const reviews = find(home, node => node.type === "button" && node.props["aria-label"] === "权限审批");
+  assert.match(textOf(reviews), /3/);
+  reviews.props.onClick();
+  assert.equal(page, "reviews");
+  const detail = AccountCenterDialog({ ...props, page });
+  assert.equal(find(detail, node => node.type === "section" && node.props["aria-label"] === "account.center"), null);
+  assert.ok(textOf(detail).includes("Review panel"));
+  detail.props.headerLeading.props.onClick();
+  assert.equal(page, "overview");
+  find(home, node => node.type === "button" && node.props.onClick === props.onLogout).props.onClick();
+  assert.equal(logouts, 1);
+  const directLink = AccountCenterDialog({ ...props, page: "storage" });
+  assert.ok(textOf(directLink).includes("Storage panel"));
+  assert.ok(directLink.props.headerLeading);
 });
 
 test("collaboration states, joined time, and member picker render translated content while preserving names", () => {

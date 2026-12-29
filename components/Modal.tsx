@@ -23,6 +23,7 @@ type ModalProps = {
   panelClassName?: string;
   contentClassName?: string;
   headerRight?: React.ReactNode;
+  headerLeading?: React.ReactNode;
   showHeaderClose?: boolean;
   accountCenterStyle?: boolean;
   closeOnBackdropClick?: boolean;
@@ -34,7 +35,7 @@ type ModalProps = {
   zIndex?: number;
 };
 
-type ModalChromeProps = Pick<ModalProps, "title" | "children" | "onClose" | "footer" | "contentClassName" | "headerRight" | "loading" | "loadingLabel"> & {
+type ModalChromeProps = Pick<ModalProps, "title" | "children" | "onClose" | "footer" | "contentClassName" | "headerRight" | "headerLeading" | "loading" | "loadingLabel"> & {
   open: boolean;
   showHeaderClose: boolean;
   busy: boolean;
@@ -42,7 +43,7 @@ type ModalChromeProps = Pick<ModalProps, "title" | "children" | "onClose" | "foo
 };
 
 // Closing parents often clear their form state immediately; keep the last open frame until the exit finishes.
-const ModalChrome = React.memo(function ModalChrome({ title, children, onClose, footer, contentClassName, headerRight, showHeaderClose, busy, accountCenterStyle = false, loading = false, loadingLabel }: ModalChromeProps) {
+const ModalChrome = React.memo(function ModalChrome({ title, children, onClose, footer, contentClassName, headerRight, headerLeading, showHeaderClose, busy, accountCenterStyle = false, loading = false, loadingLabel }: ModalChromeProps) {
   const { t } = useI18n();
   return <>
     <div className="r2-modal-header relative border-b border-gray-100 bg-white px-5 py-4 dark:border-gray-800 dark:bg-gray-900">
@@ -57,8 +58,9 @@ const ModalChrome = React.memo(function ModalChrome({ title, children, onClose, 
           <X className="h-4 w-4" strokeWidth={2} />
         </button>
       ) : null}
-      <div className={`min-w-0 ${showHeaderClose ? (headerRight ? "pr-44" : "pr-10") : headerRight ? "pr-32" : ""}`}>
-        <div className="text-base font-semibold text-slate-900 dark:text-slate-100">{title}</div>
+      <div className={`flex min-w-0 items-center gap-2 ${showHeaderClose ? (headerRight ? "pr-44" : "pr-10") : headerRight ? "pr-32" : ""}`}>
+        {headerLeading}
+        <div className="min-w-0 text-base font-semibold text-slate-900 dark:text-slate-100">{title}</div>
       </div>
     </div>
     <div className={["r2-modal-content relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto bg-white px-5 py-4 text-gray-900 dark:bg-gray-900 dark:text-slate-100", contentClassName].filter(Boolean).join(" ")}>
@@ -97,6 +99,7 @@ export default function Modal({
   panelClassName,
   contentClassName,
   headerRight,
+  headerLeading,
   showHeaderClose = false,
   accountCenterStyle = false,
   closeOnBackdropClick = true,
@@ -177,7 +180,7 @@ export default function Modal({
           .join(" ")}
       >
         <ModalChrome open={open} title={title} onClose={onClose} footer={footer}
-          contentClassName={contentClassName} headerRight={headerRight} showHeaderClose={showHeaderClose} accountCenterStyle={accountCenterStyle} busy={effectiveBusy}
+          contentClassName={contentClassName} headerRight={headerRight} headerLeading={headerLeading} showHeaderClose={showHeaderClose} accountCenterStyle={accountCenterStyle} busy={effectiveBusy}
           loading={effectiveLoading} loadingLabel={loadingLabel}>
           {children}
         </ModalChrome>

@@ -1,0 +1,78 @@
+.container {
+  padding: 0;
+}
+
+.dialog {
+  height: 100dvh;
+  max-height: 100dvh;
+  max-width: none;
+  border: 0;
+  border-radius: 0;
+}
+
+.layout {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+}
+
+/* Equal grid tracks keep every field the same height, including wrapped values. */
+.profileGrid {
+  display: grid;
+  grid-auto-rows: 1fr;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.profileField {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 92px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+.profileField:has(.fieldAction) dt {
+  padding-right: 64px;
+}
+
+.fieldAction {
+  position: absolute;
+  top: 10px;
+  right: 8px;
+}
+
+:global(.dark) .profileField {
+  background: rgb(255 255 255 / 0.04);
+}
+
+@media (min-width: 640px) {
+  .container {
+    padding: 16px;
+  }
+
+  .dialog {
+    height: auto;
+    max-height: calc(100dvh - 32px);
+    max-width: 760px;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+  }
+
+  :global(.dark) .dialog {
+    border-color: #1f2937;
+  }
+
+  .layout {
+    height: min(446px, calc(100dvh - 6rem));
+  }
+
+  .profileGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

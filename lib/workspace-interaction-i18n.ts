@@ -72,6 +72,7 @@ const translations: Translation[] = [
   ["请完成双重身份验证后继续。", "Complete two-factor authentication to continue.", "請完成雙重身分驗證後繼續。", "二要素認証を完了してください。", "Schließen Sie die Zwei-Faktor-Authentifizierung ab.", "Пройдите двухфакторную аутентификацию."],
   ["个人设置", "Personal settings", "個人設定", "個人設定", "Persönliche Einstellungen", "Личные настройки"],
   ["个人资料", "Profile", "個人資料", "プロフィール", "Profil", "Профиль"],
+  ["返回账号中心", "Back to account center", "返回帳號中心", "アカウントセンターに戻る", "Zurück zum Kontocenter", "Назад в центр аккаунта"],
   ["账号安全", "Security", "帳號安全", "セキュリティ", "Sicherheit", "Безопасность"],
   ["修改", "Edit", "修改", "変更", "Ändern", "Изменить"],
   ["登录邮箱", "Sign-in email", "登入信箱", "ログイン用メールアドレス", "Anmelde-E-Mail", "Почта для входа"],
